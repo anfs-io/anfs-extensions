@@ -1,4 +1,4 @@
-version: 0.1.7
+version: 0.1.8
 author: rjayroach
 description: Firstmate, a coding agent that runs and supervises crewmates, on herdr
 categories: [ai]
@@ -16,3 +16,7 @@ meta:
   firstmate:
     repo: https://github.com/kunchenguid/firstmate
     ref: 42dd906d02f672652606057a193a6386b956c3f3   # 2026-10-04, the commit evaluated in the docs store's notes/orchestrators-eval.md
+    # The browser chrome-devtools-axi launches: Chrome for Testing at this version, fetched by
+    # @puppeteer/browsers at that version into ~/.local/share/anfs/tools/firstmate/browsers (install.sh)
+    chrome: 159.0.8154.112
+    browsers: 3.3.3

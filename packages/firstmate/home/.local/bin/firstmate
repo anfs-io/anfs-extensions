@@ -160,6 +160,14 @@ cmd_doctor() {
   else
     echo "FAIL  herdr missing or protocol < 16"; rc=1
   fi
+  # chrome-devtools-axi's browser: the pinned Chrome for Testing (install.sh), not Google Chrome
+  local browser_env="${FM_ROOT%/*}/browser.env" exe=""
+  [[ -f "$browser_env" ]] && exe=$(sed -n 's/^CHROME_DEVTOOLS_AXI_EXECUTABLE_PATH="\(.*\)"$/\1/p' "$browser_env")
+  if [[ -n "$exe" && -x "$exe" ]]; then
+    echo "ok    browser ${exe##*/browsers/chrome/}"
+  else
+    echo "FAIL  browser: no Chrome for Testing in $browser_env (ppm install anfs/firstmate)"; rc=1
+  fi
   seed_home
   while IFS= read -r line; do
     case "$line" in

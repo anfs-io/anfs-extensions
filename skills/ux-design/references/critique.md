@@ -5,22 +5,24 @@ off", "make it better"). A picture shows what the code does not: alignment, weig
 
 ## Taking screenshots
 
-Use whatever browser tooling the session has (a browser MCP, Playwright); else headless Chrome
-or Chromium, which needs nothing installed beyond the browser:
+Use whatever browser tooling the session has (chrome-devtools-axi, a browser MCP, Playwright with
+no `channel`); else chrome-headless-shell, never the installed Google Chrome (each of its killed
+headless runs leaves a ~2 GB `code_sign_clone` on macOS; the shell makes none):
 
 ```bash
-# macOS (Linux: chromium or google-chrome on PATH)
-chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+# macOS and Linux: Chrome for Testing's headless shell, fetched once into Puppeteer's cache
+shell=$(npx -y @puppeteer/browsers install chrome-headless-shell@stable \
+  --path "$HOME/.cache/puppeteer" --format '{{path}}' </dev/null | tail -n 1)
 out=${TMPDIR:-/tmp}/shots; mkdir -p "$out"
 url=http://127.0.0.1:3000/contacts
 for w in 1280x800 375x812; do
-  "$chrome" --headless=new --disable-gpu --hide-scrollbars --window-size=${w/x/,} \
+  "$shell" --disable-gpu --hide-scrollbars --window-size=${w/x/,} \
     --screenshot="$out/contacts-$w.png" "$url" 2>/dev/null
 done
 ```
 
 - **Widths**: 1280 (laptop) and 375 (phone); 768 when the layout has a tablet breakpoint.
-- **Full page**: headless Chrome captures the window only; raise the height
+- **Full page**: the shell captures the window only; raise the height
   (`--window-size=1280,2400`) or use Playwright (`npx playwright screenshot --full-page
   --viewport-size=1280,800 <url> out.png`).
 - **Dark mode**: `--force-dark-mode` makes `prefers-color-scheme: dark` match; an app whose

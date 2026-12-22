@@ -76,7 +76,7 @@ check() {
 ref=$(yq -r '.meta.firstmate.ref' "$SRC/ai/packages/firstmate/package.yml")
 echo "== checks"
 check "repo checked out at meta.firstmate.ref"  "test \"\$(git -C ~/.local/share/anfs/tools/firstmate/repo rev-parse HEAD)\" = $ref"
-check "every bootstrap tool on PATH"            'for t in herdr jq treehouse no-mistakes tasks-axi quota-axi gh-axi chrome-devtools-axi gh python3 perl shasum claude; do command -v $t >/dev/null || { echo "missing $t"; exit 1; }; done'
+check "every bootstrap tool on PATH"            'for t in herdr jq treehouse no-mistakes tasks-axi quota-axi gh-axi chrome-devtools-axi chrome-devtools-mcp gh python3 perl shasum claude; do command -v $t >/dev/null || { echo "missing $t"; exit 1; }; done'
 check "herdr protocol >= 16"                    'herdr status --json | jq -e ".client.protocol >= 16"'
 check "firstmate doctor --no-auth"              'firstmate doctor --no-auth'
 check "firstmate up --headless"                 'firstmate up --headless'

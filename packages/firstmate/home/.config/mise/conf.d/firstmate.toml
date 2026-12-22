@@ -8,4 +8,14 @@
 "npm:tasks-axi" = "0.2.6"
 "npm:quota-axi" = "0.1.59"
 "npm:gh-axi" = "0.1.35"
-"npm:chrome-devtools-axi" = "0.1.39"
+"npm:chrome-devtools-axi" = "0.1.46"
+# chrome-devtools-axi starts the chrome-devtools-mcp on PATH, else `npx -y chrome-devtools-mcp@latest`: pin it
+"npm:chrome-devtools-mcp" = "1.17.0"
+
+# chrome-devtools-axi's browser: the pinned Chrome for Testing install.sh fetched (browser.env holds
+# CHROME_DEVTOOLS_AXI_EXECUTABLE_PATH; missing, it is skipped), never the installed Google Chrome,
+# whose every killed headless launch leaves a ~2 GB code_sign_clone on macOS (anfs-g00vb). An
+# abandoned bridge quits itself, and its browser, after 15 minutes without a command.
+[env]
+_.file = "{{ get_env(name='XDG_DATA_HOME', default=env.HOME ~ '/.local/share') }}/anfs/tools/firstmate/browser.env"
+CHROME_DEVTOOLS_AXI_IDLE_TIMEOUT_MS = "900000"
