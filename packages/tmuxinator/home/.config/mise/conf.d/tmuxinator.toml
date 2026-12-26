@@ -1,0 +1,4 @@
+# tmuxinator from mise's gem backend (anfs/tmuxinator): declared here, so ppm installs it with the
+# other mise tools, `ppm upgrade` moves it and `ppm remove` takes the toml away
+[tools]
+"gem:tmuxinator" = "latest"

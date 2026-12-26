@@ -1,0 +1,11 @@
+version: 0.1.0
+author: rjayroach
+description: "tmuxinator, tmux sessions from YAML project files, installed by mise"
+categories: [pde]
+# tmuxinator drives tmux; mise installs it as a gem (its .config/mise toml) on the ruby anfs/ruby
+# brings, and ruby depends on mise
+depends: [tmux, ruby]
+meta:
+  # its layer (anfs-k61py; ppm validate checks it against what it depends on). A framework package
+  # (anfs-k0ski): tmuxinator and nothing else; the project files are a content package's
+  layer: common
