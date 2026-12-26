@@ -1,0 +1,13 @@
+version: 0.2.0
+author: rjayroach
+description: "mx: coordinator sessions in tmux, a window per space"
+categories: [pde]
+# mx drives tmux; it asks wsm for the spaces and agm for each space's coordinator harness (core
+# tools; calls.sh: a package calls what it declares), ppm for the harness's declaration
+depends: [tmux, agm, wsm]
+meta:
+  # its layer (anfs-k61py; ppm validate checks it against what it depends on): it calls agm
+  layer: agents-extensions
+  # tmux's sessions and windows: mx keeps nothing of its own (the windows carry @mx_ options)
+  kinds:
+    - {name: tmux-sessions, class: state, noun: session}

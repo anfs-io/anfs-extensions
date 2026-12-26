@@ -1,0 +1,615 @@
+#!/usr/bin/env bash
+# mx — coordinator sessions in tmux: one tmux session per organisation, a window per space
+#
+# Each window is started in its space's directory (wsm's dir) and runs the space's coordinator
+# harness (agm session show <space>), started as the harness's package declares it
+# (meta.harness.command and meta.harness.start, read from ppm list --meta harness --json): mx
+# names no harness. A space whose coordinator is live gets no second one. mx keeps nothing of its
+# own: its windows carry tmux user options (@mx_space, @mx_harness, @mx_remote), and every fact
+# about a space is wsm's or agm's, asked through their --json.
+#
+# Core's libraries give the help, the check of the line, completion, --json, -n, the plan's rows
+# and the exit codes (core's AGENTS.md, "The Command Line"); `anfs tool validate mx` holds it to
+# them.
+set -euo pipefail
+# lib/anfs: ANFS_LIB when set, else the installed anfs's: <prefix>/lib/anfs beside the anfs on PATH,
+# <prefix>/bin/anfs, its links followed until one has it (core AGENTS.md, "Where the library is")
+_anfs_lib=${ANFS_LIB:-}
+if [ -z "$_anfs_lib" ] && _anfs_lib=$(command -v anfs); then
+  while [ ! -d "${_anfs_lib%/*/*}/lib/anfs" ] && [ -L "$_anfs_lib" ]; do
+    _anfs_l=$(readlink "$_anfs_lib"); case $_anfs_l in /*) _anfs_lib=$_anfs_l ;; *) _anfs_lib=${_anfs_lib%/*}/$_anfs_l ;; esac
+  done
+  _anfs_lib=${_anfs_lib%/*/*}/lib/anfs
+fi
+# A job's copy of this tool runs instead when ANFS_JOB names one (lib/anfs/job.sh)
+[ -z "${ANFS_JOB:-}" ] || [ ! -f "$_anfs_lib/job.sh" ] || . "$_anfs_lib/job.sh"
+
+if [[ ! -f "$_anfs_lib/table.sh" ]]; then
+  echo "mx: ${_anfs_lib:-the anfs library} is missing or out of date: install or upgrade anfs, or set ANFS_LIB" >&2
+  exit 69
+fi
+# The bash floor, first: re-execs under bash 5 when this is macOS's 3.2 (lib/anfs/bash.sh)
+# shellcheck source=/dev/null
+source "$_anfs_lib/bash.sh"
+# shellcheck source=/dev/null
+source "$_anfs_lib/paths.sh"
+for _lib in log.sh cli.sh table.sh config.sh detail.sh; do
+  # shellcheck source=/dev/null
+  source "$ANFS_LIB_DIR/$_lib"
+done
+unset _lib
+
+# mx's directories and its settings (~/.config/anfs/tools/mx/mx.env, then mx.local.env, the
+# environment over both)
+anfs_tool_paths mx
+
+CLI_TOOL=mx
+CLI_VERSION=0.2.0
+CLI_DESCRIPTION="coordinator sessions in tmux: a session per organisation, a window per space"
+CLI_NOUN=session
+CLI_COMMON="list create attach remove"
+
+MX_SELECT_HELP="Spaces: <org>/ every space of an organisation, <org>/<name> one, <org> the
+organisation's top space; --name <name> that space in every organisation,
+--root each organisation's top space. Only installed spaces count (wsm ls)."
+
+cli_cmd "session list" "The spaces' coordinators: their tmux windows, live or not
+
+Every window of mx's (a window per space, in its organisation's session) and
+every space whose coordinator is live, in tmux or not; with spaces named,
+those spaces, a window or not. STATUS is the coordinator's lease as wsm says
+it (live, expired, dead; free when none holds it), SESSION the tmux session and
+window (lgat:2), REMOTE the harness's Remote Control name.
+
+$MX_SELECT_HELP" \
+  --arg "[space...]: Spaces, as create takes them (default: what has a window or is live)" \
+  --opt "--name NAME: That space in every organisation that has one" \
+  --opt "--root: Each organisation's top space" \
+  --example "mx ls" --example "mx ls lgat/" \
+  --table "SPACE:space STATUS:status SESSION:tmux HARNESS:harness REMOTE:remote_control :session :window_name :window_id :dir :pid :where"
+
+cli_cmd "session show" "One space's coordinator: its window, lease, harness and Remote Control" \
+  --arg "space: The space (<org>/<name>, or <org> for its top space)" \
+  --example "mx show lgat/next" \
+  --detail "space:Name status tmux harness remote_control:Remote_control session window_name window_id dir:Directory pid where"
+
+cli_cmd "session create" "A window per space, its coordinator harness started in it
+
+A tmux session per organisation (named by it), a window per space (named by
+its path), started in the space's directory, running the space's coordinator
+harness (agm session show <space>) with Remote Control named by the space, as
+the harness's package declares (meta.harness.start). A space with a window is
+left alone; one whose coordinator is live gets none (where it is, said). New
+by default; --continue resumes each space's last conversation. Everything after
+-- goes to the harness unchanged, after MX_HARNESS_ARGS.
+
+$MX_SELECT_HELP" \
+  --arg "[space...]: Spaces: lgat/ (every one), lgat/next (one), anfs (a top space)" \
+  --opt "--name NAME: That space in every organisation that has one" \
+  --opt "--root: Each organisation's top space" \
+  --opt "-c --continue: Resume each space's last conversation (the harness's continue)" \
+  --opt "-n --dry-run: Print the plan: each space's window and command; change nothing" \
+  --passthrough --changes \
+  --example "mx session create lgat/  # every lgat space" \
+  --example "mx session create --name technical  # <org>/technical, every org" \
+  --example "mx session create lgat/next --continue -- --dangerously-skip-permissions"
+
+cli_cmd "session remove" "Kill the windows of spaces: their coordinators stop
+
+Each named space's window (an organisation's last one takes its session with
+it). Asks first: -y does not; without a terminal it needs -y (77).
+
+$MX_SELECT_HELP" \
+  --arg "[space...]: Spaces: lgat/ (every window of lgat's), lgat/next (one)" \
+  --opt "--name NAME: That space in every organisation that has one" \
+  --opt "--root: Each organisation's top space" \
+  --opt "-y --yes: Do not ask" \
+  --opt "-n --dry-run: Print the windows it would kill; change nothing" \
+  --changes \
+  --example "mx rm lgat/next" --example "mx rm lgat/ -y"
+
+cli_cmd "session attach" "Attach to an organisation's session, a space's window selected
+
+Inside tmux it switches this client; outside it runs tmux attach." \
+  --arg "space: An organisation (lgat, lgat/) or a space (lgat/next)" \
+  --example "mx attach lgat" --example "mx attach lgat/next"
+
+anfs_config_declare
+cli_standard
+
+US=$'\x1f'
+declare -A MX_HARNESS=()
+
+# --- what wsm, agm, ppm and tmux say -----------------------------------------------------------
+
+_mx_need_tmux() {
+  command -v tmux >/dev/null 2>&1 || anfs_die_next "ppm install anfs/tmux" "tmux is not installed" 69
+}
+
+# wsm's spaces: MX_SPACES (in wsm's order) and, by space, MX_STATE, MX_DIR, MX_LEASE (the lease's
+# word: live, expired, dead; "" none), MX_LHARN (the holder's kind), MX_PID (the holder's pid)
+_mx_spaces() {
+  [[ -z "${_MX_SPACES_READ:-}" ]] || return 0
+  _MX_SPACES_READ=1
+  local json s st dir harn lease pid
+  MX_SPACES=()
+  declare -gA MX_STATE=() MX_DIR=() MX_LEASE=() MX_LHARN=() MX_PID=()
+  json=$(wsm ls --space all --json </dev/null 2>/dev/null) || anfs_die_next "wsm ls" "wsm could not list the spaces"
+  while IFS="$US" read -r s st dir harn lease pid; do
+    [[ -n "$s" ]] || continue
+    MX_SPACES+=("$s")
+    MX_STATE[$s]="$st" MX_DIR[$s]="$dir" MX_LHARN[$s]="$harn" MX_PID[$s]="$pid"
+    lease="${lease%%,*}" lease="${lease%% *}"
+    MX_LEASE[$s]="$lease"
+  done < <(US="$US" yq -p json -oy -r '.[] | [.space, (.state // ""), (.dir // ""), (.harness // ""),
+      (.lease_summary // ""), ((.coordinator_holder.pid // "") | tostring)] | join(strenv(US))' <<< "$json")
+}
+
+_mx_installed() { [[ -n "${MX_DIR[$1]:-}" && "${MX_STATE[$1]:-}" != "not installed" ]]; }
+_mx_live() { [[ "${MX_LEASE[$1]:-}" == live ]]; }
+
+# Each space's coordinator harness as agm names it, into MX_HARNESS (space -> name; "" none), the
+# spaces asked side by side. Asked from / so a path is read whole, never relative to a space.
+_mx_harnesses() {
+  local d i=0 s h
+  local -a pids=() asked=()
+  for s in "$@"; do
+    [[ -z "${MX_HARNESS[$s]+x}" ]] || continue
+    asked+=("$s")
+  done
+  (( ${#asked[@]} )) || return 0
+  d=$(mktemp -d "${TMPDIR:-/tmp}/mx.XXXXXX")
+  for s in "${asked[@]}"; do
+    (cd / && agm session show "$s" --json </dev/null >"$d/$i" 2>/dev/null) &
+    pids+=($!)
+    i=$((i + 1))
+  done
+  wait "${pids[@]}" 2>/dev/null || true
+  i=0
+  for s in "${asked[@]}"; do
+    h=$(yq -p json -r '.harness // ""' "$d/$i" 2>/dev/null) || h=""
+    [[ "$h" != none && "$h" != null ]] || h=""
+    MX_HARNESS[$s]="$h"
+    i=$((i + 1))
+  done
+  rm -rf -- "$d"
+}
+
+# A harness's declaration, from its package's meta.harness (ppm list --meta harness --json): into
+# MX_H_STATUS (installed, outdated, available; "" when no package declares it), MX_H_PKG,
+# MX_H_CMD, MX_H_RC (the remote_control words) and MX_H_CONT (the continue words)
+_mx_harness_decl() {
+  local name="$1" h
+  [[ -n "${_MX_PPM_JSON+x}" ]] || _MX_PPM_JSON=$(ppm list --all --meta harness --json </dev/null 2>/dev/null) || _MX_PPM_JSON='[]'
+  MX_H_STATUS="" MX_H_PKG="" MX_H_CMD="" MX_H_RC=() MX_H_CONT=()
+  h=$(NAME="$name" yq -p json -o json -I0 '[.[] | (.value | from_json) as $h |
+      select(($h.name // (.package | sub(".*/"; ""))) == strenv(NAME)) |
+      {"status": (.status // "available"), "package": .package, "harness": $h}] | .[0] // {}' \
+      <<< "${_MX_PPM_JSON:-[]}" 2>/dev/null) || h='{}'
+  [[ "$h" != "{}" && "$h" != null ]] || return 0
+  MX_H_STATUS=$(yq -p json -r '.status' <<< "$h")
+  MX_H_PKG=$(yq -p json -r '.package' <<< "$h")
+  MX_H_CMD=$(yq -p json -r '.harness.command // ""' <<< "$h")
+  mapfile -t MX_H_RC < <(yq -p json -r '.harness.start.remote_control // [] | .[]' <<< "$h")
+  mapfile -t MX_H_CONT < <(yq -p json -r '.harness.start.continue // [] | .[]' <<< "$h")
+}
+
+# tmux's windows: MX_WIN (window ids, in tmux's order) and, by id, MX_WSESS, MX_WIDX, MX_WNAME,
+# MX_WSPACE (the space it is: @mx_space, else its name when that is a space of its session's
+# organisation), MX_WHARN, MX_WRC; MX_SESS (session -> 1); MX_PANE (pane pid -> window id); every
+# window's MX_WSESS, MX_WIDX and MX_WNAME, mx's or not (where a live coordinator is). No server:
+# none
+_mx_windows() {
+  [[ -z "${_MX_WINDOWS_READ:-}" ]] || return 0
+  _MX_WINDOWS_READ=1
+  local sess id idx name sp harn rc pid line
+  MX_WIN=()
+  declare -gA MX_WSESS=() MX_WIDX=() MX_WNAME=() MX_WSPACE=() MX_WHARN=() MX_WRC=() MX_SESS=() MX_PANE=()
+  command -v tmux >/dev/null 2>&1 || return 0
+  _mx_spaces
+  # each field after a '.', so an empty one is kept (read joins runs of tabs)
+  while IFS=$'\t' read -r sess id idx name sp harn rc; do
+    [[ -n "$id" ]] || continue
+    sess="${sess#.}" id="${id#.}" idx="${idx#.}" name="${name#.}" sp="${sp#.}" harn="${harn#.}" rc="${rc#.}"
+    MX_SESS[$sess]=1 MX_WSESS[$id]="$sess" MX_WIDX[$id]="$idx" MX_WNAME[$id]="$name"
+    if [[ -z "$sp" ]]; then
+      [[ -n "${MX_STATE[$name]+x}" && "${name%%/*}" == "$sess" ]] || continue
+      sp="$name"
+    fi
+    MX_WIN+=("$id")
+    MX_WSPACE[$id]="$sp"
+    MX_WHARN[$id]="$harn" MX_WRC[$id]="$rc"
+  done < <(tmux list-windows -a -F $'.#{session_name}\t.#{window_id}\t.#{window_index}\t.#{window_name}\t.#{@mx_space}\t.#{@mx_harness}\t.#{@mx_remote}' 2>/dev/null </dev/null || true)
+  while IFS=$'\t' read -r pid id; do
+    [[ -n "$pid" ]] && MX_PANE[$pid]="$id"
+  done < <(tmux list-panes -a -F $'#{pane_pid}\t#{window_id}' 2>/dev/null </dev/null || true)
+}
+
+# The window of a space (its first), into REPLY; 1 when it has none
+_mx_window_of() {
+  local id
+  _mx_windows
+  for id in ${MX_WIN[@]+"${MX_WIN[@]}"}; do
+    [[ "${MX_WSPACE[$id]}" == "$1" ]] && { REPLY="$id"; return 0; }
+  done
+  REPLY=""
+  return 1
+}
+
+# The tmux window a process runs in (a pane's process or one of its descendants), into REPLY; 1
+# when none. One ps for every process's parent
+_mx_pane_of() {
+  local pid="$1" n=0 p pp
+  REPLY=""
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  _mx_windows
+  (( ${#MX_PANE[@]} )) || return 1
+  if [[ -z "${_MX_PS_READ:-}" ]]; then
+    _MX_PS_READ=1
+    declare -gA MX_PPID=()
+    while read -r p pp; do [[ -n "$p" ]] && MX_PPID[$p]="$pp"; done < <(ps -A -o pid= -o ppid= 2>/dev/null || true)
+  fi
+  while [[ -n "$pid" && "$pid" != 0 && "$pid" != 1 ]] && (( n++ < 64 )); do
+    [[ -z "${MX_PANE[$pid]:-}" ]] || { REPLY="${MX_PANE[$pid]}"; return 0; }
+    pid="${MX_PPID[$pid]:-}"
+  done
+  return 1
+}
+
+# Where a space's live coordinator is, into REPLY: "tmux lgat:2", or "pid 123, not in tmux"
+_mx_where() {
+  local pid="${MX_PID[$1]:-}"
+  if _mx_pane_of "$pid"; then REPLY="tmux ${MX_WSESS[$REPLY]:-?}:${MX_WIDX[$REPLY]:-?}"
+  elif [[ -n "$pid" ]]; then REPLY="pid $pid, not in tmux"
+  else REPLY="not in tmux"
+  fi
+}
+
+# --- choosing spaces ---------------------------------------------------------------------------
+
+# The installed spaces named (arguments, --name, --root), into MX_PICK (wsm's order, once each);
+# MX_NAMED (space -> 1) those named one by one, installed or not (a caller says which are not)
+_mx_select() {
+  local a s org hit
+  local -A want=()
+  declare -gA MX_NAMED=()
+  MX_PICK=()
+  _mx_spaces
+  for a in "$@"; do
+    if [[ "$a" == */ ]]; then
+      org="${a%/}"
+      [[ -n "$org" && "$org" != */* ]] || cli_usage_err "'$a': an organisation is <org>/"
+      hit=false
+      for s in "${MX_SPACES[@]}"; do
+        [[ "$s" == "$org" || "$s" == "$org"/* ]] || continue
+        hit=true
+        ! _mx_installed "$s" || want[$s]=1
+      done
+      $hit || anfs_die_next "wsm ls --space all" "no organisation '$org' has a space"
+    elif [[ -n "${MX_STATE[$a]+x}" ]]; then
+      MX_NAMED[$a]=1
+      ! _mx_installed "$a" || want[$a]=1
+    else
+      for s in "${MX_SPACES[@]}"; do
+        [[ "$s" != "$a"/* ]] || anfs_die_next "$CLI_TOOL ${CLI_COMMAND#session } $a/" "'$a' is an organisation without a top space; $a/ is its every space"
+      done
+      anfs_die_next "wsm ls --space all" "no space '$a'"
+    fi
+  done
+  if [[ -n "${CLI_OPT[name]:-}" ]]; then
+    hit=false
+    for s in "${MX_SPACES[@]}"; do
+      [[ "$s" == */"${CLI_OPT[name]}" ]] && _mx_installed "$s" && { want[$s]=1; hit=true; }
+    done
+    $hit || anfs_die_next "wsm ls --space all" "no organisation has an installed space '${CLI_OPT[name]}'"
+  fi
+  if ${CLI_OPT[root]:-false}; then
+    for s in "${MX_SPACES[@]}"; do
+      [[ "$s" != */* ]] && _mx_installed "$s" && want[$s]=1
+    done
+  fi
+  for s in "${MX_SPACES[@]}"; do [[ -z "${want[$s]:-}" ]] || MX_PICK+=("$s"); done
+  return 0
+}
+
+_mx_selected() { [[ $# -gt 0 || -n "${CLI_OPT[name]:-}" ]] || ${CLI_OPT[root]:-false}; }
+
+# --- list and show -----------------------------------------------------------------------------
+
+# A space's row (anfs_row): space status tmux (session:index) harness remote_control session
+# window_name window_id dir pid where. <id> its window, or "" for none
+_mx_row() {
+  local s="$1" id="$2" st harn rc="" sess="" wname="" win="" where=""
+  if ! _mx_installed "$s"; then st="${MX_STATE[$s]:-unknown}"
+  else st="${MX_LEASE[$s]:-}"; [[ -n "$st" ]] || st=free
+  fi
+  if [[ -n "$id" ]]; then
+    sess="${MX_WSESS[$id]}" wname="${MX_WNAME[$id]}" win="$sess:${MX_WIDX[$id]}" rc="${MX_WRC[$id]:-}"
+  fi
+  if _mx_live "$s"; then
+    harn="${MX_LHARN[$s]:-}"
+    _mx_where "$s"; where="$REPLY"
+  else
+    harn=""
+    [[ -z "$id" ]] || harn="${MX_WHARN[$id]:-}"
+    [[ -n "$harn" ]] || harn="${MX_HARNESS[$s]:-}"
+  fi
+  anfs_row "$s" "$st" "$win" "$harn" "$rc" "$sess" "$wname" "$id" "${MX_DIR[$s]:-}" "${MX_PID[$s]:-}" "$where"
+}
+
+# The rows: with spaces picked, those (a window or not); else every window of mx's and every
+# space whose coordinator is live
+_mx_rows() {
+  local id s
+  local -A done_=() picked=()
+  local -a ask=()
+  _mx_spaces
+  _mx_windows
+  if (( $# )); then for s in "$@"; do picked[$s]=1; done; fi
+  # the harness, from agm, of what tmux and wsm do not name
+  for s in "$@"; do _mx_live "$s" || _mx_window_of "$s" || ! _mx_installed "$s" || ask+=("$s"); done
+  for id in ${MX_WIN[@]+"${MX_WIN[@]}"}; do
+    s="${MX_WSPACE[$id]}"
+    { (( $# == 0 )) || [[ -n "${picked[$s]:-}" ]]; } || continue
+    _mx_live "$s" || [[ -n "${MX_WHARN[$id]}" ]] || ask+=("$s")
+  done
+  (( ${#ask[@]} == 0 )) || _mx_harnesses "${ask[@]}"
+  for id in ${MX_WIN[@]+"${MX_WIN[@]}"}; do
+    s="${MX_WSPACE[$id]}"
+    { (( $# == 0 )) || [[ -n "${picked[$s]:-}" ]]; } || continue
+    _mx_row "$s" "$id"
+    done_[$s]=1
+  done
+  for s in "${MX_SPACES[@]}"; do
+    [[ -z "${done_[$s]:-}" ]] || continue
+    if (( $# )); then [[ -n "${picked[$s]:-}" ]] || continue
+    else _mx_live "$s" || continue
+    fi
+    if _mx_live "$s" && _mx_pane_of "${MX_PID[$s]:-}"; then _mx_row "$s" "$REPLY"
+    else _mx_row "$s" ""
+    fi
+  done
+}
+
+cmd_list() {
+  if _mx_selected "$@"; then
+    _mx_select "$@"
+    local s
+    local -a pick=()
+    # named one by one: shown though not installed
+    for s in "${MX_SPACES[@]}"; do
+      [[ -n "${MX_NAMED[$s]:-}" || " ${MX_PICK[*]} " == *" $s "* ]] && pick+=("$s")
+    done
+    (( ${#pick[@]} )) || { anfs_table </dev/null; return 0; }
+    _mx_rows "${pick[@]}" | anfs_table
+  else
+    _mx_rows | anfs_table
+  fi
+}
+
+cmd_show() {
+  local row k
+  local -a f=()
+  _mx_spaces
+  [[ -n "${MX_STATE[$1]+x}" ]] || anfs_die_next "mx list" "no space '$1'"
+  row=$(_mx_rows "$1")
+  IFS="$US" read -r -a f <<< "$row"
+  local i=0
+  for k in space status tmux harness remote_control session window_name window_id dir pid where; do
+    anfs_field "$k" "${f[$i]:-}"
+    i=$((i + 1))
+  done
+  anfs_detail
+}
+
+# --- create ------------------------------------------------------------------------------------
+
+# The harness's command line for a space, into MX_ARGV; 1 with MX_WHY when it cannot be started
+_mx_argv() {
+  local s="$1" h="$2" w
+  local -a extra=()
+  MX_ARGV=() MX_RC_NAME="" MX_WHY=""
+  _mx_harness_decl "$h"
+  if [[ -z "$MX_H_STATUS" ]]; then MX_WHY="no package declares the harness $h"; return 1; fi
+  if [[ "$MX_H_STATUS" != installed && "$MX_H_STATUS" != outdated ]]; then
+    MX_WHY="the harness $h is not installed (ppm install $MX_H_PKG)"; return 1
+  fi
+  [[ -n "$MX_H_CMD" ]] || { MX_WHY="$MX_H_PKG declares no command (meta.harness.command)"; return 1; }
+  MX_ARGV=("$MX_H_CMD")
+  if (( ${#MX_H_RC[@]} )); then
+    for w in "${MX_H_RC[@]}"; do MX_ARGV+=("${w//\{name\}/$s}"); done
+    MX_RC_NAME="$s"
+  fi
+  if ${CLI_OPT[continue]:-false}; then
+    (( ${#MX_H_CONT[@]} )) || { MX_WHY="$MX_H_PKG declares no continue (meta.harness.start.continue)"; return 1; }
+    MX_ARGV+=("${MX_H_CONT[@]}")
+  fi
+  read -r -a extra <<< "${MX_HARNESS_ARGS:-}"
+  MX_ARGV+=(${extra[@]+"${extra[@]}"} ${MX_PASS[@]+"${MX_PASS[@]}"})
+}
+
+# A command line as the window's shell reads it, each word quoted when it needs to be
+_mx_line() {
+  local w out=""
+  for w in "$@"; do printf -v w '%q' "$w"; out+="${out:+ }$w"; done
+  REPLY="$out"
+}
+
+cmd_create() {
+  local a s org id dir rows=0 made=0 kept=0 skipped=0 bad=0 seen=false
+  local -a sel=() todo=()
+  MX_PASS=()
+  for a in "$@"; do
+    if $seen; then MX_PASS+=("$a")
+    elif [[ "$a" == -- ]]; then seen=true
+    elif [[ "$a" == -?* ]]; then cli_usage_err "unknown option '$a' (the harness's go after --)"
+    else sel+=("$a")
+    fi
+  done
+  _mx_selected ${sel[@]+"${sel[@]}"} || cli_usage_err "name the spaces: <org>/, <org>/<name>, --name or --root"
+  _mx_need_tmux
+  _mx_select ${sel[@]+"${sel[@]}"}
+  _mx_windows
+  anfs_item_width ${MX_PICK[@]+"${MX_PICK[@]}"} ${!MX_NAMED[@]}
+  for s in "${MX_SPACES[@]}"; do
+    [[ -n "${MX_NAMED[$s]:-}" ]] && ! _mx_installed "$s" || continue
+    anfs_change "$s" skip refused "not installed (wsm install $s)"
+    bad=$((bad + 1))
+  done
+  local -a ask=()
+  for s in ${MX_PICK[@]+"${MX_PICK[@]}"}; do _mx_window_of "$s" || _mx_live "$s" || ask+=("$s"); done
+  (( ${#ask[@]} == 0 )) || _mx_harnesses "${ask[@]}"
+  local -A argv=() rcname=() harn=()
+  for s in ${MX_PICK[@]+"${MX_PICK[@]}"}; do
+    org="${s%%/*}"
+    if _mx_window_of "$s"; then
+      anfs_change "$s" keep - "its window is there: tmux ${MX_WSESS[$REPLY]}:${MX_WIDX[$REPLY]}"
+      kept=$((kept + 1))
+      continue
+    fi
+    if _mx_live "$s"; then
+      _mx_where "$s"
+      anfs_change "$s" skip - "its coordinator is live: $REPLY"
+      skipped=$((skipped + 1))
+      continue
+    fi
+    if [[ -z "${MX_HARNESS[$s]:-}" ]]; then
+      argv[$s]="" rcname[$s]="" harn[$s]=""
+      anfs_change "$s" create plan "tmux $org, a shell: no coordinator harness (agm session show $s)"
+    elif _mx_argv "$s" "${MX_HARNESS[$s]}"; then
+      _mx_line "${MX_ARGV[@]}"
+      argv[$s]="$REPLY" rcname[$s]="$MX_RC_NAME" harn[$s]="${MX_HARNESS[$s]}"
+      anfs_change "$s" create plan "tmux $org: $REPLY"
+    else
+      anfs_change "$s" skip refused "$MX_WHY"
+      bad=$((bad + 1))
+      continue
+    fi
+    todo+=("$s")
+  done
+  local summary="Would create ${#todo[@]}"
+  (( kept == 0 )) || summary+=", keep $kept"
+  (( skipped == 0 )) || summary+=", skip $skipped (live)"
+  (( bad == 0 )) || summary+=", refuse $bad"
+  anfs_changes_plan "$summary"
+  for s in ${todo[@]+"${todo[@]}"}; do
+    org="${s%%/*}" dir="${MX_DIR[$s]}"
+    if [[ -n "${MX_SESS[$org]:-}" ]]; then
+      id=$(tmux new-window -d -P -F '#{window_id}' -t "=$org:" -n "$s" -c "$dir" </dev/null 2>/dev/null) || id=""
+    else
+      id=$(tmux new-session -d -P -F '#{window_id}' -s "$org" -n "$s" -c "$dir" </dev/null 2>/dev/null) || id=""
+      [[ -z "$id" ]] || MX_SESS[$org]=1
+    fi
+    if [[ -z "$id" ]]; then
+      anfs_change "$s" create failed "tmux could not make its window in session $org"
+      continue
+    fi
+    tmux set-option -w -t "$id" @mx_space "$s" </dev/null >/dev/null 2>&1 || true
+    tmux set-option -w -t "$id" @mx_harness "${harn[$s]}" </dev/null >/dev/null 2>&1 || true
+    tmux set-option -w -t "$id" @mx_remote "${rcname[$s]}" </dev/null >/dev/null 2>&1 || true
+    if [[ -n "${argv[$s]}" ]]; then
+      if ! tmux send-keys -t "$id" -l "${argv[$s]}" </dev/null >/dev/null 2>&1 ||
+         ! tmux send-keys -t "$id" Enter </dev/null >/dev/null 2>&1; then
+        anfs_change "$s" create failed "its window is there ($org), the harness not started: tmux send-keys"
+        continue
+      fi
+      anfs_change "$s" create done "tmux $org: ${argv[$s]}"
+    else
+      anfs_change "$s" create done "tmux $org, a shell"
+    fi
+    made=$((made + 1))
+  done
+  summary="Created $made"
+  (( made )) || summary="Created none"
+  (( kept == 0 )) || summary+=", kept $kept"
+  (( skipped == 0 )) || summary+=", skipped $skipped (live)"
+  (( bad == 0 )) || summary+=", refused $bad"
+  local next=""
+  (( made == 0 )) || next="mx session attach ${todo[0]%%/*}"
+  anfs_changes_end "$summary" "$next"
+}
+
+# --- remove ------------------------------------------------------------------------------------
+
+cmd_remove() {
+  local s id n=0
+  local -a ids=()
+  _mx_selected "$@" || cli_usage_err "name the spaces: <org>/, <org>/<name>, --name or --root"
+  _mx_select "$@"
+  _mx_windows
+  anfs_item_width ${MX_PICK[@]+"${MX_PICK[@]}"}
+  for s in ${MX_PICK[@]+"${MX_PICK[@]}"}; do
+    local any=false
+    for id in ${MX_WIN[@]+"${MX_WIN[@]}"}; do
+      [[ "${MX_WSPACE[$id]}" == "$s" ]] || continue
+      any=true
+      ids+=("$id")
+      if _mx_live "$s" && _mx_pane_of "${MX_PID[$s]:-}" && [[ "$REPLY" == "$id" ]]; then
+        anfs_change "$s" remove plan "tmux ${MX_WSESS[$id]}:${MX_WIDX[$id]}: its live coordinator stops"
+      else
+        anfs_change "$s" remove plan "tmux ${MX_WSESS[$id]}:${MX_WIDX[$id]}"
+      fi
+    done
+    $any || [[ -z "${MX_NAMED[$s]:-}" ]] || anfs_change "$s" skip - "no window"
+  done
+  if (( ${#ids[@]} == 0 )); then anfs_changes_end ""; return; fi
+  anfs_changes_plan "Would remove ${#ids[@]}" "kill ${#ids[@]} tmux window(s)" "Kill ${#ids[@]} window(s)?"
+  for id in "${ids[@]}"; do
+    s="${MX_WSPACE[$id]}"
+    if tmux kill-window -t "$id" </dev/null >/dev/null 2>&1; then
+      anfs_change "$s" remove done "tmux ${MX_WSESS[$id]}:${MX_WIDX[$id]}"
+      n=$((n + 1))
+    else
+      anfs_change "$s" remove failed "tmux could not kill ${MX_WSESS[$id]}:${MX_WIDX[$id]}"
+    fi
+  done
+  anfs_changes_end "Removed $n"
+}
+
+# --- attach ------------------------------------------------------------------------------------
+
+cmd_attach() {
+  local a="${1%/}" sess id=""
+  _mx_need_tmux
+  _mx_windows
+  if _mx_window_of "$a"; then
+    id="$REPLY" sess="${MX_WSESS[$REPLY]}"
+  elif [[ -n "${MX_SESS[$a]:-}" && "$a" != */* ]]; then
+    sess="$a"
+  elif [[ -n "${MX_STATE[$a]+x}" ]]; then
+    anfs_die_next "mx session create $a" "'$a' has no window"
+  else
+    anfs_die_next "mx list" "no tmux session or window for '$1'"
+  fi
+  [[ -z "$id" ]] || tmux select-window -t "$id" </dev/null >/dev/null 2>&1 || true
+  if [[ -n "${TMUX:-}" ]]; then exec tmux switch-client -t "=$sess"
+  else exec tmux attach-session -t "=$sess"
+  fi
+}
+
+# --- completion --------------------------------------------------------------------------------
+
+# The spaces wsm has installed, and each organisation as <org>/
+complete_space() {
+  local s
+  local -A org=()
+  _mx_spaces
+  for s in "${MX_SPACES[@]}"; do
+    _mx_installed "$s" || continue
+    printf '%s\n' "$s"
+    [[ -n "${org[${s%%/*}]:-}" ]] || { org[${s%%/*}]=1; printf '%s/\n' "${s%%/*}"; }
+  done
+}
+
+# The names of the installed spaces below an organisation's top (technical, next)
+complete_NAME() {
+  local s
+  local -A seen=()
+  _mx_spaces
+  for s in "${MX_SPACES[@]}"; do
+    [[ "$s" == */* ]] && _mx_installed "$s" || continue
+    [[ -n "${seen[${s#*/}]:-}" ]] || { seen[${s#*/}]=1; printf '%s\n' "${s#*/}"; }
+  done
+}
+
+cli_dispatch "$@"

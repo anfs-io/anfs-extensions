@@ -120,6 +120,13 @@ ssh_umount host
 tmux and its plugin manager (tpm), stock tmux otherwise: your settings and plugins go in
 `~/.config/tmux/conf.d/*.conf`
 
+### Mx
+
+Coordinator sessions in tmux: `mx session create lgat/` makes a tmux session per organisation and
+a window per space, in its directory, running the space's coordinator harness with Remote Control
+named by the space (as the harness's package declares it); `mx session list` shows the windows and
+the live coordinators, `mx session attach lgat` goes there. See `packages/mx/README.md`.
+
 ### Vsm
 
 Your vaults and secrets for fnox, on any backend through a plugin per backend (anfs/1password ships
