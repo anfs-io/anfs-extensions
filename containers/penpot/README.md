@@ -64,9 +64,9 @@ must be the URL people open. On Sapphire it is behind `tailscale serve` on its o
 
 ```sh
 # this machine's tailnet name into penpot's settings (local.env: read, never sourced)
-mkdir -p ~/.config/pcm/containers/penpot
+mkdir -p ~/.config/anfs/tools/pcm/containers/penpot
 printf 'PENPOT_PUBLIC_URI=https://%s:8444\n' "$(tailscale status --json | jq -r '.Self.DNSName | rtrimstr(".")')" \
-  >> ~/.config/pcm/containers/penpot/local.env
+  >> ~/.config/anfs/tools/pcm/containers/penpot/local.env
 pcm up penpot
 # the person runs (tailnet only; never funnel):
 tailscale serve --bg --https=8444 http://127.0.0.1:9001
@@ -106,7 +106,7 @@ Two things: the database and the assets.
 
 ```sh
 podman exec postgres_postgres_1 pg_dump -U postgres -Fc penpot > penpot-$(date +%F).dump
-tar -C ~/.local/share/pcm/volumes/penpot -czf penpot-assets-$(date +%F).tgz assets secret-key
+tar -C ~/.local/share/anfs/tools/pcm/volumes/penpot -czf penpot-assets-$(date +%F).tgz assets secret-key
 ```
 
 Restore: `pcm up penpot`, `pcm down penpot`, then `pg_restore -U postgres -d penpot --clean` from

@@ -360,12 +360,12 @@ EOF
   grep -q '"mytag"' "$OPLOG/stdin.log"
 }
 
-# --- settings (~/.config/opm/opm.env, opm.local.env) -------------------------
+# --- settings (~/.config/anfs/tools/opm/opm.env, opm.local.env) -------------------------
 
 @test "opm.local.env sets the defaults; the environment wins; the old OP_* names are not read" {
   unset OPM_SHARED_VAULT OPM_SA_CREDENTIALS_VAULT
-  mkdir -p "$XDG_CONFIG_HOME/opm"
-  printf 'OPM_SHARED_VAULT=common\nOPM_SA_CREDENTIALS_VAULT=Tokens\n' > "$XDG_CONFIG_HOME/opm/opm.local.env"
+  mkdir -p "$XDG_CONFIG_HOME/anfs/tools/opm"
+  printf 'OPM_SHARED_VAULT=common\nOPM_SA_CREDENTIALS_VAULT=Tokens\n' > "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
   run "$PROV" create lgat --yes
   [ "$status" -eq 0 ]
   grep -q -- '--vault common:read_items' "$OPLOG/argv.log"
@@ -374,19 +374,19 @@ EOF
   OPM_SHARED_VAULT=fromenv run "$PROV" create lgat --yes
   grep -q -- '--vault fromenv:read_items' "$OPLOG/argv.log"
   : > "$OPLOG/argv.log"
-  rm "$XDG_CONFIG_HOME/opm/opm.local.env"
+  rm "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
   OP_SHARED_VAULT=old OP_SA_CREDENTIALS_VAULT=old run "$PROV" create lgat --yes
   grep -q -- '--vault shared:read_items' "$OPLOG/argv.log"
   not grep -q 'old' "$OPLOG/argv.log"
 }
 
 @test "OPM_TAG from opm.local.env names the tag; OP_PROVISION_TAG and OPM_PROVISION_TAG are not read" {
-  mkdir -p "$XDG_CONFIG_HOME/opm"
-  printf 'OPM_TAG=fromfile\n' > "$XDG_CONFIG_HOME/opm/opm.local.env"
+  mkdir -p "$XDG_CONFIG_HOME/anfs/tools/opm"
+  printf 'OPM_TAG=fromfile\n' > "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
   run "$PROV" create lgat --yes
   grep -q '"fromfile"' "$OPLOG/stdin.log"
   : > "$OPLOG/stdin.log"
-  rm "$XDG_CONFIG_HOME/opm/opm.local.env"
+  rm "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
   OP_PROVISION_TAG=old OPM_PROVISION_TAG=old run "$PROV" create lgat --yes
   not grep -q 'old' "$OPLOG/stdin.log"
   grep -q 'op-provision' "$OPLOG/stdin.log"
@@ -394,14 +394,14 @@ EOF
 
 @test "opm config: list, set and get on a temp home (core's lib/anfs/config.sh)" {
   [[ -f "$HOME/.local/lib/anfs/config.sh" ]] || skip "this core's lib/anfs has no config.sh"
-  mkdir -p "$XDG_CONFIG_HOME/opm"
-  cp "$BATS_TEST_DIRNAME/../home/.config/opm/opm.env" "$XDG_CONFIG_HOME/opm/"
+  mkdir -p "$XDG_CONFIG_HOME/anfs/tools/opm"
+  cp "$BATS_TEST_DIRNAME/../home/.config/anfs/tools/opm/opm.env" "$XDG_CONFIG_HOME/anfs/tools/opm/"
   run "$PROV" config list
   [ "$status" -eq 0 ]
   [[ "$output" == *"OPM_TAG"$'\t'"op-provision"$'\t'"default"* ]]
   run "$PROV" config set OPM_TAG=x-tag
   [ "$status" -eq 0 ]
-  grep -qx "OPM_TAG=x-tag" "$XDG_CONFIG_HOME/opm/opm.local.env"
+  grep -qx "OPM_TAG=x-tag" "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
   run "$PROV" config show OPM_TAG
   [ "$output" = "x-tag" ]
 }

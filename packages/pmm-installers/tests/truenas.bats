@@ -14,7 +14,7 @@ setup() {
   local lib="${ANFS_TEST_LIB:-${ANFS_LIB:-$(a=$(command -v anfs) && a=$(readlink -f "$a") && echo "${a%/*/*}/lib/anfs")}}"
   [[ -f "$lib/bash.sh" ]] || skip "anfs's libraries are not at $lib"
   T=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
-  mkdir -p "$T/home/.local/lib/pmm.d" "$T/home/.config/pmm/installers" "$T/fake" "$T/state" "$T/bin" "$T/py"
+  mkdir -p "$T/home/.local/lib/pmm.d" "$T/home/.config/anfs/tools/pmm/installers" "$T/fake" "$T/state" "$T/bin" "$T/py"
   # a python3 that runs in the temp HOME: a version manager's shim reads the person's config there
   local py
   for py in $(type -ap python3); do
@@ -27,8 +27,8 @@ setup() {
   ln -s "$(cd -P "$lib" && pwd -P)" "$T/home/.local/lib/anfs"
   export ANFS_LIB="$(cd -P "$T/home/.local/lib/anfs" && pwd)"
   ln -s "$PKG/home/.local/lib/pmm.d/pmm-installers" "$T/home/.local/lib/pmm.d/pmm-installers"
-  ln -s "$PKG/home/.config/pmm/installers/truenas" "$T/home/.config/pmm/installers/truenas"
-  KIND="$T/home/.config/pmm/installers/truenas"
+  ln -s "$PKG/home/.config/anfs/tools/pmm/installers/truenas" "$T/home/.config/anfs/tools/pmm/installers/truenas"
+  KIND="$T/home/.config/anfs/tools/pmm/installers/truenas"
   unset "${!ANFS_INSTALL_@}" "${!ANFS_IMAGE_@}" "${!FAKE_@}"
   export HOME="$T/home"
   export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"

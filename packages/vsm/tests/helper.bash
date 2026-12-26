@@ -36,7 +36,7 @@ vsm_setup() {
   rm -f "$TOOLS/fnox"
 
   HOME="$BATS_TEST_TMPDIR/home"
-  mkdir -p "$HOME/.local/lib/vsm.d" "$HOME/.config/vsm"
+  mkdir -p "$HOME/.local/lib/vsm.d" "$HOME/.config/anfs/tools/vsm"
   HOME=$(cd "$HOME" && pwd -P)
   ln -s "$ANFS_LIB_REAL" "$HOME/.local/lib/anfs"
   export ANFS_LIB="$(cd -P "$HOME/.local/lib/anfs" && pwd)"
@@ -92,7 +92,7 @@ EOF
   mkdir -p "$SRC/packages"
   git -C "$SRC" init -q
   git -C "$SRC" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
-  SRC_FILES="$SRC/packages/vsm/home/.config/vsm"
+  SRC_FILES="$SRC/packages/vsm/home/.config/anfs/tools/vsm"
 
   # The backend
   export VSM_TEST_BACKEND="$BATS_TEST_TMPDIR/backend"
@@ -174,19 +174,19 @@ two_accounts() {
 
 # --- The person's files --------------------------------------------------------------------------
 
-# Write a file of the source's package from stdin, and link it into ~/.config/vsm as ppm would
+# Write a file of the source's package from stdin, and link it into ~/.config/anfs/tools/vsm as ppm would
 # Usage: vsm_file accounts.yml <<EOF ... EOF
 vsm_file() {
   mkdir -p "$SRC_FILES"
   cat > "$SRC_FILES/$1"
-  [[ -L "$XDG_CONFIG_HOME/vsm/$1" ]] || ln -s "$SRC_FILES/$1" "$XDG_CONFIG_HOME/vsm/$1"
+  [[ -L "$XDG_CONFIG_HOME/anfs/tools/vsm/$1" ]] || ln -s "$SRC_FILES/$1" "$XDG_CONFIG_HOME/anfs/tools/vsm/$1"
 }
 
 # Link the source's files as `ppm install me/vsm` would
 vsm_link_files() {
   local f
   for f in accounts.yml vaults.yml; do
-    [[ -f "$SRC_FILES/$f" && ! -L "$XDG_CONFIG_HOME/vsm/$f" ]] && ln -s "$SRC_FILES/$f" "$XDG_CONFIG_HOME/vsm/$f"
+    [[ -f "$SRC_FILES/$f" && ! -L "$XDG_CONFIG_HOME/anfs/tools/vsm/$f" ]] && ln -s "$SRC_FILES/$f" "$XDG_CONFIG_HOME/anfs/tools/vsm/$f"
   done
   return 0
 }

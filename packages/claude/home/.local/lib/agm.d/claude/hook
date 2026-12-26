@@ -45,7 +45,7 @@ case "$HOOK_ENTRY" in start|before-edit) ;; *) exit 0 ;; esac
 
 HOOK_AGM=$(command -v agm 2>/dev/null) || HOOK_AGM="$HOME/.local/bin/agm"
 HOOK_WSM=$(command -v wsm 2>/dev/null) || HOOK_WSM="$HOME/.local/bin/wsm"
-HOOK_CACHE="${AGM_CACHE_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/agm}/guard.tsv"
+HOOK_CACHE="${AGM_CACHE_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/anfs/tools/agm}/guard.tsv"
 
 # Whether agm's guard may cover something here: its cache lists a repository, or there is no
 # cache yet (agm finds them, and writes it). Read, no fork

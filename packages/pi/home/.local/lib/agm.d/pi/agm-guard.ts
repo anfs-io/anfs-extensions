@@ -40,7 +40,7 @@ function home(): string {
 // (agm finds them, and writes it)
 function guarded(): boolean {
 	const env = process.env;
-	const base = env.AGM_CACHE_HOME || path.join(env.XDG_CACHE_HOME || path.join(home(), ".cache"), "agm");
+	const base = env.AGM_CACHE_HOME || path.join(env.XDG_CACHE_HOME || path.join(home(), ".cache"), "anfs", "tools", "agm");
 	let text: string;
 	try {
 		text = fs.readFileSync(path.join(base, "guard.tsv"), "utf8");

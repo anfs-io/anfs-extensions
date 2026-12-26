@@ -34,7 +34,7 @@ g() { run node --experimental-strip-types --no-warnings "$PKG/tests/guard.mjs" o
   g edit write "{\"path\":\"$BATS_TEST_TMPDIR/main/x\"}"
   [ "$(jf "$output" .blocked)" = null ] && [ ! -s "$BATS_TEST_TMPDIR/calls" ]
   # agm's cache lists no repository: not run either
-  mkdir -p "$XDG_CACHE_HOME/agm" && printf '#agm guard v1\n' > "$XDG_CACHE_HOME/agm/guard.tsv"
+  mkdir -p "$XDG_CACHE_HOME/anfs/tools/agm" && printf '#agm guard v1\n' > "$XDG_CACHE_HOME/anfs/tools/agm/guard.tsv"
   g edit write '{"path":"main/a.rb"}'
   [ "$(jf "$output" .blocked)" = null ] && [ ! -s "$BATS_TEST_TMPDIR/calls" ]
 }

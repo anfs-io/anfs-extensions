@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The source vsm writes to: the person's, whose layer of anfs/vsm ships accounts.yml and
-# vaults.yml (<source>/packages/vsm/home/.config/vsm/). vsm never writes ~/.config/vsm: the files
+# vaults.yml (<source>/packages/vsm/home/.config/anfs/tools/vsm/). vsm never writes ~/.config/anfs/tools/vsm: the files
 # there are links, and what they point into is what the person commits.
 #
 #   VSM_SRC_DIR    the source's checkout (canonical)
@@ -8,11 +8,11 @@
 #                  default source)
 #   VSM_SRC_ORG    its organisation, the namespace of its packages (ppm install <org>/vsm)
 #   VSM_SRC_PKG    <checkout>/packages/vsm
-#   VSM_SRC_FILES  <checkout>/packages/vsm/home/.config/vsm
+#   VSM_SRC_FILES  <checkout>/packages/vsm/home/.config/anfs/tools/vsm
 
 VSM_SRC_DIR="" VSM_SRC_ALIAS="" VSM_SRC_ORG="" VSM_SRC_PKG="" VSM_SRC_FILES=""
 # Where a file of the package sits below a source's checkout
-VSM_SRC_SUFFIX="packages/vsm/home/.config/vsm"
+VSM_SRC_SUFFIX="packages/vsm/home/.config/anfs/tools/vsm"
 
 # A link's final target, physical, into REPLY; 1 when it does not resolve
 _vsm_resolve() {
@@ -57,7 +57,7 @@ _vsm_source_set() {
   if _vsm_source_id "$dir"; then VSM_SRC_ALIAS=$REPLY VSM_SRC_ORG=${REPLY%%/*}; fi
 }
 
-# The source the files in ~/.config/vsm link to. 0 and VSM_SRC_* set; 1 when neither file is
+# The source the files in ~/.config/anfs/tools/vsm link to. 0 and VSM_SRC_* set; 1 when neither file is
 # there. A file that is not a link into a source's packages/vsm stops vsm.
 vsm_source_from_links() {
   local f file shown

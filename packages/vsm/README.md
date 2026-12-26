@@ -26,8 +26,8 @@ vsm validate installed        # fnox's providers current; no secret in a private
 
 ## Your files
 
-Two files, `~/.config/vsm/accounts.yml` and `vaults.yml`, linked from your source's layer of this
-package (`<source>/packages/vsm/home/.config/vsm/`). vsm follows the link and writes the file in
+Two files, `~/.config/anfs/tools/vsm/accounts.yml` and `vaults.yml`, linked from your source's layer of this
+package (`<source>/packages/vsm/home/.config/anfs/tools/vsm/`). vsm follows the link and writes the file in
 your source's checkout, keeping its comments and order; it never writes `~/.config`. Every write
 says which file changed; `--commit` (core's, on every command that writes: init, vault add,
 create and record, item mv, secret add; `ANFS_COMMIT=auto` makes it the default) commits those
@@ -39,7 +39,7 @@ your source's layer of anfs/fnox (`<source>/packages/fnox/home/.config/fnox/secr
 anfs/fnox's README, "Your secrets"). `vsm secret add` writes it the same way: in your source's
 checkout, one line added to its `[secrets]` table and nothing else changed (comments, order and
 blank lines stay; the file is written in place), and says what to commit. The source is the one
-`~/.config/vsm`'s links lead into, else `VSM_SOURCE`, else your one user source.
+`~/.config/anfs/tools/vsm`'s links lead into, else `VSM_SOURCE`, else your one user source.
 
 ```yaml
 # accounts.yml
@@ -87,7 +87,7 @@ read; the next write (`vsm init`) puts `accounts:` before its first entry, keepi
 | a type's own | what the type's plugin lists in `vault_keys` (bitwarden's `collection`, ...) |
 
 Every key is checked on read: an unknown key, a missing or malformed value, a duplicate, each an
-error naming the file and the line (`~/.config/vsm/vaults.yml:7: kind 'team': one of user space`).
+error naming the file and the line (`~/.config/anfs/tools/vsm/vaults.yml:7: kind 'team': one of user space`).
 A vault naming an account `accounts.yml` does not have is a warning, and its status is
 `unknown account`.
 
@@ -121,7 +121,7 @@ an argument.
 | `vsm status` | What is live now, one row per check, `CHECK STATUS DETAIL`, `ok`/`warn`/`fail`, exit 1 on a `fail`: `account <name>` signed in; `vault <name>` there (`fail`) and stamped (`warn`), and for a type with a provider per vault its keys recorded (`warn`: `vsm vault record`) |
 | `vsm validate [secret] [NAME\|DIR...]` | What is written, in the validate group's rows (`THING RULE STATUS DETAIL`; `--json` adds `file` and `fix`; exit 1 on a `fail`, `--strict` on a `warn` too; `-a` the ok rows too). Static: the files and git, no backend. `vault.declared` (`warn`): each secret's reference is to a vault `vaults.yml` declares; `committed` (`warn`): the source's `packages/vsm` and `packages/fnox`. A NAME: that secret's rows (one no file declares: `fail`); a DIR: the project files fnox applies there too. Never a value |
 | `vsm validate installed [NAME\|DIR...]` | What vsm put here and the backends say of it, in the same rows: `providers` (`fail`): fnox's providers file is what `accounts.yml` and the cache settings give (validate never writes it: the next other command, or `vsm init`, does); `vault.private` (`fail`): no secret's reference points into a vault its account's type keeps for the person (Private, Personal: the plugin's `private_vaults`, which may ask the backend, so not in the static `validate secret`). NAME and DIR as `validate secret` |
-| `vsm config` | `VSM_ACCOUNT`, `VSM_SOURCE`, `VSM_CACHE_TTL`, `VSM_MAX_CACHE_TTL` (`~/.config/vsm/vsm.env`). `set` or `unset` of a cache setting writes fnox's providers again |
+| `vsm config` | `VSM_ACCOUNT`, `VSM_SOURCE`, `VSM_CACHE_TTL`, `VSM_MAX_CACHE_TTL` (`~/.config/anfs/tools/vsm/vsm.env`). `set` or `unset` of a cache setting writes fnox's providers again |
 
 Exit codes are core's: 64 usage, 69 missing (a plugin for a type), 73 exists, 77 needs a terminal,
 2 ambiguous (a vault of two accounts, without `--account`), 1 otherwise.
@@ -138,7 +138,7 @@ edited by hand or pulled, a setting changed), and says so once, on stderr: `Wrot
 ~/.local/state/fnox/imports.d/vsm.toml: fnox's providers were stale ...`. No secret is touched
 (the file holds providers only); fnox's daemon fetches each value once more (its cache is keyed on
 the config's content). Left alone, and `vsm validate installed`'s `providers` row stays `fail`:
-before `~/.config/vsm/accounts.yml` is linked (writing then would drop every provider), with an account whose type has no plugin here (it would drop
+before `~/.config/anfs/tools/vsm/accounts.yml` is linked (writing then would drop every provider), with an account whose type has no plugin here (it would drop
 that provider), when a plugin or a setting fails, and with `-n` (said: `-n: not written`). An
 account whose type has no plugin gets a comment, no provider (`vsm init` writes that). These are the only providers: a values file (anfs/fnox's README) has none of its own.
 

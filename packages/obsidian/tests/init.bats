@@ -6,7 +6,7 @@
 # the package's real vault/ skeleton.
 
 load helper
-setup() { ovm_setup; VAULTS="$XDG_DATA_HOME/ovm/vaults"; }  # no ~/vaults: the default, XDG data's
+setup() { ovm_setup; VAULTS="$XDG_DATA_HOME/anfs/tools/ovm/vaults"; }  # no ~/vaults: the default, XDG data's
 
 PINS=(templater-obsidian obsidian-shellcommands obsidian-meta-bind-plugin)
 SKELETON=(
@@ -32,7 +32,7 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
 @test "new places the skeleton, the three plugins and enables them, and says the two clicks and the warning" {
   run ovm new notes
   [ "$status" -eq 0 ]
-  [[ "${lines[0]}" == "initialized vault notes ("*") at ~/.local/share/ovm/vaults/notes" ]]
+  [[ "${lines[0]}" == "initialized vault notes ("*") at ~/.local/share/anfs/tools/ovm/vaults/notes" ]]
   local v="$VAULTS/notes" f id a
   [ -f "$v/vault.yml" ]
   for f in "${SKELETON[@]}"; do cmp "$SHIPPED/$f" "$v/$f"; done
@@ -50,7 +50,7 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
   [[ "$output" == *"desktop only"* ]]
   # Nothing is left beside the files written
   [ -z "$(find "$v" -name '*.ovm.*' -o -name '*.anfs-copy.*')" ]
-  [ -z "$(find "$XDG_CACHE_HOME/ovm" -name '*.part')" ]
+  [ -z "$(find "$XDG_CACHE_HOME/anfs/tools/ovm" -name '*.part')" ]
 }
 
 @test "settings and templates only into a fresh vault: edited ones survive, a deleted one never comes back" {
@@ -178,7 +178,7 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
 @test "the cache: a second vault downloads nothing, a corrupted file is fetched again, wrong bytes are a checksum mismatch" {
   ovm new a >/dev/null
   [ "$(curl_calls)" -eq 9 ]
-  local cache="$XDG_CACHE_HOME/ovm/plugins"
+  local cache="$XDG_CACHE_HOME/anfs/tools/ovm/plugins"
   [ -f "$cache/templater-obsidian/1.0.0/main.js" ]
   : > "$CURL_LOG"
   run ovm new b

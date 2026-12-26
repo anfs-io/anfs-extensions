@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# vsm's two files, ~/.config/vsm/accounts.yml and vaults.yml: read, checked, written.
+# vsm's two files, ~/.config/anfs/tools/vsm/accounts.yml and vaults.yml: read, checked, written.
 #
-# Linked from the person's source (<source>/packages/vsm/home/.config/vsm/). vaults.yml is a list
+# Linked from the person's source (<source>/packages/vsm/home/.config/anfs/tools/vsm/). vaults.yml is a list
 # of maps; accounts.yml is a map, `accounts:` (the list) and `ignore:` (the backend ids of accounts
 # vsm init no longer offers), and read in its first form too, a plain list of accounts, which the
 # next write turns into the map. A missing file is empty. Every key is checked on read: an unknown

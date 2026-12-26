@@ -39,7 +39,7 @@ account.
 ## Configuration
 
 Defaults live in [`.env.schema`](./.env.schema). To override, put the lines in
-`~/.config/pcm/containers/n8n/local.env`; no `.env` is shipped. Real secrets belong
+`~/.config/anfs/tools/pcm/containers/n8n/local.env`; no `.env` is shipped. Real secrets belong
 in fnox.
 
 > **Secret:** `N8N_RUNNERS_AUTH_TOKEN` ships with an insecure dev default. Set a

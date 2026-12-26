@@ -1,7 +1,7 @@
 # rpi-imager — notes for Claude
 
 Writes a Raspberry Pi OS image and its cloud-init config to a disk, from a profile kept
-in `~/.config/rpi-imager/<name>/`. A profile is **raw cloud-init**, not a schema of our
+in `~/.config/anfs/tools/rpi-imager/<name>/`. A profile is **raw cloud-init**, not a schema of our
 own: `user-data` and `network-config` are copied to the boot partition essentially
 verbatim, with `${VAR}` resolved from the environment.
 
@@ -17,7 +17,7 @@ home/.local/bin/rpi-imager       the CLI
 home/.local/lib/rpi-imager/
   darwin.sh                      macOS disk ops
   linux.sh                       Linux disk ops
-home/.config/rpi-imager/example/ reference profile; doubles as documentation
+home/.config/anfs/tools/rpi-imager/example/ reference profile; doubles as documentation
 tests/rpi-imager.bats            profiles: list, show, the old file name refused
 ```
 

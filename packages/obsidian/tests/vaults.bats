@@ -81,16 +81,16 @@ setup() { ovm_setup; }
 @test "new creates NAME in the vaults home (no ~/vaults: XDG data's) and inits it; an existing entry, a path or no name is refused" {
   run ovm new fresh
   [ "$status" -eq 0 ]
-  [[ "${lines[0]}" == "initialized vault fresh ("*") at ~/.local/share/ovm/vaults/fresh" ]]
-  [ -f "$XDG_DATA_HOME/ovm/vaults/fresh/vault.yml" ] && [ ! -e vaults ]
+  [[ "${lines[0]}" == "initialized vault fresh ("*") at ~/.local/share/anfs/tools/ovm/vaults/fresh" ]]
+  [ -f "$XDG_DATA_HOME/anfs/tools/ovm/vaults/fresh/vault.yml" ] && [ ! -e vaults ]
   run ovm new fresh
   [ "$status" -eq 73 ]
-  ln -s nowhere "$XDG_DATA_HOME/ovm/vaults/dangling"
+  ln -s nowhere "$XDG_DATA_HOME/anfs/tools/ovm/vaults/dangling"
   run ovm new dangling
   [ "$status" -eq 73 ]
   run ovm new some/path
   [ "$status" -eq 64 ]
-  [ ! -e "$XDG_DATA_HOME/ovm/vaults/some" ]
+  [ ! -e "$XDG_DATA_HOME/anfs/tools/ovm/vaults/some" ]
   run ovm new .hidden
   [ "$status" -eq 64 ]
   run ovm new
@@ -133,8 +133,8 @@ setup() { ovm_setup; }
   printf 'id: dddddddddd\n' > notes/one/vault.yml
   OVM_VAULTS_HOME="$HOME/notes" run ovm ls
   [ "$output" = "one"$'\t'"dddddddddd"$'\t'"ok"$'\t'"~/notes/one" ]
-  mkdir -p .config/ovm
-  echo 'OVM_VAULTS_HOME=~/notes' > .config/ovm/ovm.local.env
+  mkdir -p .config/anfs/tools/ovm
+  echo 'OVM_VAULTS_HOME=~/notes' > .config/anfs/tools/ovm/ovm.local.env
   run ovm path one
   [ "$output" = "$HOME/notes/one" ]
   run ovm new two
@@ -142,7 +142,7 @@ setup() { ovm_setup; }
   [ ! -e vaults ]
 }
 
-@test "scan, remove and prune are gone, and nothing is written under ~/.local/state/ovm/vaults" {
+@test "scan, remove and prune are gone, and nothing is written under ~/.local/state/anfs/tools/ovm/vaults" {
   vault a
   local cmd
   for cmd in scan remove rm prune; do
@@ -155,7 +155,7 @@ setup() { ovm_setup; }
   ovm docs >/dev/null
   (cd vaults/a && ovm path >/dev/null && ovm docs >/dev/null)
   ovm new b >/dev/null
-  [ ! -e "$XDG_STATE_HOME/ovm/vaults" ]
+  [ ! -e "$XDG_STATE_HOME/anfs/tools/ovm/vaults" ]
 }
 
 @test "path: the vault you are in, one by name, id or id prefix; an entry that is not a usable vault exits 3" {
@@ -208,7 +208,7 @@ setup() { ovm_setup; }
   cd loose
   run ovm path
   [ "$status" -eq 1 ]
-  [[ "$output" == *"~/loose is not in ~/.local/share/ovm/vaults: link it there"* ]]
+  [[ "$output" == *"~/loose is not in ~/.local/share/anfs/tools/ovm/vaults: link it there"* ]]
   run ovm validate vault
   [ "$status" -eq 1 ]
   run ovm docs
@@ -264,8 +264,8 @@ YML
   [[ "$output" == *"Commands:"* && "$output" == *"  space "* && "$output" == *"  list, ls "* && "$output" == *"  new "* ]]
   [[ "$output" == *"-d, --debug"* && "$output" == *"ovm help vaults"* ]]
   run ovm help vaults
-  [[ "$output" == *"~/.config/ovm/links.yml"* ]]
-  [[ "$output" == *"~/.local/share/ovm/vaults (OVM_VAULTS_HOME)"* ]]
+  [[ "$output" == *"~/.config/anfs/tools/ovm/links.yml"* ]]
+  [[ "$output" == *"~/.local/share/anfs/tools/ovm/vaults (OVM_VAULTS_HOME)"* ]]
   [[ "$output" != *scan* && "$output" != *prune* && "$output" != *egistry* ]]
   run ovm nope
   [ "$status" -eq 64 ]
@@ -310,14 +310,14 @@ YML
 
 @test "ovm config: list, set and get on a temp home (core's lib/anfs/config.sh)" {
   [[ -f "$HOME/.local/lib/anfs/config.sh" ]] || skip "this core's lib/anfs has no config.sh"
-  mkdir -p "$XDG_CONFIG_HOME/ovm"
-  cp "$BATS_TEST_DIRNAME/../home/.config/ovm/ovm.env" "$XDG_CONFIG_HOME/ovm/"
+  mkdir -p "$XDG_CONFIG_HOME/anfs/tools/ovm"
+  cp "$BATS_TEST_DIRNAME/../home/.config/anfs/tools/ovm/ovm.env" "$XDG_CONFIG_HOME/anfs/tools/ovm/"
   run "$OVM" config list
   [ "$status" -eq 0 ]
   [[ "$output" == *"OVM_PROBE_SECONDS"$'\t'"3"$'\t'"default"* ]]
   run "$OVM" config set OVM_PROBE_SECONDS=9
   [ "$status" -eq 0 ]
-  grep -qx "OVM_PROBE_SECONDS=9" "$XDG_CONFIG_HOME/ovm/ovm.local.env"
+  grep -qx "OVM_PROBE_SECONDS=9" "$XDG_CONFIG_HOME/anfs/tools/ovm/ovm.local.env"
   run "$OVM" config show OVM_PROBE_SECONDS
   [ "$output" = "9" ]
 }

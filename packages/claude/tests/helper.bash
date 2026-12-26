@@ -23,9 +23,9 @@ claude_guard() {
   tmp=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
   out=$(bash -c 'source "$HOME/.local/lib/anfs/paths.sh"
     printf "%s\n" "$ANFS_STATE_HOME" "$ANFS_CONFIG_HOME" "$ANFS_DATA_HOME" "$ANFS_CACHE_HOME" "$ANFS_SOURCES_HOME" \
-      "${WSM_STATE_HOME:-$XDG_STATE_HOME/wsm}" "${WSM_CONFIG_HOME:-$XDG_CONFIG_HOME/wsm}" "$ANFS_DATA_HOME/spaces" \
+      "${WSM_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/wsm}" "${WSM_CONFIG_HOME:-$XDG_CONFIG_HOME/anfs/tools/wsm}" "$ANFS_DATA_HOME/spaces" \
       "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
-      "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "${XDG_RUNTIME_DIR:-}" "${ANFSD_STATE_HOME:-$XDG_STATE_HOME/anfsd}" "$HOME"') ||
+      "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "${XDG_RUNTIME_DIR:-}" "${ANFSD_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/anfsd}" "$HOME"') ||
     { echo "claude_guard: paths.sh failed" >&2; return 1; }
   while IFS= read -r d; do
     [[ -n "$d" ]] || continue
@@ -59,10 +59,10 @@ claude_setup() {
   mkdir -p -m 700 "$XDG_RUNTIME_DIR"
   ANFS_CONFIG_HOME="$XDG_CONFIG_HOME/anfs" ANFS_DATA_HOME="$XDG_DATA_HOME/anfs"
   ANFS_CACHE_HOME="$XDG_CACHE_HOME/anfs" ANFS_STATE_HOME="$XDG_STATE_HOME/anfs"
-  WSM_CONFIG_HOME="$XDG_CONFIG_HOME/wsm" WSM_DATA_HOME="$XDG_DATA_HOME/wsm"
-  WSM_CACHE_HOME="$XDG_CACHE_HOME/wsm" WSM_STATE_HOME="$XDG_STATE_HOME/wsm"
+  WSM_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/wsm" WSM_DATA_HOME="$XDG_DATA_HOME/anfs/tools/wsm"
+  WSM_CACHE_HOME="$XDG_CACHE_HOME/anfs/tools/wsm" WSM_STATE_HOME="$XDG_STATE_HOME/anfs/tools/wsm"
   # anfsd's STATE: the summary of what waits the hook reads (agm message count)
-  ANFSD_STATE_HOME="$XDG_STATE_HOME/anfsd" ANFSD_CONFIG_HOME="$XDG_CONFIG_HOME/anfsd"
+  ANFSD_STATE_HOME="$XDG_STATE_HOME/anfs/tools/anfsd" ANFSD_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/anfsd"
   unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
   # Nothing of the session running the tests: no run's spool, no run, no claimed actor (ANFS_ACTOR),
   # no Claude Code (CLAUDE*), no machine default for agent sessions (WSM_ANFS)
@@ -84,10 +84,10 @@ claude_setup() {
   ln -s "$WSM" "$HOME/.local/bin/wsm"
   # agm (agm message count, the messages line's), its library and settings, anfsd's library it
   # reads the summary through, and the bus definitions (anfs/nats's)
-  mkdir -p "$HOME/.local/lib/anfs.d" "$XDG_CONFIG_HOME/agm"
+  mkdir -p "$HOME/.local/lib/anfs.d" "$XDG_CONFIG_HOME/anfs/tools/agm"
   ln -s "$CORE/packages/agm/home/.local/bin/agm" "$HOME/.local/bin/agm"
   ln -s "$CORE/packages/agm/home/.local/lib/agm" "$HOME/.local/lib/agm"
-  ln -s "$CORE/packages/agm/home/.config/agm/agm.env" "$XDG_CONFIG_HOME/agm/agm.env"
+  ln -s "$CORE/packages/agm/home/.config/anfs/tools/agm/agm.env" "$XDG_CONFIG_HOME/anfs/tools/agm/agm.env"
   ln -s "$CORE/packages/anfsd/home/.local/lib/anfsd" "$HOME/.local/lib/anfsd"
   ln -s "$CORE/packages/nats/home/.local/lib/anfs.d/nats" "$HOME/.local/lib/anfs.d/nats"
   HOOK="$HOME/.local/lib/wsm.d/claude/hook"

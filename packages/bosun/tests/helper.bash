@@ -6,7 +6,7 @@
 # the one beside this source (a job's worktrees: <work>/<job>-kernel beside <work>/<job>-extensions,
 # or the anfs space's kernel link), else the installed libraries'. The app runs on Homebrew's Ruby
 # (BOSUN_RUBY to choose) with a bundle that has its test group: BOSUN_TEST_BUNDLE (a BUNDLE_PATH),
-# else the installed one's (~/.local/share/bosun/bundle; without the test group the Minitest
+# else the installed one's (~/.local/share/anfs/tools/bosun/bundle; without the test group the Minitest
 # suite skips). The Messages API is a fake (test/support/fake_api.rb) on 127.0.0.1, reached
 # through ANTHROPIC_BASE_URL with a dummy key; any other HTTPS goes to a dead proxy. PATH is the
 # test's bin (stubs, links), then the system's directories; fakes for podman, brew, ssh,
@@ -49,8 +49,8 @@ bosun_guard() {
   tmp=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
   out=$(bash -c 'source "$HOME/.local/lib/anfs/paths.sh"
     printf "%s\n" "$ANFS_STATE_HOME" "$ANFS_CONFIG_HOME" "$ANFS_DATA_HOME" "$ANFS_CACHE_HOME" "$ANFS_SOURCES_HOME" \
-      "${WSM_STATE_HOME:-$XDG_STATE_HOME/wsm}" "$ANFS_DATA_HOME/spaces" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
-      "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "${XDG_RUNTIME_DIR:-}" "${ANFSD_STATE_HOME:-$XDG_STATE_HOME/anfsd}" "$HOME"') ||
+      "${WSM_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/wsm}" "$ANFS_DATA_HOME/spaces" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
+      "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "${XDG_RUNTIME_DIR:-}" "${ANFSD_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/anfsd}" "$HOME"') ||
     { echo "bosun_guard: paths.sh failed" >&2; return 1; }
   while IFS= read -r d; do
     [[ -n "$d" ]] || continue
@@ -86,9 +86,9 @@ bosun_setup() {
   chmod 700 "$XDG_RUNTIME_DIR"
   ANFS_CONFIG_HOME="$XDG_CONFIG_HOME/anfs" ANFS_DATA_HOME="$XDG_DATA_HOME/anfs"
   ANFS_CACHE_HOME="$XDG_CACHE_HOME/anfs" ANFS_STATE_HOME="$XDG_STATE_HOME/anfs"
-  WSM_CONFIG_HOME="$XDG_CONFIG_HOME/wsm" WSM_DATA_HOME="$XDG_DATA_HOME/wsm"
-  WSM_CACHE_HOME="$XDG_CACHE_HOME/wsm" WSM_STATE_HOME="$XDG_STATE_HOME/wsm"
-  ANFSD_STATE_HOME="$XDG_STATE_HOME/anfsd" ANFSD_CONFIG_HOME="$XDG_CONFIG_HOME/anfsd"
+  WSM_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/wsm" WSM_DATA_HOME="$XDG_DATA_HOME/anfs/tools/wsm"
+  WSM_CACHE_HOME="$XDG_CACHE_HOME/anfs/tools/wsm" WSM_STATE_HOME="$XDG_STATE_HOME/anfs/tools/wsm"
+  ANFSD_STATE_HOME="$XDG_STATE_HOME/anfs/tools/anfsd" ANFSD_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/anfsd"
   SPACES="$ANFS_DATA_HOME/spaces"
   # nothing of the session running the tests: its run, actor, harness, settings, keys
   unset ANFS_JOB ANFS_JOB_SAID ANFS_EVENT_SPOOL ANFS_RUN ANFS_ACTOR ANFS_AS ANFS_SPACE AI_AGENT ANFS_TEST
@@ -100,18 +100,18 @@ bosun_setup() {
   export ANFS_LOG=off ANFS_EVENT_LOG=on ANFS_MACHINE_DEFAULT= TMPDIR="$T"
   # what ppm links: core's libraries, wsm and agm (its library, settings, anfsd's library), and
   # this package: its launcher, its app and agm's adapter (one link each)
-  mkdir -p "$HOME/.local/bin" "$HOME/.local/lib/agm.d" "$XDG_CONFIG_HOME/agm" "$XDG_CONFIG_HOME/bosun"
+  mkdir -p "$HOME/.local/bin" "$HOME/.local/lib/agm.d" "$XDG_CONFIG_HOME/anfs/tools/agm" "$XDG_CONFIG_HOME/anfs/tools/bosun"
   ln -s "$lib" "$HOME/.local/lib/anfs"
   export ANFS_LIB="$HOME/.local/lib/anfs"
   ln -s "$WSM" "$HOME/.local/bin/wsm"
   ln -s "$AGM" "$HOME/.local/bin/agm"
   ln -s "$CORE/packages/agm/home/.local/lib/agm" "$HOME/.local/lib/agm"
-  ln -s "$CORE/packages/agm/home/.config/agm/agm.env" "$XDG_CONFIG_HOME/agm/agm.env"
+  ln -s "$CORE/packages/agm/home/.config/anfs/tools/agm/agm.env" "$XDG_CONFIG_HOME/anfs/tools/agm/agm.env"
   ln -s "$CORE/packages/anfsd/home/.local/lib/anfsd" "$HOME/.local/lib/anfsd"
   ln -s "$PKG/home/.local/bin/bosun" "$HOME/.local/bin/bosun"
   ln -s "$APP" "$HOME/.local/lib/bosun"
   ln -s "$PKG/home/.local/lib/agm.d/bosun" "$HOME/.local/lib/agm.d/bosun"
-  ln -s "$PKG/home/.config/bosun/bosun.env" "$XDG_CONFIG_HOME/bosun/bosun.env"
+  ln -s "$PKG/home/.config/anfs/tools/bosun/bosun.env" "$XDG_CONFIG_HOME/anfs/tools/bosun/bosun.env"
   # the system's tools, linked in; the fakes that must never be reached
   local t
   for t in bash yq jq git ruby; do

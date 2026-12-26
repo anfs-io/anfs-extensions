@@ -4,7 +4,7 @@ description: "bosun: a coding agent on Claude, in Ruby, that can coordinate a sp
 categories: [ai]
 # bosun (anfs-z4jh4): the Ruby harness spike made a harness package. Its app (~/.local/lib/bosun)
 # runs on Homebrew's Ruby (brew: below), its gems in a bundle of its own
-# (~/.local/share/bosun/bundle, install.sh); its launcher is ~/.local/bin/bosun. It talks to the
+# (~/.local/share/anfs/tools/bosun/bundle, install.sh); its launcher is ~/.local/bin/bosun. It talks to the
 # Messages API through the anthropic gem, the key from the environment (anfs/fnox wraps it), never
 # a file. Headless (no terminal on its stdin, or --headless) it never prompts: its input is what
 # agm session send delivers, and at a space's root whose coordinator harness is bosun it takes the
@@ -33,7 +33,7 @@ meta:
     name: bosun
     title: bosun
     command: bosun
-    instructions: {user: ~/.config/bosun/AGENTS.md, project: AGENTS.md}
+    instructions: {user: ~/.config/anfs/tools/bosun/AGENTS.md, project: AGENTS.md}
     hooks: {events: [start, before-edit]}
     contracts: [coordinate]
     priority: 10

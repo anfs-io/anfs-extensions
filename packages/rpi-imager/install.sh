@@ -43,12 +43,12 @@ post_install() {
     user_message "    rm -rf '/Applications/Raspberry Pi Imager.app' && brew install --cask raspberry-pi-imager"
   fi
 
-  user_message "Profiles live in ~/.config/rpi-imager/<name>/ — copy the example to start:"
-  user_message "  cp -r ~/.config/rpi-imager/example ~/.config/rpi-imager/mypi"
+  user_message "Profiles live in ~/.config/anfs/tools/rpi-imager/<name>/ — copy the example to start:"
+  user_message "  cp -r ~/.config/anfs/tools/rpi-imager/example ~/.config/anfs/tools/rpi-imager/mypi"
   user_message "Then: rpi-imager list && rpi-imager show mypi && rpi-imager disks"
   user_message "Secrets come from the environment; a fnox.toml beside the profile is used automatically"
 }
 
 post_remove() {
-  user_message "Your profiles in ~/.config/rpi-imager/ were left in place"
+  user_message "Your profiles in ~/.config/anfs/tools/rpi-imager/ were left in place"
 }

@@ -7,7 +7,7 @@
 load helper
 setup() {
   ovm_setup
-  VAULTS="$XDG_DATA_HOME/ovm/vaults"
+  VAULTS="$XDG_DATA_HOME/anfs/tools/ovm/vaults"
 }
 
 # Every path under HOME, with each file's checksum and each link's target
@@ -28,10 +28,10 @@ snapshot() {
   run ovm sync -n a
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [ "${lines[0]}" = "Plan for ovm sync a; nothing is changed (-n):" ]
-  [[ "$output" == *"a (~/.local/share/ovm/vaults/a):"* ]]
+  [[ "$output" == *"a (~/.local/share/anfs/tools/ovm/vaults/a):"* ]]
   [[ "$output" == *"keep     templater-obsidian 0.9.0: it is there (the pin is 1.0.0)"* ]]
-  [[ "$output" == *"place    obsidian-shellcommands 1.0.0 in ~/.local/share/ovm/vaults/a/.obsidian/plugins/obsidian-shellcommands (from github.com/"* ]]
-  [[ "$output" == *"enable   obsidian-shellcommands obsidian-meta-bind-plugin in ~/.local/share/ovm/vaults/a/.obsidian/community-plugins.json (made)"* ]]
+  [[ "$output" == *"place    obsidian-shellcommands 1.0.0 in ~/.local/share/anfs/tools/ovm/vaults/a/.obsidian/plugins/obsidian-shellcommands (from github.com/"* ]]
+  [[ "$output" == *"enable   obsidian-shellcommands obsidian-meta-bind-plugin in ~/.local/share/anfs/tools/ovm/vaults/a/.obsidian/community-plugins.json (made)"* ]]
   [ "${lines[-1]}" = "Nothing is changed (-n)" ]
   # not the run's own words
   not grep -q "placed\|If you have not yet" <<< "$output"
@@ -40,7 +40,7 @@ snapshot() {
 
   run ovm update --dry-run
   [ "$status" -eq 0 ]
-  [[ "$output" == *"update   templater-obsidian 0.9.0 -> 1.0.0 in ~/.local/share/ovm/vaults/a/.obsidian/plugins/templater-obsidian"* ]]
+  [[ "$output" == *"update   templater-obsidian 0.9.0 -> 1.0.0 in ~/.local/share/anfs/tools/ovm/vaults/a/.obsidian/plugins/templater-obsidian"* ]]
   [[ "$output" == *"nothing  obsidian-shellcommands: not in this vault (ovm sync places it)"* ]]
   not grep -q "Reload app" <<< "$output"
   [ "$(snapshot)" = "$before" ]
@@ -64,9 +64,9 @@ snapshot() {
   run ovm space link -n notes/product acme/main
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [ "$output" = "Plan for ovm space link notes/product acme/main; nothing is changed (-n):
-  make     ~/.config/ovm/links.yml (no links are declared yet)
-  declare  notes/product -> acme/main in ~/.config/ovm/links.yml
-  link     ~/spaces/acme/main/product -> ~/.local/share/ovm/vaults/notes/spaces/product (nothing is there)
+  make     ~/.config/anfs/tools/ovm/links.yml (no links are declared yet)
+  declare  notes/product -> acme/main in ~/.config/anfs/tools/ovm/links.yml
+  link     ~/spaces/acme/main/product -> ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product (nothing is there)
 Nothing is changed (-n)" ]
   [ "$(snapshot)" = "$before" ]
   run ovm space link -n notes/product acme/main/later
@@ -82,15 +82,15 @@ Nothing is changed (-n)" ]
   run ovm space unlink -n notes/product
   [ "$status" -eq 0 ]
   [ "$output" = "Plan for ovm space unlink notes/product; nothing is changed (-n):
-  unlink   ~/spaces/acme/main/product (ovm's link to ~/.local/share/ovm/vaults/notes/spaces/product)
-  undeclare notes/product -> acme/main in ~/.config/ovm/links.yml
+  unlink   ~/spaces/acme/main/product (ovm's link to ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product)
+  undeclare notes/product -> acme/main in ~/.config/anfs/tools/ovm/links.yml
 Nothing is changed (-n)" ]
   [ "$(snapshot)" = "$before" ]
   rm "$link"
   before=$(snapshot)
   run ovm space apply -n
   [ "$status" -eq 0 ]
-  [[ "$output" == *"link     ~/spaces/acme/main/product -> ~/.local/share/ovm/vaults/notes/spaces/product (nothing is there)"* ]]
+  [[ "$output" == *"link     ~/spaces/acme/main/product -> ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product (nothing is there)"* ]]
   [ "$(snapshot)" = "$before" ]
   [ ! -e "$link" ]
 }
@@ -107,11 +107,11 @@ Nothing is changed (-n)" ]
   run ovm space remove -n notes/product
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [ "$output" = "Plan for ovm space remove notes/product; nothing is changed (-n):
-  unlink   ~/spaces/acme/main/product (ovm's link to ~/.local/share/ovm/vaults/notes/spaces/product)
-  undeclare notes/product -> acme/main in ~/.config/ovm/links.yml
-  unlink   ~/spaces/acme/product (ovm's link to ~/.local/share/ovm/vaults/notes/spaces/product)
-  undeclare notes/product -> acme in ~/.config/ovm/links.yml
-  keep     ~/.local/share/ovm/vaults/notes/spaces/product and its notes
+  unlink   ~/spaces/acme/main/product (ovm's link to ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product)
+  undeclare notes/product -> acme/main in ~/.config/anfs/tools/ovm/links.yml
+  unlink   ~/spaces/acme/product (ovm's link to ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product)
+  undeclare notes/product -> acme in ~/.config/anfs/tools/ovm/links.yml
+  keep     ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product and its notes
 Nothing is changed (-n)" ]
   [ "$(snapshot)" = "$before" ]
   run ovm space rm notes/product </dev/null

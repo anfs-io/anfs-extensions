@@ -44,8 +44,8 @@ setup() {
   grep -q '^anfs_kind_marker()' "$lib/resolve.sh" || skip "anfs's libraries at $lib have no blueprints/ kind (anfs 0.51.0)"
   lib=$(cd -P "$lib" && pwd -P)
   T=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
-  mkdir -p "$T/home/.config/pim" "$T/bin"
-  ln -s "$PKG/home/.config/pim/pim.env" "$T/home/.config/pim/pim.env"
+  mkdir -p "$T/home/.config/anfs/tools/pim" "$T/bin"
+  ln -s "$PKG/home/.config/anfs/tools/pim/pim.env" "$T/home/.config/anfs/tools/pim/pim.env"
   # nothing of the caller's: its settings, its directories, its colour, an agent harness's
   unset $(for _p in ${ANFS_TEST_UNSET:-}; do compgen -v "$_p"; done) $(compgen -v PCM_) "${!PIM_@}" "${!ANFS_@}" NO_COLOR CLICOLOR CLICOLOR_FORCE FORCE_COLOR TF_CLI_ARGS TF_DATA_DIR
   export HOME="$T/home"
@@ -78,7 +78,7 @@ EOF
   export PIM_TEST_REPOS="lgat/next=$T/repo lab/test=$T/lab-repo"
   cp "$FX/fake-wsm" "$T/bin/wsm"
   export PATH="$T/bin:$PATH"
-  STATE="$XDG_STATE_HOME/pim"
+  STATE="$XDG_STATE_HOME/anfs/tools/pim"
 }
 
 needs_tofu() { [[ -n "${PIM_TOFU:-}" ]] || skip "no OpenTofu (mise x opentofu@1.13.9)"; }
@@ -355,7 +355,7 @@ EOF
   # the root module: the provider from the target, the module by its local path, the outputs
   grep -q '^provider "digitalocean" {$' "$site/main.tf"
   grep -q '^module "static-site" {$' "$site/main.tf"
-  grep -qx '  source = "../../../../../share/anfs/sources/anfs/extensions/blueprints/static-site/digitalocean"' "$site/main.tf"
+  grep -qx '  source = "../../../../../../../share/anfs/sources/anfs/extensions/blueprints/static-site/digitalocean"' "$site/main.tf"
   grep -qx '  hostname = var.hostname' "$site/main.tf"
   grep -q '^output "origin" {$' "$site/main.tf"
   grep -qx '      source  = "digitalocean/digitalocean"' "$site/main.tf"

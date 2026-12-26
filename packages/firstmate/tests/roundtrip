@@ -75,7 +75,7 @@ check() {
 
 ref=$(yq -r '.meta.firstmate.ref' "$SRC/ai/packages/firstmate/package.yml")
 echo "== checks"
-check "repo checked out at meta.firstmate.ref"  "test \"\$(git -C ~/.local/share/firstmate/repo rev-parse HEAD)\" = $ref"
+check "repo checked out at meta.firstmate.ref"  "test \"\$(git -C ~/.local/share/anfs/tools/firstmate/repo rev-parse HEAD)\" = $ref"
 check "every bootstrap tool on PATH"            'for t in herdr jq treehouse no-mistakes tasks-axi quota-axi gh-axi chrome-devtools-axi gh python3 perl shasum claude; do command -v $t >/dev/null || { echo "missing $t"; exit 1; }; done'
 check "herdr protocol >= 16"                    'herdr status --json | jq -e ".client.protocol >= 16"'
 check "firstmate doctor --no-auth"              'firstmate doctor --no-auth'
@@ -89,7 +89,7 @@ check "the firstmate session is gone"           '! herdr session list --json | j
 echo "== ppm remove anfs/firstmate"
 box 'ppm remove -y anfs/firstmate' >/dev/null 2>&1 || { echo "!! ppm remove anfs/firstmate failed"; status=1; }
 check "firstmate launcher unstowed"             '! command -v firstmate'
-check "repo and FM_HOME removed"                '! test -e ~/.local/share/firstmate'
+check "repo and FM_HOME removed"                '! test -e ~/.local/share/anfs/tools/firstmate'
 
 after=$(snapshot_home)
 added=$(comm -13 <(echo "$before") <(echo "$after") | grep -Ev "$IGNORE_RE" || true)

@@ -6,15 +6,15 @@ a space's session and, where the space chooses it, it holds the space's coordina
 ## The package
 
 - **Install.** `ppm install anfs/bosun` brings Homebrew's Ruby (`brew: [ruby]`) and installs the
-  app's gems in a bundle of its own, `~/.local/share/bosun/bundle` (`install.sh` runs
+  app's gems in a bundle of its own, `~/.local/share/anfs/tools/bosun/bundle` (`install.sh` runs
   `bosun __install`); `ppm remove anfs/bosun` takes the bundle away (`bosun __uninstall`). Its
-  settings (`~/.config/bosun/bosun.local.env`) and sessions (`~/.local/state/bosun`) stay.
+  settings (`~/.config/anfs/tools/bosun/bosun.local.env`) and sessions (`~/.local/state/anfs/tools/bosun`) stay.
 - **The key.** ANTHROPIC_API_KEY from the environment, never a file: anfs/fnox wraps `bosun`
   with it (`meta.fnox.wrap`). Or `ant auth login`, whose profile the client reads itself.
 - **The launcher**, `~/.local/bin/bosun`, runs the app on Homebrew's Ruby (BOSUN_RUBY to choose
   another) with the bundle, frozen to `Gemfile.lock`, without its test and development groups.
 - **The harness.** `meta.harness` says where it reads what `agm apply` gives it (instructions
-  `~/.config/bosun/AGENTS.md` and the project's `AGENTS.md`; skills from `~/.agents/skills` and
+  `~/.config/anfs/tools/bosun/AGENTS.md` and the project's `AGENTS.md`; skills from `~/.agents/skills` and
   `.agents/skills`), that it runs agm's `start` and `before-edit` hooks itself, and that it meets
   the `coordinate` contract at priority 10 (anfs/claude's is 20). agm's adapter,
   `~/.local/lib/agm.d/bosun/adapter`, has nothing to write: its hooks are always in place.
@@ -81,7 +81,7 @@ run it as a space's coordinator.
   instructions and the absolute paths of the skill's other files; `create_skill` writes the
   project's.
 - **Instructions and the space.** The system prompt, rebuilt each turn, adds the person's
-  instructions (`~/.config/bosun/AGENTS.md`, where agm apply links them) and the project's
+  instructions (`~/.config/anfs/tools/bosun/AGENTS.md`, where agm apply links them) and the project's
   (`<root>/AGENTS.md`). At start bosun runs `wsm exec` and `agm hook run start --json --dir <root>`
   in the root; what they say goes in as the space's context.
 - **Sessions.** The conversation is saved after every turn; `/resume` lists and reopens saved
@@ -123,8 +123,8 @@ run it as a space's coordinator.
 
 ### Settings
 
-`~/.config/bosun/bosun.env` (shipped: every setting, commented out at its default) and
-`~/.config/bosun/bosun.local.env` beside it (this machine's values). Both are `NAME=value` lines,
+`~/.config/anfs/tools/bosun/bosun.env` (shipped: every setting, commented out at its default) and
+`~/.config/anfs/tools/bosun/bosun.local.env` beside it (this machine's values). Both are `NAME=value` lines,
 read and never sourced; a value may be quoted and a leading `~/` is the home folder. The
 environment wins over both files, `bosun.local.env` over `bosun.env`, and `--model` over all.
 `/settings` shows each value and its source (`bosun.env`, `bosun.local.env`, `environment`,
@@ -149,7 +149,7 @@ warning; with no credential at all bosun stops with one line saying so.
 ### Where state goes
 
 Nothing is written in the workspace but what the tools write. Each workspace's state is under
-`${XDG_STATE_HOME:-~/.local/state}/bosun`, keyed by a filename-safe slug of its root
+`${XDG_STATE_HOME:-~/.local/state}/anfs/tools/bosun`, keyed by a filename-safe slug of its root
 (`/Users/me/proj` is `Users-me-proj`): `sessions/<key>/<YYYYmmdd-HHMMSS>.json`, the request logs
 `logs/<key>/<session>.jsonl` (with `BOSUN_LOG` on), and the input history `history/<key>`.
 

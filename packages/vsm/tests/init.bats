@@ -37,7 +37,7 @@ personal $PT ACC2PERSONAL my.1password.com $(test_remote individual | cut -d' ' 
   # -y runs the install it would suggest
   grep -qx 'ppm install --by manual me/vsm' "$STUBLOG"
   # nothing written to ~/.config: vsm writes the source
-  [ ! -e "$XDG_CONFIG_HOME/vsm/accounts.yml" ]
+  [ ! -e "$XDG_CONFIG_HOME/anfs/tools/vsm/accounts.yml" ]
 }
 
 @test "without -y the install is suggested, not run; with -n nothing is written" {

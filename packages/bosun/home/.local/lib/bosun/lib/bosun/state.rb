@@ -2,13 +2,13 @@
 
 module Bosun
   # Where bosun keeps its files, XDG style: settings and the person's instructions in
-  # ${XDG_CONFIG_HOME:-~/.config}/bosun, and each workspace's sessions, request logs and input
-  # history in ${XDG_STATE_HOME:-~/.local/state}/bosun, under a key made from the workspace root.
+  # ${XDG_CONFIG_HOME:-~/.config}/anfs/tools/bosun, and each workspace's sessions, request logs and input
+  # history in ${XDG_STATE_HOME:-~/.local/state}/anfs/tools/bosun, under a key made from the workspace root.
   module State
     module_function
 
-    def config_dir = File.join(xdg("XDG_CONFIG_HOME", ".config"), "bosun")
-    def state_dir = File.join(xdg("XDG_STATE_HOME", ".local/state"), "bosun")
+    def config_dir = File.join(xdg("XDG_CONFIG_HOME", ".config"), "anfs", "tools", "bosun")
+    def state_dir = File.join(xdg("XDG_STATE_HOME", ".local/state"), "anfs", "tools", "bosun")
 
     # A filename-safe slug of the workspace root: /Users/me/my project -> Users-me-my-project.
     def key(root = Workspace.root)

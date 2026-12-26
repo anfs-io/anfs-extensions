@@ -38,7 +38,7 @@ unset _lib
 # shellcheck source=/dev/null
 source "$HOME/.local/lib/bitwarden/session.sh"
 
-# bitwarden's directories and its settings (~/.config/bitwarden/bitwarden.env, then
+# bitwarden's directories and its settings (~/.config/anfs/tools/bitwarden/bitwarden.env, then
 # bitwarden.local.env, the environment over both)
 anfs_tool_paths bitwarden
 

@@ -17,8 +17,8 @@ fi
 # A job's copy of this tool runs instead when ANFS_JOB names one (lib/anfs/job.sh)
 [ -z "${ANFS_JOB:-}" ] || [ ! -f "$_anfs_lib/job.sh" ] || . "$_anfs_lib/job.sh"
 
-FM_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/firstmate/repo"
-export FM_HOME="${FM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/firstmate/home}"
+FM_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/anfs/tools/firstmate/repo"
+export FM_HOME="${FM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/anfs/tools/firstmate/home}"
 FM_SESSION="${FM_SESSION:-firstmate}"
 CLAUDE_JSON="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
 

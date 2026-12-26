@@ -7,7 +7,7 @@ categories: [ai]
 depends: [mise, agm]
 meta:
   # claude-import's imports (anfs-4ekph): a project's sessions and memory brought from another machine (macOS or Linux),
-  # each one's plan, rehearsal and undo record in ~/.local/state/claude-import/imports/<name>/
+  # each one's plan, rehearsal and undo record in ~/.local/state/anfs/tools/claude-import/imports/<name>/
   kinds:
     - {name: imports, class: state, noun: import, tool: claude-import}
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)

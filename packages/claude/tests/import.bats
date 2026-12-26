@@ -45,8 +45,8 @@ setup() {
   export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
   export XDG_RUNTIME_DIR="$T/run"
   export CLAUDE_CONFIG_DIR="$HOME/claude-config"
-  mkdir -p "$XDG_CONFIG_HOME/claude-import" "$HOME/code/app"
-  ln -s "$PKG/home/.config/claude-import/claude-import.env" "$XDG_CONFIG_HOME/claude-import/claude-import.env"
+  mkdir -p "$XDG_CONFIG_HOME/anfs/tools/claude-import" "$HOME/code/app"
+  ln -s "$PKG/home/.config/anfs/tools/claude-import/claude-import.env" "$XDG_CONFIG_HOME/anfs/tools/claude-import/claude-import.env"
   # claude is looked for only in each Mac's ~/.local/bin; the first name is known ahead
   export CLAUDE_IMPORT_PATH="~/.local/bin" CLAUDE_IMPORT_NAME_TRY="falcon"
   export ANFS_LIB="$lib" ANFS_LOG=off ANFS_EVENT_LOG=off COLUMNS=80
@@ -58,7 +58,7 @@ setup() {
   SID=11111111-2222-3333-4444-555555555555 SID2=66666666-7777-8888-9999-000000000000
   HSESS="$CLAUDE_CONFIG_DIR/projects/$(enc "$HERE_DIR")" TSESS="$THERE_CLAUDE/projects/$(enc "$THERE_DIR")"
   HMEM="$HSESS/memory" TMEM="$TSESS/memory"
-  IMPORTS="$XDG_STATE_HOME/claude-import/imports"
+  IMPORTS="$XDG_STATE_HOME/anfs/tools/claude-import/imports"
   PROMPT="Fix the synthetic widget so that it renders the long title correctly on every page"
   cd "$HERE_DIR"
 }
@@ -226,7 +226,7 @@ port() { [[ -d "$IMPORTS/falcon" ]] || plan; run "$TOOL" run falcon "$@"; }
   [[ "${lines[0]}" == falcon$'\trehearsed\tthere\t1\t'* ]]
   run "$TOOL" show falcon
   [[ "$output" == *"Status: rehearsed"* && "$output" == *"Rehearsal: passed (Would import 1 session(s), memory, BOOTSTRAP.md from there)"* ]]
-  [[ "$output" == *"Preview: ~/.local/state/claude-import/imports/falcon/preview.md"* ]]
+  [[ "$output" == *"Preview: ~/.local/state/anfs/tools/claude-import/imports/falcon/preview.md"* ]]
   port
   [ "$status" -eq 0 ]
   run "$TOOL" list
@@ -262,7 +262,7 @@ port() { [[ -d "$IMPORTS/falcon" ]] || plan; run "$TOOL" run falcon "$@"; }
   [ ! -e "$CLAUDE_CONFIG_DIR/projects" ]
   [ ! -e "$HERE_DIR/BOOTSTRAP.md" ]
   [ ! -e "$IMPORTS/falcon/ran" ]
-  [ -z "$(ls -A "$XDG_STATE_HOME/claude-import/staging")" ]
+  [ -z "$(ls -A "$XDG_STATE_HOME/anfs/tools/claude-import/staging")" ]
   [ "$(head -1 "$IMPORTS/falcon/preview.md")" = "<!-- written by claude-import -->" ]
   grep -q "the synthetic task" "$IMPORTS/falcon/preview.md"
   [ "$(tree "$THERE")" = "$before" ]
@@ -304,7 +304,7 @@ port() { [[ -d "$IMPORTS/falcon" ]] || plan; run "$TOOL" run falcon "$@"; }
   [ "$(tree "$THERE")" = "$before" ]
   # the prompt is shown, never kept: not in the log, nor in claude-import's state
   ! grep -rq "synthetic widget" "$XDG_STATE_HOME"
-  [ -z "$(ls -A "$XDG_STATE_HOME/claude-import/staging")" ]
+  [ -z "$(ls -A "$XDG_STATE_HOME/anfs/tools/claude-import/staging")" ]
 }
 
 @test "show: the sessions with their resume lines; --json has no prompt" {
@@ -470,7 +470,7 @@ port() { [[ -d "$IMPORTS/falcon" ]] || plan; run "$TOOL" run falcon "$@"; }
   [ ! -e "$CLAUDE_CONFIG_DIR/projects" ]
   [ ! -e "$HERE_DIR/BOOTSTRAP.md" ]
   [ ! -e "$IMPORTS/falcon/ran" ]
-  [ -z "$(ls -A "$XDG_STATE_HOME/claude-import/staging")" ]
+  [ -z "$(ls -A "$XDG_STATE_HOME/anfs/tools/claude-import/staging")" ]
 }
 
 @test "a failure part way through putting it in place: undo puts everything back" {
@@ -593,7 +593,7 @@ port() { [[ -d "$IMPORTS/falcon" ]] || plan; run "$TOOL" run falcon "$@"; }
   [ "$status" -eq 1 ]
   [[ "$output" == *"nothing changed"* ]]
   [ ! -e "$CLAUDE_CONFIG_DIR/projects" ]
-  [ -z "$(ls -A "$XDG_STATE_HOME/claude-import/staging")" ]
+  [ -z "$(ls -A "$XDG_STATE_HOME/anfs/tools/claude-import/staging")" ]
   rm -f "$FAKE/connections"
   # resolve, list, three copies: then the handoff note and the facts are lost
   FAKE_DROP_AFTER=5 port

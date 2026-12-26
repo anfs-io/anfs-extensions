@@ -57,7 +57,7 @@ next: mv $d/image.yml $d/rpi-image.yml"
 
 @test "the shipped example's profile file is rpi-image.yml" {
   local ex
-  ex="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/home/.config/rpi-imager/example"
+  ex="$(cd "$BATS_TEST_DIRNAME/.." && pwd)/home/.config/anfs/tools/rpi-imager/example"
   [ -f "$ex/rpi-image.yml" ]
   [ ! -e "$ex/image.yml" ]
 }

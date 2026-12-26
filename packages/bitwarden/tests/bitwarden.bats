@@ -19,10 +19,10 @@ setup() {
   local lib="${ANFS_TEST_LIB:-${ANFS_LIB:-$(a=$(command -v anfs) && a=$(readlink -f "$a") && echo "${a%/*/*}/lib/anfs")}}" t
   [[ -f "$lib/bash.sh" && -f "$lib/table.sh" && -f "$lib/service.sh" ]] || skip "anfs's libraries are not at $lib"
   T=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
-  mkdir -p "$T/home/.local/lib" "$T/home/.local/bin" "$T/home/.config/bitwarden" "$T/tools" "$T/bwt"
+  mkdir -p "$T/home/.local/lib" "$T/home/.local/bin" "$T/home/.config/anfs/tools/bitwarden" "$T/tools" "$T/bwt"
   ln -s "$(cd -P "$lib" && pwd -P)" "$T/home/.local/lib/anfs"
   ln -s "$PKG/home/.local/lib/bitwarden" "$T/home/.local/lib/bitwarden"
-  ln -s "$PKG/home/.config/bitwarden/bitwarden.env" "$T/home/.config/bitwarden/bitwarden.env"
+  ln -s "$PKG/home/.config/anfs/tools/bitwarden/bitwarden.env" "$T/home/.config/anfs/tools/bitwarden/bitwarden.env"
   ln -s "$TOOL" "$T/home/.local/bin/bitwarden"
   for t in yq; do ln -s "$(command -v "$t")" "$T/tools/$t"; done
   # nothing of the caller's: its settings, its session, its directories, its colour

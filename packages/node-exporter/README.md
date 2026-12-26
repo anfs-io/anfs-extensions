@@ -7,7 +7,7 @@ telemetry scrapes it when you turn that on (stack/containers/telemetry, README "
 ```bash
 ppm install anfs/node-exporter
 curl -s http://127.0.0.1:9100/metrics | head
-# then, for telemetry: TELEMETRY_SCRAPE_HOST=true in ~/.config/pcm/containers/telemetry/local.env
+# then, for telemetry: TELEMETRY_SCRAPE_HOST=true in ~/.config/anfs/tools/pcm/containers/telemetry/local.env
 pcm up telemetry
 ```
 
@@ -18,7 +18,7 @@ pcm up telemetry
   gui/$UID/io.anfs.node-exporter`) restarts it on it.
 - `~/Library/LaunchAgents/io.anfs.node-exporter.plist`, written and loaded by the install,
   unloaded and removed by `ppm remove anfs/node-exporter`.
-- `~/.local/state/node-exporter/node-exporter.log`: its output (kept by a remove).
+- `~/.local/state/anfs/tools/node-exporter/node-exporter.log`: its output (kept by a remove).
 
 macOS only: a Linux host's node_exporter is cim's hosts layer (Debian's
 prometheus-node-exporter on the host's target address), which this package leaves alone.

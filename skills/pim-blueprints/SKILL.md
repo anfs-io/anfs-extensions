@@ -138,5 +138,5 @@ output. Until it is applied the referring deployment is `waiting` (its root modu
 validated, nothing planned). Two providers in one site are two deployments wired this way.
 
 Then: `pim plan <deployment>...` (root module and `terraform.tfvars.json` in
-`~/.local/state/pim/<org>/<space path>/<name>/`, init, validate, `plan -out` once the target's
+`~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/`, init, validate, `plan -out` once the target's
 credentials resolve) and `pim apply <deployment>...` (the saved plan, as it is).

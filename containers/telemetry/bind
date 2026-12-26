@@ -155,7 +155,7 @@ grafana_token() {
   local g file kept="" out
   [[ "${GRAFANA_SOCKET:-false}" != true ]] || { echo "bind: token=read: Grafana is on a socket (GRAFANA_SOCKET=true), no port to give" >&2; return 1; }
   g=$(container_of grafana) || return 1
-  file="${PCM_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/pcm}/containers/telemetry/grafana-${dependent}.token"
+  file="${PCM_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/anfs/tools/pcm}/containers/telemetry/grafana-${dependent}.token"
   [[ -f "$file" ]] && kept=$(<"$file")
   out=$(KEPT="$kept" SA="pcm-${dependent}-read" podman exec -i -e KEPT -e SA "$g" sh -s < "${BASH_SOURCE[0]%/*}/grafana-token") || return 1
   GT_SUB=$(sed -n 's/^SUB=//p' <<< "$out")

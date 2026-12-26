@@ -3,7 +3,7 @@
 # its target's provider (implementation: overrides), applied with its inputs as the tfvars.
 #
 # Each deployment has a folder of its own, its state and its runs
-# (~/.local/state/pim/<org>/<space path>/<name>/, the folder rule):
+# (~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/, the folder rule):
 #   main.tf                  the root module pim writes: the provider block from the target, the
 #                            blueprint's module by its local path (read in place), its outputs
 #   terraform.tfvars.json    the inputs: the target's, then the deployment's; references

@@ -13,7 +13,7 @@
 # ovm does three things with a vault:
 #
 #   spaces     vault spaces linked into wsm spaces (an id, as `wsm ls` has it: lgat,
-#              lgat/tech/web), as ~/.config/ovm/links.yml declares: the person's, not the vault's
+#              lgat/tech/web), as ~/.config/anfs/tools/ovm/links.yml declares: the person's, not the vault's
 #              and not wsm's (links.local.yml beside it for one machine). ovm puts a symlink in
 #              the wsm space's directory pointing back into the vault, so the documentation sits
 #              next to the code it describes; `ovm space apply` makes the missing ones. wsm tells
@@ -1489,7 +1489,7 @@ cmd_tasks() {
 
 # --- links.yml: where vault spaces are linked ---------------------------------------------
 #
-# The person's declaration, ~/.config/ovm/links.yml, then this machine's additions in
+# The person's declaration, ~/.config/anfs/tools/ovm/links.yml, then this machine's additions in
 # links.local.yml beside it: a list of {vault, space, to, as}. Both are read, links.yml first, and
 # a pair (vault, space, one of to) given twice is one link: a local file adds, it cannot take one
 # away. ovm writes them only from space link, unlink and remove: links.yml when it is a file or

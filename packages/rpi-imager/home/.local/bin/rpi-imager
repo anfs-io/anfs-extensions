@@ -39,8 +39,8 @@ ARGV=("$@")
 
 XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
-RPI_IMAGER_CONFIG_HOME="${RPI_IMAGER_CONFIG_HOME:-$XDG_CONFIG_HOME/rpi-imager}"
-RPI_IMAGER_CACHE="${RPI_IMAGER_CACHE:-$XDG_CACHE_HOME/rpi-imager}"
+RPI_IMAGER_CONFIG_HOME="${RPI_IMAGER_CONFIG_HOME:-$XDG_CONFIG_HOME/anfs/tools/rpi-imager}"
+RPI_IMAGER_CACHE="${RPI_IMAGER_CACHE:-$XDG_CACHE_HOME/anfs/tools/rpi-imager}"
 RPI_IMAGER_MIN_VERSION="2.0.3"
 RPI_IMAGER_MOUNT="${RPI_IMAGER_MOUNT:-$RPI_IMAGER_CACHE/mnt}"
 RPI_IMAGER_MOUNTED_BY_US=""
@@ -98,7 +98,7 @@ Commands:
       -y, --yes                   skip the retype-the-device confirmation
       --no-eject                  leave the card mounted when done
   show [profile] [--reveal]     Print the cloud-init after ${VAR} expansion (secrets masked)
-  list                          Profiles in ~/.config/rpi-imager
+  list                          Profiles in ~/.config/anfs/tools/rpi-imager
   verify [profile] [--disk DEV] Check a written disk before rebooting into it:
                                 cloud-init, NoCloud seed, PARTUUID, boot order
   bootorder [usb|sd|0xNNN] [-y] Show or set the Pi's EEPROM boot order (on the Pi)
@@ -111,7 +111,7 @@ Commands:
   Anything else is passed straight through to the real Raspberry Pi Imager, so
   `rpi-imager --cli ...` and `rpi-imager --version` still reach the upstream CLI.
 
-A profile is a directory under ~/.config/rpi-imager/ containing:
+A profile is a directory under ~/.config/anfs/tools/rpi-imager/ containing:
   user-data        raw cloud-init, with ${VAR} for secrets     (required)
   network-config   raw netplan v2                              (optional)
   rpi-image.yml    url/path + sha256, and optional disk hints  (required for --all)
@@ -128,8 +128,8 @@ The image is written with dd, not by the Raspberry Pi Imager CLI: as of Imager
 Imager app is still used for its catalog and GUI. Writing .img.xz needs xz.
 
 Environment:
-  RPI_IMAGER_CONFIG_HOME  Profile directory (default ~/.config/rpi-imager)
-  RPI_IMAGER_CACHE        Download cache (default ~/.cache/rpi-imager)
+  RPI_IMAGER_CONFIG_HOME  Profile directory (default ~/.config/anfs/tools/rpi-imager)
+  RPI_IMAGER_CACHE        Download cache (default ~/.cache/anfs/tools/rpi-imager)
   RPI_IMAGER_BIN          Path to the real Raspberry Pi Imager binary
 EOF
 }

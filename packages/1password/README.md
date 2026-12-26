@@ -101,12 +101,12 @@ description, since 1Password cannot tag a vault; vsm's `vaults.yml` stays the au
 unchanged, for the scopes it already manages (their service accounts and tokens), until vsm's
 spaces replace its scope lifecycle; then it goes.
 
-The defaults are opm's settings, documented in `~/.config/opm/opm.env` (shipped); set this
-machine's in `~/.config/opm/opm.local.env` (`opm config set NAME=value`), or in the environment,
+The defaults are opm's settings, documented in `~/.config/anfs/tools/opm/opm.env` (shipped); set this
+machine's in `~/.config/anfs/tools/opm/opm.local.env` (`opm config set NAME=value`), or in the environment,
 which wins:
 
 ```bash
-# ~/.config/opm/opm.local.env
+# ~/.config/anfs/tools/opm/opm.local.env
 # where token items are saved
 OPM_SA_CREDENTIALS_VAULT=Private
 # the cross-cutting vault
@@ -283,7 +283,7 @@ the forwarded token remotely.
 | `home/.config/sh/20-tools/op-ssh.sh` | forwards the token: a handler for anfs/ssh's `ssh.connecting` event, in bash and zsh |
 | `home/.local/bin/opm` | vault and service account lifecycle (deprecated for the user scope: vsm) |
 | `home/.local/lib/vsm.d/1password/1password.sh` | vsm's `1password` plugin (one link: `links:` in `package.yml`) |
-| `home/.config/opm/opm.env` | opm's settings, each with its default (`OPM_*`) |
+| `home/.config/anfs/tools/opm/opm.env` | opm's settings, each with its default (`OPM_*`) |
 | `home/.ssh/config.d/99-op.conf` | `IdentityAgent` → 1Password SSH agent (macOS only: `links:` in `package.yml`) |
 | `home/.config/mise/conf.d/op.toml` | installs `op` on Linux (Linux only: `links:` in `package.yml`) |
 | `install.sh` | the sshd `AcceptEnv` drop-in |

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # firstmate — the repo is checked out at meta.firstmate.ref (package.yml); bump ref and reinstall to upgrade
 
-FIRSTMATE_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/firstmate"
+FIRSTMATE_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/anfs/tools/firstmate"
 
 # Read meta.firstmate.<key> from this package's package.yml
 _fm_meta() { yq -r ".meta.firstmate.$1" "$pkg_dir/package.yml"; }

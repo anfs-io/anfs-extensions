@@ -39,7 +39,7 @@ pcm logs openbao -s server --tail 50
 From the host (`OPENBAO_LISTEN`, 127.0.0.1 by default), with the `bao` CLI or curl:
 
 ```sh
-v=~/.local/share/pcm/volumes/openbao
+v=~/.local/share/anfs/tools/pcm/volumes/openbao
 export BAO_ADDR=https://127.0.0.1:8200 BAO_CACERT=$v/state/tls/ca.pem
 curl -sS --cacert "$BAO_CACERT" "$BAO_ADDR/v1/sys/health"
 ```
@@ -74,7 +74,7 @@ pcm's volume, where `pcm remove` and `pcm reset` take both together; never in th
 
 Keep a copy off the host, the day it is made: the lab, the person's Private vault; production
 fetches it from the ops vault instead (anfs-avta, slice 6). Copy it without showing it, e.g.
-`pbcopy < ~/.local/share/pcm/volumes/openbao/state/seal.key` on a Mac. A start that finds Raft
+`pbcopy < ~/.local/share/anfs/tools/pcm/volumes/openbao/state/seal.key` on a Mac. A start that finds Raft
 data and no `seal.key` refuses (a new key cannot unseal it): put the copy back, 0600.
 
 ### A lost token
@@ -105,7 +105,7 @@ log.
 ## A site
 
 On a site host (node2 in the lab) cim's `pcm-openbao` kind writes
-`~/.config/pcm/containers/openbao/local.env`:
+`~/.config/anfs/tools/pcm/containers/openbao/local.env`:
 
 ```sh
 OPENBAO_LISTEN=10.40.0.1                  # the management address; never 0.0.0.0

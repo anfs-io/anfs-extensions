@@ -10,7 +10,7 @@ the anfs docs store's `notes/orchestrators-eval.md`.
 
 | Piece | How |
 |---|---|
-| Firstmate repo at `meta.firstmate.ref` | `install.sh` clones it into `~/.local/share/firstmate/repo`, detached at that ref |
+| Firstmate repo at `meta.firstmate.ref` | `install.sh` clones it into `~/.local/share/anfs/tools/firstmate/repo`, detached at that ref |
 | herdr (the TUI), claude, node, git + gh, python | `depends:` (`herdr-tui`, `claude`, `node`, `git`, `python`) |
 | treehouse, no-mistakes | mise `github:` backend (`firstmate.toml`) |
 | tasks-axi, quota-axi, gh-axi, chrome-devtools-axi | mise `npm:` backend (`firstmate.toml`) |
@@ -38,7 +38,7 @@ for the repo (`projects.<root>.hasTrustDialogAccepted` in `~/.claude.json`, `tru
 state; nothing else of it is touched.
 
 Operator state (backlog, briefs, reports, task state) lives in `FM_HOME`, which defaults to
-`~/.local/share/firstmate/home`. `ppm remove anfs/firstmate` deletes it along with the repo.
+`~/.local/share/anfs/tools/firstmate/home`. `ppm remove anfs/firstmate` deletes it along with the repo.
 
 Every agent pane inherits the herdr server's environment, so the server starts with an
 allowlisted one. The panes get the `PATH` of the shell that ran `firstmate up`, plus `HOME`,

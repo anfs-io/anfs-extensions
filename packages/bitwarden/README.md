@@ -93,7 +93,7 @@ ppm upgrade fnox`.
 
 ## Settings
 
-`~/.config/bitwarden/bitwarden.env`: `BITWARDEN_SESSION_TTL`, `BITWARDEN_PROFILE`,
+`~/.config/anfs/tools/bitwarden/bitwarden.env`: `BITWARDEN_SESSION_TTL`, `BITWARDEN_PROFILE`,
 `BITWARDEN_SERVER` (`bitwarden config list`).
 
 ## Onboarding

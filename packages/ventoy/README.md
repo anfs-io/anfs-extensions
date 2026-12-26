@@ -51,7 +51,7 @@ the command and unmounted again (Linux). A disk image can't be found: name it in
 
 `ventoy disk prepare` makes a disk carry the Ventoy release pinned here
 (`~/.local/lib/ventoy/pins.yml`, linked from this package). The release is fetched the first time
-it is needed, checked against the pin, and kept (`~/.local/share/ventoy/<version>/`); nothing is
+it is needed, checked against the pin, and kept (`~/.local/share/anfs/tools/ventoy/<version>/`); nothing is
 downloaded when the package is installed.
 
 - **A disk without Ventoy** is installed on, which erases it: name it (`ventoy disk prepare
@@ -116,7 +116,7 @@ ISO is `VENTOY_ARCH=arm64`).
 ## Settings
 
 `VENTOY_DISK`, `VENTOY_IMAGE_SIZE`, `VENTOY_ARCH`, `VENTOY_HOME` and `VENTOY_REMOUNT_WAIT` are
-documented in `~/.config/ventoy/ventoy.env`; this machine's go in `ventoy.local.env` beside it
+documented in `~/.config/anfs/tools/ventoy/ventoy.env`; this machine's go in `ventoy.local.env` beside it
 (`ventoy config set VENTOY_DISK=/dev/disk/by-id/...`; `ventoy config ls` shows them all and where
 each is from).
 

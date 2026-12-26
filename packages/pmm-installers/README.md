@@ -2,7 +2,7 @@
 
 pmm's installer kinds (anfs/pmm 0.17, `pmm help images`, core's AGENTS.md "Installer kinds"): an
 image whose installer reads no answer file says `installer: <kind>` in its `image.yml`, and pmm
-calls `~/.config/pmm/installers/<kind>` (`check`, `fingerprint`, `run`) to install it from its ISO.
+calls `~/.config/anfs/tools/pmm/installers/<kind>` (`check`, `fingerprint`, `run`) to install it from its ISO.
 pmm ships no kind; this package ships them.
 
 | Kind | Installs | Needs |
@@ -26,7 +26,7 @@ in a build), and `run` (`truenas.py`):
 4. follows `installation_progress` into the build's `installer.log` (`pmm image build -v` shows
    it), then `reboot`: `-no-reboot` ends the VM there, and pmm registers the disk.
 
-**The admin password** is `~/.local/state/pmm/installs/<image>/admin-password` (0600): made at the
+**The admin password** is `~/.local/state/anfs/tools/pmm/installs/<image>/admin-password` (0600): made at the
 first build, reused by every later one, never printed or logged (an error the installer sends back
 is scrubbed of it). Read it with `cat` when you need it; the web UI's user is `truenas_admin`.
 

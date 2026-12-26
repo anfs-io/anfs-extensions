@@ -135,7 +135,7 @@ EOF
   run "$VSM" validate
   [ "$status" -eq 0 ]
   [ "$(vfield me/anfs committed 3)" = warn ]
-  [[ "$(vfield me/anfs committed 4)" == *"packages/vsm/home/.config/vsm/vaults.yml"* ]]
+  [[ "$(vfield me/anfs committed 4)" == *"packages/vsm/home/.config/anfs/tools/vsm/vaults.yml"* ]]
   run "$VSM" validate --strict
   [ "$status" -eq 1 ]
   mkdir -p "$SRC/packages/fnox"

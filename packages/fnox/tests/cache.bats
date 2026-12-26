@@ -117,7 +117,7 @@ calls() { wc -l < "$LOG" | tr -d ' '; }
 }
 
 @test "the shipped config: the daemon idles out after 8h, vsm's VSM_CACHE_TTL default, and fnox takes it" {
-  local shipped="$PKG/home/.config/fnox/config.toml" vsm_env="$PKG/../vsm/home/.config/vsm/vsm.env" idle ttl
+  local shipped="$PKG/home/.config/fnox/config.toml" vsm_env="$PKG/../vsm/home/.config/anfs/tools/vsm/vsm.env" idle ttl
   idle=$(yq -p toml -r '.daemon.idle_timeout' "$shipped")
   [ "$idle" = 8h ]
   # the pair: a value's lifetime (vsm's, on the provider) decides, not the daemon exiting first

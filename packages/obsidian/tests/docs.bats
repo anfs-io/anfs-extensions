@@ -108,7 +108,7 @@ setup() {
   [ "${#lines[@]}" -eq 1 ]
   run ovm docs --to nowhere
   [ "$status" -eq 0 ]
-  [ "$output" = "ovm: no vault space is linked into nowhere (~/.config/ovm/links.yml): ovm space link <vault>/<space> nowhere" ] || [[ "$output" == *"no vault space is linked into nowhere"* && "${#lines[@]}" -eq 1 ]]
+  [ "$output" = "ovm: no vault space is linked into nowhere (~/.config/anfs/tools/ovm/links.yml): ovm space link <vault>/<space> nowhere" ] || [[ "$output" == *"no vault space is linked into nowhere"* && "${#lines[@]}" -eq 1 ]]
   # A place and --to together is a usage error
   run ovm docs notes --to anfs-dev
   [ "$status" -eq 64 ]
@@ -409,7 +409,7 @@ setup() {
     | .spaces.product.bogus = 1 | .spaces.gone = {} | .kinds.Note.extra = 1' vaults/notes/vault.yml
   cd vaults/notes
   vrun
-  [[ "$output" == *"vault.yml: links: is not read: link a vault space with ovm space link, declared in ~/.config/ovm/links.yml"* ]]
+  [[ "$output" == *"vault.yml: links: is not read: link a vault space with ovm space link, declared in ~/.config/anfs/tools/ovm/links.yml"* ]]
   [[ "$output" == *"vault.yml: profile: is not read: its required is required:, its types are kinds:"* ]]
   [[ "$output" == *"vault.yml: items: is not read: what to skip is exclude:"* ]]
   [[ "$output" == *"vault.yml: unknown key 'colour'"* ]]

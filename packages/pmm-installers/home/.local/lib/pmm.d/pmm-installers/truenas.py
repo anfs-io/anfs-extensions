@@ -1,6 +1,6 @@
 """truenas.py: install TrueNAS through its installer's JSON-RPC API (pmm's truenas kind, anfs-j00a).
 
-Run by ~/.config/pmm/installers/truenas run, with pmm's ANFS_INSTALL_* (pmm's install.sh). The
+Run by ~/.config/anfs/tools/pmm/installers/truenas run, with pmm's ANFS_INSTALL_* (pmm's install.sh). The
 standard library only: a small WebSocket client (RFC 6455, client side, text frames) and
 JSON-RPC 2.0 over it, as the installer's server (aiohttp_rpc's WsJsonRpcServer) speaks it:
 positional params, one object or none; notifications are requests with a method and no reply.

@@ -8,7 +8,7 @@
 #   bosun __uninstall   the bundle taken away (post_remove)
 #   bosun __check       what __install puts on the machine, one line (ppm install -n)
 #
-# Its settings: ~/.config/bosun/bosun.env (the app reads them); the internal variables at that
+# Its settings: ~/.config/anfs/tools/bosun/bosun.env (the app reads them); the internal variables at that
 # file's end. The API key comes from the environment (anfs/fnox wraps bosun with it), never a file.
 set -euo pipefail
 
@@ -42,7 +42,7 @@ ruby_of() {
 
 # The bundle's environment (exported): its own path, frozen to the lock, without the development
 # and test groups
-BUNDLE_DIR="${BOSUN_BUNDLE_PATH:-${XDG_DATA_HOME:-$HOME/.local/share}/bosun/bundle}"
+BUNDLE_DIR="${BOSUN_BUNDLE_PATH:-${XDG_DATA_HOME:-$HOME/.local/share}/anfs/tools/bosun/bundle}"
 bundle_env() {
   export BUNDLE_GEMFILE="$APP/Gemfile" BUNDLE_PATH="$BUNDLE_DIR" BUNDLE_APP_CONFIG="$BUNDLE_DIR/.bundle" \
     BUNDLE_FROZEN=true BUNDLE_WITHOUT="development:test"

@@ -45,8 +45,8 @@ setup() {
   grep -qF "<string>$T/stub/node_exporter</string>" "$PLIST"
   grep -qF '<string>--web.listen-address=127.0.0.1:9100</string>' "$PLIST"
   [ "$(grep -c 'listen-address' "$PLIST")" = 1 ]
-  grep -qF "<string>$XDG_STATE_HOME/node-exporter/node-exporter.log</string>" "$PLIST"
-  [ -d "$XDG_STATE_HOME/node-exporter" ]
+  grep -qF "<string>$XDG_STATE_HOME/anfs/tools/node-exporter/node-exporter.log</string>" "$PLIST"
+  [ -d "$XDG_STATE_HOME/anfs/tools/node-exporter" ]
   grep -q "^launchctl bootstrap gui/$(id -u) $PLIST" "$T/calls"
   [[ "$output" == *"msg node_exporter on http://127.0.0.1:9100/metrics"* ]]
   run post_remove

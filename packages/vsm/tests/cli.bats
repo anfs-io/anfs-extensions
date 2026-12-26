@@ -55,7 +55,7 @@ setup() { vsm_setup; }
 }
 
 @test "the config group: vsm.env documents every setting vsm reads" {
-  ln -s "$VSM_PKG/home/.config/vsm/vsm.env" "$XDG_CONFIG_HOME/vsm/vsm.env"
+  ln -s "$VSM_PKG/home/.config/anfs/tools/vsm/vsm.env" "$XDG_CONFIG_HOME/anfs/tools/vsm/vsm.env"
   run "$VSM" config list
   [ "$status" -eq 0 ]
   [[ "$output" == *VSM_ACCOUNT* && "$output" == *VSM_SOURCE* ]]
@@ -63,7 +63,7 @@ setup() { vsm_setup; }
   local name
   for name in $(grep -ohE '\$\{VSM_[A-Z_]+:[-=]' "$VSM" "$VSM_PKG"/home/.local/lib/vsm/*.sh | sed 's/^\${//; s/:.$//' | sort -u); do
     case $name in VSM_*_HOME) continue ;; esac
-    grep -q "^#$name=" "$VSM_PKG/home/.config/vsm/vsm.env" || { echo "$name is not in vsm.env"; return 1; }
+    grep -q "^#$name=" "$VSM_PKG/home/.config/anfs/tools/vsm/vsm.env" || { echo "$name is not in vsm.env"; return 1; }
   done
 }
 

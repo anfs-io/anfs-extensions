@@ -27,11 +27,11 @@ Writing a blueprint: the `pim-blueprints` skill (anfs/extensions' skills/).
 
 | What | Where |
 | --- | --- |
-| A deployment's state and runs | `~/.local/state/pim/<org>/<space path>/<name>/`: `main.tf`, `terraform.tfvars.json`, `record.yml`, `plan.tfplan`, `terraform.tfstate`, `outputs.json` (0600), `logs/` (folder 0700) |
-| The run lock (the machine's) | `~/.local/state/pim/run.lock` |
-| Providers | `~/.cache/pim/plugins` (`TF_PLUGIN_CACHE_DIR`) |
+| A deployment's state and runs | `~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/`: `main.tf`, `terraform.tfvars.json`, `record.yml`, `plan.tfplan`, `terraform.tfstate`, `outputs.json` (0600), `logs/` (folder 0700) |
+| The run lock (the machine's) | `~/.local/state/anfs/tools/pim/run.lock` |
+| Providers | `~/.cache/anfs/tools/pim/plugins` (`TF_PLUGIN_CACHE_DIR`) |
 | OpenTofu | `mise x opentofu@1.13.9` (`lib/pim/tofu.sh`'s pin, cim's) |
-| Settings | `~/.config/pim/pim.env`: `PIM_RESOLVER` |
+| Settings | `~/.config/anfs/tools/pim/pim.env`: `PIM_RESOLVER` |
 
 **Credentials** are the target's: references, resolved by `PIM_RESOLVER` (a command given one
 reference, printing its value) for the one tofu process, exported in its subshell alone and

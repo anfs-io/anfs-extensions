@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # vsm — your vaults and secrets, for fnox, on any backend (anfs/vsm).
 #
-# vsm knows your backend accounts (~/.config/vsm/accounts.yml), the vaults working secrets live in
+# vsm knows your backend accounts (~/.config/anfs/tools/vsm/accounts.yml), the vaults working secrets live in
 # (vaults.yml) and the rules that hold over them, so nobody hand-writes a fnox provider block or
 # a vault policy. A backend is a plugin, shipped by its package in ~/.local/lib/vsm.d/<package>/
 # (anfs/1password's 1password); vsm's own libraries are ~/.local/lib/vsm/:
@@ -264,8 +264,9 @@ anfs_config_changed() {
 
 cli_help_epilogue() {
   cat <<'EOF'
-Your files: ~/.config/vsm/accounts.yml and vaults.yml, linked from your source's
-packages/vsm/ (vsm init makes them). vsm writes them there; --commit commits them.
+Your files: ~/.config/anfs/tools/vsm/accounts.yml and vaults.yml, linked
+from your source's packages/vsm/ (vsm init makes them). vsm writes them
+there; --commit commits them.
 Plugins: ~/.local/lib/vsm.d/<package>/<type>.sh, one per backend
 (anfs/1password: 1password).
 EOF
@@ -1058,7 +1059,7 @@ cmd_item_move() {
 
   # The references to it, and where each is written
   [[ -z "$dir" ]] || dir=$(anfs_canon "$dir" 2>/dev/null) || cli_usage_err "--dir: ${CLI_OPT[dir]} is not a directory"
-  # The source vsm writes (where ~/.config/vsm's links lead); none or a bad link: nothing is
+  # The source vsm writes (where ~/.config/anfs/tools/vsm's links lead); none or a bad link: nothing is
   # rewritten, every reference is by hand (in a subshell: a bad link stops only it)
   local src
   if src=$(vsm_source_from_links 2>/dev/null && printf '%s' "$VSM_SRC_DIR"); then VSM_SRC_DIR=$src; else VSM_SRC_DIR=""; fi
@@ -1534,9 +1535,9 @@ cli_validate_secret() {
       anfs_finding "$VSM_SRC_ALIAS" committed warn "$(anfs_display "$VSM_SRC_DIR") is not a git checkout" file="$VSM_SRC_DIR"
     fi
   elif [[ -e "$VSM_CONFIG_HOME/accounts.yml" || -e "$VSM_CONFIG_HOME/vaults.yml" ]]; then
-    anfs_finding "~/.config/vsm" committed warn "its files do not link into a source's packages/vsm" file="$VSM_CONFIG_HOME"
+    anfs_finding "~/.config/anfs/tools/vsm" committed warn "its files do not link into a source's packages/vsm" file="$VSM_CONFIG_HOME"
   else
-    anfs_finding "~/.config/vsm" committed warn "no source yet (no ~/.config/vsm/accounts.yml)" fix="vsm init"
+    anfs_finding "~/.config/anfs/tools/vsm" committed warn "no source yet (no ~/.config/anfs/tools/vsm/accounts.yml)" fix="vsm init"
   fi
 }
 

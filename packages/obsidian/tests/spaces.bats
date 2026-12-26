@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # Vault spaces: the folders under a vault's spaces_path, linked into wsm spaces as
-# ~/.config/ovm/links.yml declares (links.local.yml beside it for one machine), and kept in step
+# ~/.config/anfs/tools/ovm/links.yml declares (links.local.yml beside it for one machine), and kept in step
 # with wsm through its install and remove events.
 # Run: bats packages/obsidian/tests/
 
@@ -13,7 +13,7 @@ setup() {
   level acme/main
   level acme/main/tech
   level acme/main/later -
-  LINKS="$XDG_CONFIG_HOME/ovm/links.yml"
+  LINKS="$XDG_CONFIG_HOME/anfs/tools/ovm/links.yml"
   LINK="$HOME/spaces/acme/main/tech/product"
   PRODUCT="$HOME/vaults/notes/spaces/product"
 }
@@ -223,17 +223,17 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
 }
 
 @test "links.yml shipped (a link): space link writes links.local.yml; unlink leaves the shipped entry" {
-  mkdir -p "$BATS_TEST_TMPDIR/repo" "$XDG_CONFIG_HOME/ovm"
+  mkdir -p "$BATS_TEST_TMPDIR/repo" "$XDG_CONFIG_HOME/anfs/tools/ovm"
   printf -- '- vault: notes\n  space: product\n  to: [acme/main/tech]\n' > "$BATS_TEST_TMPDIR/repo/links.yml"
   ln -s "$BATS_TEST_TMPDIR/repo/links.yml" "$LINKS"
   cp "$BATS_TEST_TMPDIR/repo/links.yml" "$BATS_TEST_TMPDIR/before"
   run ovm space link notes/infra acme/main
   [ "$status" -eq 0 ]
-  [[ "$output" == *"~/.config/ovm/links.yml is shipped (a link): writing ~/.config/ovm/links.local.yml"* ]]
-  [ "$(declared "$XDG_CONFIG_HOME/ovm/links.local.yml")" = "notes/infra>acme/main" ]
+  [[ "$output" == *"~/.config/anfs/tools/ovm/links.yml is shipped (a link): writing ~/.config/anfs/tools/ovm/links.local.yml"* ]]
+  [ "$(declared "$XDG_CONFIG_HOME/anfs/tools/ovm/links.local.yml")" = "notes/infra>acme/main" ]
   cmp "$BATS_TEST_TMPDIR/repo/links.yml" "$BATS_TEST_TMPDIR/before"
   # Both files' links are made and listed; a pair in both is one
-  printf -- '- vault: notes\n  space: product\n  to: acme/main/tech\n' >> "$XDG_CONFIG_HOME/ovm/links.local.yml"
+  printf -- '- vault: notes\n  space: product\n  to: acme/main/tech\n' >> "$XDG_CONFIG_HOME/anfs/tools/ovm/links.local.yml"
   run ovm space apply
   [ "$status" -eq 0 ]
   points "$LINK" "$PRODUCT"
@@ -243,7 +243,7 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
   # The shipped pair is the repository's to remove
   run ovm space unlink notes/product acme/main/tech
   [ "$status" -eq 1 ]
-  [[ "$output" == *"declared in ~/.config/ovm/links.yml, which is shipped (a link): edit it there"* ]]
+  [[ "$output" == *"declared in ~/.config/anfs/tools/ovm/links.yml, which is shipped (a link): edit it there"* ]]
   [ -L "$LINK" ]
   cmp "$BATS_TEST_TMPDIR/repo/links.yml" "$BATS_TEST_TMPDIR/before"
   # A local one goes
@@ -259,7 +259,7 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
     links "$bad"
     run ovm space link notes/infra acme/main
     [ "$status" -eq 64 ]
-    [[ "$output" == *"~/.config/ovm/links.yml"* ]]
+    [[ "$output" == *"~/.config/anfs/tools/ovm/links.yml"* ]]
     run ovm space apply
     [ "$status" -eq 64 ]
     run ovm space list
@@ -497,14 +497,14 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
 }
 
 @test "the record of links is locked: a stale lock is cleared, a held one fails with 75" {
-  mkdir -p "$XDG_STATE_HOME/ovm/links.lock"
-  echo 1 > "$XDG_STATE_HOME/ovm/links.lock/created"
+  mkdir -p "$XDG_STATE_HOME/anfs/tools/ovm/links.lock"
+  echo 1 > "$XDG_STATE_HOME/anfs/tools/ovm/links.lock/created"
   run ovm space link notes/product acme/main/tech
   [ "$status" -eq 0 ]
   [[ "$output" == *"clearing a stale lock"* ]]
-  [ ! -e "$XDG_STATE_HOME/ovm/links.lock" ]
-  mkdir "$XDG_STATE_HOME/ovm/links.lock"
-  date +%s > "$XDG_STATE_HOME/ovm/links.lock/created"
+  [ ! -e "$XDG_STATE_HOME/anfs/tools/ovm/links.lock" ]
+  mkdir "$XDG_STATE_HOME/anfs/tools/ovm/links.lock"
+  date +%s > "$XDG_STATE_HOME/anfs/tools/ovm/links.lock/created"
   run ovm space link notes/infra acme/main
   [ "$status" -eq 75 ]
 }

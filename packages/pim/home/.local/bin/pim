@@ -38,7 +38,7 @@ done
 unset _lib
 
 # pim's directories (PIM_CONFIG_HOME, _DATA_HOME, _STATE_HOME, _CACHE_HOME) and its
-# settings (~/.config/pim/pim.env, then pim.local.env, the environment over both)
+# settings (~/.config/anfs/tools/pim/pim.env, then pim.local.env, the environment over both)
 anfs_tool_paths pim
 anfs_gitsrc_env
 PIM_LIB_DIR="${PIM_LIB_DIR:-$HOME/.local/lib/pim}"
@@ -135,8 +135,8 @@ anfs_config_declare
 cli_standard
 
 cli_help_epilogue() {
-  echo "State and runs: ~/.local/state/pim/<org>/<space path>/<name>/. Writing a"
-  echo "blueprint: the pim-blueprints skill (psm install pim-blueprints)."
+  echo "State and runs: ~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/."
+  echo "Writing a blueprint: the pim-blueprints skill (psm install pim-blueprints)."
 }
 
 # --- blueprints ----------------------------------------------------------------------------------

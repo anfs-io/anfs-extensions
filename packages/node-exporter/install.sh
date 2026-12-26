@@ -23,7 +23,7 @@ _node_exporter_pkg() {
     [unit]=anfs-node-exporter.service
     [desc]="node_exporter, this machine's metrics on $NODE_EXPORTER_LISTEN"
     [by]=anfs/node-exporter
-    [log]="${XDG_STATE_HOME:-$HOME/.local/state}/node-exporter/node-exporter.log"
+    [log]="${XDG_STATE_HOME:-$HOME/.local/state}/anfs/tools/node-exporter/node-exporter.log"
   )
 }
 
@@ -34,7 +34,7 @@ post_install() {
   mkdir -p "${NODE_EXPORTER_SVC[log]%/*}"
   anfs_service_write NODE_EXPORTER_SVC "$bin" "--web.listen-address=$NODE_EXPORTER_LISTEN"
   anfs_service_load NODE_EXPORTER_SVC
-  user_message "node_exporter on http://$NODE_EXPORTER_LISTEN/metrics; the local telemetry scrapes it with TELEMETRY_SCRAPE_HOST=true in ~/.config/pcm/containers/telemetry/local.env"
+  user_message "node_exporter on http://$NODE_EXPORTER_LISTEN/metrics; the local telemetry scrapes it with TELEMETRY_SCRAPE_HOST=true in ~/.config/anfs/tools/pcm/containers/telemetry/local.env"
 }
 
 post_remove() {

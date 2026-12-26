@@ -26,7 +26,7 @@ setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
   STUBS="$HOME/stubs" ST="$HOME/stub-state"
   SOURCES="$HOME/.local/share/anfs/sources"
-  INSTALLED="$HOME/.local/state/ppm/installed"
+  INSTALLED="$HOME/.local/state/anfs/tools/ppm/installed"
   mkdir -p "$HOME/.local/lib" "$HOME/.local/bin" "$HOME/.config/anfs" "$STUBS" "$ST" "$tools" "$SOURCES/anfs" "$INSTALLED/anfs"
   # the installed anfs: a distro tree of the test's own, its lib core's and its bin anfs the real
   # one, bin/ppm the stub below (anfs runs its own ppm: core's lib/anfs/paths.sh, anfs_tool_bin)

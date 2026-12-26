@@ -486,14 +486,14 @@ STUB
 
 @test "ventoy config: list, set and get on a temp home (core's lib/anfs/config.sh)" {
   [[ -f "$HOME/.local/lib/anfs/config.sh" ]] || skip "this core's lib/anfs has no config.sh"
-  mkdir -p "$XDG_CONFIG_HOME/ventoy"
-  cp "$BATS_TEST_DIRNAME/../home/.config/ventoy/ventoy.env" "$XDG_CONFIG_HOME/ventoy/"
+  mkdir -p "$XDG_CONFIG_HOME/anfs/tools/ventoy"
+  cp "$BATS_TEST_DIRNAME/../home/.config/anfs/tools/ventoy/ventoy.env" "$XDG_CONFIG_HOME/anfs/tools/ventoy/"
   run "$VENTOY" config list
   [ "$status" -eq 0 ]
   [[ "$output" == *"VENTOY_IMAGE_SIZE"$'\t'"64G"$'\t'"default"* ]]
   run "$VENTOY" config set VENTOY_IMAGE_SIZE=32G
   [ "$status" -eq 0 ]
-  grep -qx "VENTOY_IMAGE_SIZE=32G" "$XDG_CONFIG_HOME/ventoy/ventoy.local.env"
+  grep -qx "VENTOY_IMAGE_SIZE=32G" "$XDG_CONFIG_HOME/anfs/tools/ventoy/ventoy.local.env"
   run "$VENTOY" config show VENTOY_IMAGE_SIZE
   [ "$output" = "32G" ]
 }
@@ -665,7 +665,7 @@ udisksctl mount -b ${d}1" ]
   [ "$status" -eq 0 ]
   [[ "$output" == *"Fetching Ventoy 1.1.18 (the release anfs/ventoy pins)"*"nothing to update"* ]]
   [ "$(cat "$HOME/fetched")" = "https://github.com/ventoy/Ventoy/releases/download/v1.1.18/ventoy-1.1.18-linux.tar.gz" ]
-  [ -f "$XDG_DATA_HOME/ventoy/v1.1.18/ventoy-1.1.18/Ventoy2Disk.sh" ]
+  [ -f "$XDG_DATA_HOME/anfs/tools/ventoy/v1.1.18/ventoy-1.1.18/Ventoy2Disk.sh" ]
   ON_DISK=1.1.18 run "$VENTOY" disk prepare
   [[ "$output" != *"Fetching"* ]]
   [ "$(wc -l < "$HOME/fetched")" -eq 1 ]

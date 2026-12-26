@@ -64,7 +64,7 @@ for _lib in log.sh cli.sh table.sh config.sh files.sh record.sh; do
 done
 unset _lib
 
-# claude-import's directories and settings (~/.config/claude-import/claude-import.env, then
+# claude-import's directories and settings (~/.config/anfs/tools/claude-import/claude-import.env, then
 # claude-import.local.env, the environment over both). STATE: the imports (each one's plan,
 # rehearsal and undo record), the staging folders and the lock: this machine's working data
 anfs_tool_paths claude-import

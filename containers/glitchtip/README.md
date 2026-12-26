@@ -106,7 +106,7 @@ token, for a harness's header helper (a space's `mcp:`, wsm). Read only: `update
 The defaults in [`.env.schema`](./.env.schema) need nothing beyond pcm's postgres
 on first run.
 
-To override, put the lines in `~/.config/pcm/containers/glitchtip/local.env`; no
+To override, put the lines in `~/.config/anfs/tools/pcm/containers/glitchtip/local.env`; no
 `.env` is shipped. Real secrets belong in fnox: a `fnox.toml` in this directory, with
 providers in `../fnox.toml`. pcm resolves the environment first, then `local.env`,
 then the schema defaults, and validates the result before starting anything.
@@ -115,7 +115,7 @@ then the schema defaults, and validates the result before starting anything.
 
 `GLITCHTIP_SECRET_KEY` and `GLITCHTIP_ADMIN_PASSWORD` are generated once per machine:
 the schema runs `./secret <NAME>`, which makes a random value on first use and records it
-in `~/.local/state/pcm/containers/glitchtip/state.env` (mode 0600, in a 0700 directory);
+in `~/.local/state/anfs/tools/pcm/containers/glitchtip/state.env` (mode 0600, in a 0700 directory);
 pcm exports that file on every later run. A value in `local.env` or the environment (fnox)
 wins, and then nothing is generated. They are never in git and never logged.
 

@@ -11,7 +11,7 @@ amd64 only; built and run on an amd64 Linux host with KVM (nested virtualization
 its `${VAR}`s from `vars:`) and pmm's own first-boot script, and
 `proxmox-auto-install-assistant prepare-iso --fetch-from iso` embeds both in a derived ISO
 (natively when the assistant is installed, else in a throwaway podman or docker container),
-cached in `~/.cache/pmm/proxmox/` by their hash. The ISO boots as a CD; the installer powers off.
+cached in `~/.cache/anfs/tools/pmm/proxmox/` by their hash. The ISO boots as a CD; the installer powers off.
 
 - **ZFS on the one disk** (`FILESYSTEM: zfs`, raid0 on `vda`): Proxmox's storage replication
   (`pvesr`) works between nodes, the lab's stage 1 of shared storage.

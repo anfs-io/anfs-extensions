@@ -73,7 +73,7 @@ its container name on the shared network (telemetry attached, below), a host by 
 A dev machine can show itself in its own Grafana: node_exporter on the host (macOS:
 `ppm install anfs/node-exporter`, brew's node_exporter as a launchd agent on `127.0.0.1:9100`
 alone), scraped as the job `host-node` with the label `host`. Off by default, and a site leaves
-it off (cim scrapes its hosts). Turn it on in `~/.config/pcm/containers/telemetry/local.env`,
+it off (cim scrapes its hosts). Turn it on in `~/.config/anfs/tools/pcm/containers/telemetry/local.env`,
 then `pcm up telemetry`:
 
 ```sh
@@ -144,7 +144,7 @@ Grafana can be served at `/grafana` beside the anfs ui on the host's tailnet nam
 anonymous access. Everything is off by default; a host turns it on in its `local.env`:
 
 ```sh
-# ~/.config/pcm/containers/telemetry/local.env
+# ~/.config/anfs/tools/pcm/containers/telemetry/local.env
 GRAFANA_ANONYMOUS=false
 GRAFANA_ROOT_URL=https://<host>.<tailnet>.ts.net/grafana/
 GRAFANA_SERVE_FROM_SUB_PATH=true
@@ -255,7 +255,7 @@ podman run --rm --network telemetry_default --entrypoint curl docker.io/grafana/
 
 ## A site
 
-On a site host (node2 in the lab) cim writes `~/.config/pcm/containers/telemetry/local.env`:
+On a site host (node2 in the lab) cim writes `~/.config/anfs/tools/pcm/containers/telemetry/local.env`:
 
 ```sh
 TELEMETRY_LISTEN=10.40.0.1          # the management address; never 0.0.0.0
@@ -344,7 +344,7 @@ is a per-tenant override default, `TEMPO_RETENTION`.
 ## Configuration
 
 Defaults live in [`.env.schema`](./.env.schema); this machine's values go in
-`~/.config/pcm/containers/telemetry/local.env` (none is shipped).
+`~/.config/anfs/tools/pcm/containers/telemetry/local.env` (none is shipped).
 
 ## Dashboards
 
@@ -408,8 +408,8 @@ runs under `podman unshare` (or sudo). On a cim site, cim keeps the token
 
 ```sh
 podman unshare python3 "$(pcm path telemetry)/dashboards/check" --quiet \
-  --socket ~/.local/share/pcm/volumes/telemetry/grafana-run/grafana.sock \
-  --token-file ~/.local/state/cim/sites/<site>/secrets/services/telemetry/grafana-token
+  --socket ~/.local/share/anfs/tools/pcm/volumes/telemetry/grafana-run/grafana.sock \
+  --token-file ~/.local/state/anfs/tools/cim/sites/<site>/secrets/services/telemetry/grafana-token
 ```
 
 `FAIL` is a query Grafana or a store refused (exit 1); `empty` is no data in the range

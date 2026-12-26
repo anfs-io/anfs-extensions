@@ -63,7 +63,7 @@ module Bosun
 
     test "reads the files from XDG_CONFIG_HOME, or ~/.config" do
       ENV.delete("XDG_CONFIG_HOME")
-      path = File.join(Dir.home, ".config/bosun/bosun.env")
+      path = File.join(Dir.home, ".config/anfs/tools/bosun/bosun.env")
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, "BOSUN_MAX_STEPS=4\n")
       assert_equal 4, load["BOSUN_MAX_STEPS"]
@@ -147,7 +147,7 @@ module Bosun
       assert_equal "(none)", settings.show("toolset")
     end
 
-    SHIPPED = File.expand_path("../../../../.config/bosun/bosun.env", __dir__)
+    SHIPPED = File.expand_path("../../../../.config/anfs/tools/bosun/bosun.env", __dir__)
 
     test "the shipped bosun.env says every setting, commented out at its default" do
       text = File.read(SHIPPED)

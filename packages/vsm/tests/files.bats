@@ -10,8 +10,8 @@ setup() {
   two_accounts
 }
 
-A="~/.config/vsm/accounts.yml"
-V="~/.config/vsm/vaults.yml"
+A="~/.config/anfs/tools/vsm/accounts.yml"
+V="~/.config/anfs/tools/vsm/vaults.yml"
 
 @test "no files: empty lists, and status and validate say to run init" {
   run "$VSM" account ls
@@ -170,22 +170,22 @@ EOF
   [ "$(field rj-dev 2)" = ok ]
 }
 
-@test "vsm writes only into a source: a file in ~/.config/vsm that is not a link is refused" {
+@test "vsm writes only into a source: a file in ~/.config/anfs/tools/vsm that is not a link is refused" {
   std_accounts
-  rm "$XDG_CONFIG_HOME/vsm/accounts.yml"
-  cp "$SRC_FILES/accounts.yml" "$XDG_CONFIG_HOME/vsm/accounts.yml"
-  rm "$XDG_CONFIG_HOME/vsm/vaults.yml"
+  rm "$XDG_CONFIG_HOME/anfs/tools/vsm/accounts.yml"
+  cp "$SRC_FILES/accounts.yml" "$XDG_CONFIG_HOME/anfs/tools/vsm/accounts.yml"
+  rm "$XDG_CONFIG_HOME/anfs/tools/vsm/vaults.yml"
   run "$VSM" vault add rj-dev --purpose dev -y
   [ "$status" -eq 1 ]
   [[ "$output" == *"$A is not a link into a source"* ]]
   run "$VSM" init -y
   [ "$status" -eq 1 ]
   # a link elsewhere is refused too
-  rm "$XDG_CONFIG_HOME/vsm/accounts.yml"
+  rm "$XDG_CONFIG_HOME/anfs/tools/vsm/accounts.yml"
   mkdir -p "$HOME/elsewhere"
   cp "$SRC_FILES/accounts.yml" "$HOME/elsewhere/accounts.yml"
-  ln -s "$HOME/elsewhere/accounts.yml" "$XDG_CONFIG_HOME/vsm/accounts.yml"
+  ln -s "$HOME/elsewhere/accounts.yml" "$XDG_CONFIG_HOME/anfs/tools/vsm/accounts.yml"
   run "$VSM" vault add rj-dev --purpose dev -y
   [ "$status" -eq 1 ]
-  [[ "$output" == *"links to ~/elsewhere/accounts.yml, not into a source's packages/vsm/home/.config/vsm/"* ]]
+  [[ "$output" == *"links to ~/elsewhere/accounts.yml, not into a source's packages/vsm/home/.config/anfs/tools/vsm/"* ]]
 }
