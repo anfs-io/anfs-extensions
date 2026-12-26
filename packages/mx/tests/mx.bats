@@ -43,7 +43,8 @@ setup() {
 
 # The fakes. wsm: eight spaces; anfs's coordinator live (pid 300, a child of pane 30) and
 # rws/technical's (pid 500, in no pane); lgat/spikes and roteoh not installed. agm: every space's
-# harness is acme, lgat/orig's none. ppm: acme's declaration. ps: 300's parent is 30.
+# harness is acme, lgat/orig's none. ppm: another harness's declaration, then acme's. ps: 300's
+# parent is 30.
 fakes() {
   local sp
   sp() { # space state dir harness lease pid
@@ -75,7 +76,7 @@ SH
 #!/usr/bin/env bash
 echo "agm $* (in $PWD)" >> "$FAKE/calls"
 [[ "$1 $2 $4" == "session show --json" ]] || { echo "fake agm: $*" >&2; exit 2; }
-h='"acme"'; [[ "$3" != lgat/orig ]] || h=null
+h="\"${FAKE_HARNESS:-acme}\""; [[ "$3" != lgat/orig ]] || h=null
 printf '{"space":"%s","harness":%s,"status":"free"}\n' "$3" "$h"
 exit 1
 SH
@@ -84,8 +85,8 @@ SH
 echo "ppm $*" >> "$FAKE/calls"
 [[ "$*" == "list --all --meta harness --json" ]] || { echo "fake ppm: $*" >&2; exit 2; }
 cat <<'JSON'
-[{"package":"acme/acme","status":"installed","value":"{\"name\":\"acme\",\"command\":\"acme-agent\",\"start\":{\"remote_control\":[\"--rc\",\"{name}\",\"--title={name}\"],\"continue\":[\"--resume-last\"]}}"},
- {"package":"acme/other","status":null,"value":"{\"name\":\"other\",\"command\":\"other\"}"}]
+[{"package":"acme/other","status":null,"value":"{\"name\":\"other\",\"command\":\"other\"}"},
+ {"package":"acme/acme","status":"installed","value":"{\"name\":\"acme\",\"command\":\"acme-agent\",\"start\":{\"remote_control\":[\"--rc\",\"{name}\",\"--title={name}\"],\"continue\":[\"--resume-last\"]}}"}]
 JSON
 SH
   cat > "$T/bin/ps" <<'SH'
@@ -235,6 +236,15 @@ windows() { awk -F'\t' '{ print $1 ":" $3 " " $4 " " $5 }' "$T/tmux/windows" 2>/
   # an option of the harness's before -- is a usage error
   run mx session create lgat/orig --dangerously-skip-permissions
   [ "$status" -eq 64 ]
+}
+
+@test "a harness no installed package is: refused, with what installs it" {
+  FAKE_HARNESS=other run mx session create lgat/next
+  [ "$status" -eq 1 ]
+  [[ "$output" == *refused*"the harness other is not installed (ppm install acme/other)"* ]]
+  FAKE_HARNESS=nope run mx session create lgat/next
+  [[ "$output" == *refused*"no package declares the harness nope"* ]]
+  ! grep -q '^new-' "$T/tmux.log"
 }
 
 @test "--continue for a harness that declares none: refused" {

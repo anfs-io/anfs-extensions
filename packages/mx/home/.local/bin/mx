@@ -182,9 +182,9 @@ _mx_harness_decl() {
   local name="$1" h
   [[ -n "${_MX_PPM_JSON+x}" ]] || _MX_PPM_JSON=$(ppm list --all --meta harness --json </dev/null 2>/dev/null) || _MX_PPM_JSON='[]'
   MX_H_STATUS="" MX_H_PKG="" MX_H_CMD="" MX_H_RC=() MX_H_CONT=()
-  h=$(NAME="$name" yq -p json -o json -I0 '[.[] | (.value | from_json) as $h |
-      select(($h.name // (.package | sub(".*/"; ""))) == strenv(NAME)) |
-      {"status": (.status // "available"), "package": .package, "harness": $h}] | .[0] // {}' \
+  h=$(NAME="$name" yq -p json -o json -I0 '[.[] |
+      select(((.value | from_json | .name) // (.package | sub(".*/"; ""))) == strenv(NAME)) |
+      {"status": (.status // "available"), "package": .package, "harness": (.value | from_json)}] | .[0] // {}' \
       <<< "${_MX_PPM_JSON:-[]}" 2>/dev/null) || h='{}'
   [[ "$h" != "{}" && "$h" != null ]] || return 0
   MX_H_STATUS=$(yq -p json -r '.status' <<< "$h")
