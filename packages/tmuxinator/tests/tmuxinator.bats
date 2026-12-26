@@ -64,7 +64,7 @@ YML
   [ "$status" -eq 0 ]
   [[ "$output" == *"new-session -d -s acme-spaces"* ]]
   [[ "$output" == *"-n alpha"* && "$output" == *"-n beta"* ]]
-  [[ "$output" == *"cd $T/work/alpha"* && "$output" == *"cd $T/work/beta"* ]]
+  [[ "$output" == *"-c $T/work/alpha "* && "$output" == *"-c $T/work/beta "* ]]
   [[ "$output" == *in-alpha* && "$output" == *in-beta* ]]
 }
 
