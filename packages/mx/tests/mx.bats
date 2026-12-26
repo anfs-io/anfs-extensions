@@ -325,4 +325,6 @@ windows() { awk -F'\t' '{ print $1 ":" $3 " " $4 " " $5 }' "$T/tmux/windows" 2>/
   run "$TOOL" __complete session create ""
   [[ "$output" == *"lgat/next"* && "$output" == *"lgat/"* && "$output" == *"anfs/marketing"* ]]
   [[ "$output" != *"lgat/spikes"* ]]
+  run "$TOOL" __complete session create --name ""
+  [ "$output" = $'marketing\nnext\norig\ntechnical' ]
 }
