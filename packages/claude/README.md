@@ -114,6 +114,8 @@ agm (core's agent manager) asks Claude Code what it needs through `~/.local/lib/
 
 Any other command: 69.
 
+How a coordinator is started at a terminal is `meta.harness.start` (argv words, `{name}` the space's path): `remote_control` turns Remote Control on named `{name}`, and the local title the same (`--remote-control {name} -n {name}`); `continue` resumes the directory's last conversation (`--continue`). anfs/mx reads it (`ppm list --meta harness --json`) to start a space's coordinator in a tmux window, and names no harness itself.
+
 ## Tests
 
 `bats packages/claude/tests </dev/null`. They need a core checkout: `ANFS_TEST_LIB`'s (a core checkout's `lib/anfs`), else the core checkout beside this stack one, else the installed libraries' source; its wsm runs the spaces, its agm the listener (`agm __listen`). `helper.bash` links the package and core into a temp HOME as ppm would, with every `XDG_*` (so the spaces' home, `SPACES`), the anfs and wsm homes and `ANFSD_STATE_HOME` inside the test's temp directory (`claude_guard` checks), and unsets `ANFS_JOB`, a run's variables, `WSM_ANFS` and every `CLAUDE*`.

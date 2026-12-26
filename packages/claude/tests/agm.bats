@@ -47,3 +47,10 @@ setup() {
   done
   [ ! -e "$STUBLOG/args" ]
 }
+
+@test "meta.harness.start: Remote Control named {name}, the local title the same; continue" {
+  run yq -o json -I0 '.meta.harness.start' "$PKG/package.yml"
+  [ "$status" -eq 0 ]
+  [ "$output" = '{"remote_control":["--remote-control","{name}","-n","{name}"],"continue":["--continue"]}' ]
+  [ "$(yq -r '.meta.harness.command' "$PKG/package.yml")" = claude ]
+}

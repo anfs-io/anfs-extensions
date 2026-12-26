@@ -1,4 +1,4 @@
-version: 0.10.0
+version: 0.11.0
 author: rjayroach
 description: "Claude Code (mise), its anfs and agm hooks, MCP servers, claude-import"
 categories: [ai]
@@ -39,6 +39,12 @@ meta:
     # where no space and no AGM_COORDINATOR_HARNESS chooses (agm help coordinator)
     contracts: [coordinate]
     priority: 20
+    # how a coordinator is started at a terminal (mx: a tmux window per space), as argv words;
+    # {name} is the space's path. remote_control: its Remote Control session named {name}, and
+    # the local title the same; continue: resume the directory's last conversation
+    start:
+      remote_control: [--remote-control, "{name}", -n, "{name}"]
+      continue: [--continue]
 # the coordinator adapter (hook, settings) is wsm's extension: one link, ~/.local/lib/wsm.d/claude
 # (core AGENTS.md, "Linking"); agm's adapter and its lifecycle hook are agm's, ~/.local/lib/agm.d/claude
 links: [.local/lib/wsm.d/claude/, .local/lib/agm.d/claude/]
