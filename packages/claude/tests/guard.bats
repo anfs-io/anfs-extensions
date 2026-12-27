@@ -116,6 +116,30 @@ edit() { hook before-edit '{"session_id":"s1","cwd":"'"$SP"'","tool_name":"Edit"
   [ "$(jq -r .hookSpecificOutput.additionalContext <<< "$output")" = $'wsm: acme: linked 1 file\nwsm: acme: not done (on_enter ask, no terminal): clone "app"; wsm install acme does it\n\nthe notes' ] || { echo "$output"; false; }
 }
 
+@test "stop: SessionEnd ends the session's notes in every job, wherever it is; a subagent's edits are its own, ended by its SubagentStop" {
+  local jobs="$XDG_DATA_HOME/anfs/jobs" P="$XDG_STATE_HOME/anfs/tools/agm/presence"
+  mkdir -p "$jobs/navy/app" "$jobs/dory/app"
+  for j in navy dory; do printf 'branch: %s\nnumber: 1\nrepos: []\n' "$j" > "$jobs/$j/.job.yml"; git -C "$jobs/$j/app" init -q; done
+  unset ANFS_ACTOR AGM_SESSION_NAME CLAUDECODE CLAUDE_CODE_SESSION_ID
+  # the session (its directory the space) edits in navy; its subagent in dory (no guard cache: the
+  # adapter runs agm for a path in a git work tree; agm's cache here lists no repository)
+  local cache="${AGM_CACHE_HOME:-$XDG_CACHE_HOME/anfs/tools/agm}/guard.tsv"
+  hook before-edit '{"session_id":"abcdef1234567","cwd":"'"$SP"'","tool_name":"Edit","tool_input":{"file_path":"'"$jobs"'/navy/app/x"}}'
+  rm -f "$cache"
+  hook before-edit '{"session_id":"abcdef1234567","agent_id":"a77f00ba11","cwd":"'"$SP"'","tool_name":"Write","tool_input":{"file_path":"'"$jobs"'/dory/app/y"}}'
+  [ -f "$P/navy/claude_abcdef12" ] || { ls -R "$P" 2>&1; false; }
+  [ -f "$P/dory/claude_abcdef12_a77f00ba" ]
+  [ "$(cut -f1 "$P/dory/claude_abcdef12_a77f00ba")" = "claude:abcdef12/a77f00ba" ]
+  # the subagent's end: its notes alone
+  hook stop '{"session_id":"abcdef1234567","agent_id":"a77f00ba11","cwd":"'"$SP"'","hook_event_name":"SubagentStop"}'
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ ! -e "$P/dory" ] && [ -f "$P/navy/claude_abcdef12" ]
+  # the session's end
+  hook stop '{"session_id":"abcdef1234567","cwd":"'"$SP"'","hook_event_name":"SessionEnd","reason":"other"}'
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  [ ! -e "$P/navy" ]
+}
+
 @test "the settings: the guard's handlers beside another owner's; each kept by the other; the adapter's guard check" {
   S="$HOME/.claude/settings.json"
   # someone else's pre-edit handler is there first

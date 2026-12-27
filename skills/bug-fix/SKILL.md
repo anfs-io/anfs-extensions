@@ -25,38 +25,42 @@ AGENTS.md. Read them; where they and this skill differ, they win.
    - a duplicate of an open report: the person's, naming both;
    - the fix is a choice that is theirs (a design, a policy, a change of behaviour someone relies
      on): ask it beside the item (`dsm ask <item> ...`), or say it;
-   - otherwise yours: `<id>: fixing it in job fix-<id>`.
-3. **Start the job**: `agm job new fix-<id> <repo>...`, the repositories that hold the package (the
-   event's `source`); `agm job path fix-<id> <repo>` is each worktree. Read each repo's AGENTS.md
-   for the suite a fix runs, and the command that runs it, so the brief names it.
+   - otherwise yours: `<id>: fixing it in job <job>`.
+3. **Start the job** for the report's item: `agm job new --item <item> --name fix <repo>...`, the
+   repositories that hold the package (the event's `source`). It is named for the item,
+   `<alias>-fix` (the item's alias; `<alias>-fix` taken: say another word), records the item, and
+   every commit in it gets the item's `Dsm-Item:` unless it names one. A report with no item:
+   `agm job new fix-<id> <repo>...`. `<job>` below is that name (`agm job list`); `agm job path
+   <job> <repo>` is each worktree. Read each repo's AGENTS.md for the suite a fix runs, and the
+   command that runs it, so the brief names it.
 4. **Brief one subagent** with Part 2, every `<...>` filled in, through your harness's subagent tool
    (Claude Code: the Agent tool), and wait for its answer. It works with your permissions, in the
    job only; it never merges, installs, pushes or answers.
 5. **Check its answer.** The verdict is its last line; trust the evidence over the line.
-   - `fixed`: the commits are on the branch (`agm job run fix-<id> <repo> -- git log --oneline
-     main..fix-<id>`: `agm job run` runs in the repo's worktree), each naming the report; run the
-     suite yourself in the job (`agm job run fix-<id> <repo> -- <the suite> </dev/null`). It
+   - `fixed`: the commits are on the branch (`agm job run <job> <repo> -- git log --oneline
+     main..<job>`: `agm job run` runs in the repo's worktree), each naming the report; run the
+     suite yourself in the job (`agm job run <job> <repo> -- <the suite> </dev/null`). It
      passes: record and land (6, 7). It fails: one more subagent in the same job with the
      failure's last lines and the same brief; failing again, it is the person's (as
      needs-decision, with the failure).
-   - `already-fixed`: the commit it names is on main (`agm job run fix-<id> <repo> -- git
+   - `already-fixed`: the commit it names is on main (`agm job run <job> <repo> -- git
      merge-base --is-ancestor <sha> main`): answer the report with it (`<source> <sha>`, its line).
    - `not-a-bug`: answer the report with its line.
    - `needs-decision`: the question goes to the person (`dsm ask <item> --question "<it>" --type
      text`, or one line to them when the report has no item); the job stays and the report waits.
    - No verdict, or one its commits contradict (commits with anything but fixed; fixed with
      none): the person's, saying what you saw.
-   After already-fixed and not-a-bug, `agm job rm fix-<id>`.
+   After already-fixed and not-a-bug, `agm job rm <job>`.
 6. **Record it** in the docs store, when the report has an item (step 1): it gets a line in
-   its `## Log`, `wim log create <item> "<verdict>: job fix-<id>, <commits>" --more -` with the suite's
+   its `## Log`, `wim log create <item> "<verdict>: job <job>, <commits>" --more -` with the suite's
    last line, who and when on stdin: one commit of its own, `Dsm-Item: <item>` (never the file by
    hand: its fields and log are wim's).
-7. **Land it** with `agm job merge fix-<id>`: it checks every repo before it merges any (the
+7. **Land it** with `agm job merge <job>`: it checks every repo before it merges any (the
    worktree committed, the clone on main and clean, a fast-forward) and fast-forwards each repo's
    main, with `source.updated`. The merge is the person's unless the space's approvals give it to
    you (`anfsd.approvals.merge: auto` in its `space.yml`, accepted by the person): then run it yourself; else tell
-   them the line and wait for it (`agm job show fix-<id>` says `merged`). A refusal says why; for
-   `main moved on`, rebase in the job (`agm job run fix-<id> <repo> -- git rebase main`), run the
+   them the line and wait for it (`agm job show <job>` says `merged`). A refusal says why; for
+   `main moved on`, rebase in the job (`agm job run <job> <repo> -- git rebase main`), run the
    suite again, and land again. When the repo's AGENTS.md says a change to the package needs an
    install (hooks, a built binary), `ppm git diff --repo <repo> <base>..<head>` (the merge's `--json`
    gives both, its `source.updated` event's `from` and `to` too) says which installed packages it changed; their `ppm install <org>/<name> -y` is
@@ -66,7 +70,7 @@ AGENTS.md. Read them; where they and this skill differ, they win.
    `--json`'s `head` is the whole commit): `agm message answer <id> done --reason "fixed in
    <source> <head>"` (already-fixed and not-a-bug: `--reason` its line). When the sender's space
    should hear more, a note back: `agm message send --to <its space> "<text>"`. Then
-   `agm job rm fix-<id>`, and an older item for the same bug `wim set <item> state=done --note
+   `agm job rm <job>`, and an older item for the same bug `wim set <item> state=done --note
    "fixed by <id>, <sha>"`.
 9. **Tell the person**, one line: `<id>: fixed in <source> <sha>, merged`, or what waits on
    them and where (the merge to run, the question's link).

@@ -23,6 +23,9 @@
 #   UserPromptSubmit   hook prompt (5 s: a takeover, the messages line)
 #   SessionEnd         hook session-end (3 s)
 #
+# and agm's (agm.d/claude/hook): SessionStart start (15 s), PreToolUse before-edit (5 s), SessionEnd
+# and SubagentStop stop (5 s: the session's, or the subagent's, end)
+#
 # The hook exits at once when its directory is not under the spaces' home (no library sourced): a
 # session elsewhere pays one bash start per hook. A file that is not a JSON object, or
 # settings.json as a link, is refused, saying so.
@@ -108,7 +111,8 @@ _want() {
   _json "$GUARD"; local g="$REPLY"
   local gstart='{"type":"command","command":'"$g"',"args":["start"],"timeout":'"$START_TIMEOUT"'}'
   local gedit='{"type":"command","command":'"$g"',"args":["before-edit"],"timeout":'"$GUARD_TIMEOUT"'}'
-  REPLY='{"SessionStart":[{"hooks":['"$start"','"$listen"','"$gstart"']}],"Stop":[{"hooks":['"$listen"']}],"UserPromptSubmit":[{"hooks":['"$prompt"']}],"SessionEnd":[{"hooks":['"$end"']}],"PreToolUse":[{"matcher":"'"$EDIT_TOOLS"'","hooks":['"$gedit"']}]}'
+  local gstop='{"type":"command","command":'"$g"',"args":["stop"],"timeout":'"$GUARD_TIMEOUT"'}'
+  REPLY='{"SessionStart":[{"hooks":['"$start"','"$listen"','"$gstart"']}],"Stop":[{"hooks":['"$listen"']}],"UserPromptSubmit":[{"hooks":['"$prompt"']}],"SessionEnd":[{"hooks":['"$end"','"$gstop"']}],"SubagentStop":[{"hooks":['"$gstop"']}],"PreToolUse":[{"matcher":"'"$EDIT_TOOLS"'","hooks":['"$gedit"']}]}'
 }
 
 # 0 when ~/.claude/settings.json has the guard's before-edit handler as install writes it (the

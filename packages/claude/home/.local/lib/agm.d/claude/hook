@@ -19,8 +19,19 @@
 #                      deny: the permission decision deny, the runner's text its reason; note: no
 #                      decision (the person's permission rules still apply), the text as
 #                      additionalContext; none: nothing
+#   hook stop          SessionEnd, and SubagentStop for a subagent: `agm hook run stop --json --dir
+#                      <cwd>`, its output dropped (neither event takes one). agm's stop is the
+#                      session's end: its notes in the jobs it worked in go (the person's job
+#                      sandbox is free at once: lib/agm/presence.sh), and the space's stop actions
+#                      run
 #
-# The events this adapter runs (start, before-edit) are its package's meta.harness.hooks.events:
+# Who acts, in every entry (agm's notes of the session in a job): the session, claude:<8 of its
+# session_id> (CLAUDECODE and CLAUDE_CODE_SESSION_ID exported from the input, as anfs/claude's
+# actor declaration reads them), unless ANFS_ACTOR or AGM_SESSION_NAME says otherwise; a
+# subagent (the input's agent_id) its own, ANFS_ACTOR=<the session's>/<8 of its agent_id>, so
+# its SubagentStop ends its notes and not its session's.
+#
+# The events this adapter runs (start, before-edit, stop) are its package's meta.harness.hooks.events:
 # agm validate installed warns of a space's other events as ones Claude Code's adapter cannot
 # run.
 #
@@ -40,7 +51,7 @@
 
 trap 'exit 0' EXIT
 HOOK_ENTRY="${1:-}"
-case "$HOOK_ENTRY" in start|before-edit) ;; *) exit 0 ;; esac
+case "$HOOK_ENTRY" in start|before-edit|stop) ;; *) exit 0 ;; esac
 [ ! -t 0 ] || exit 0
 
 HOOK_AGM=$(command -v agm 2>/dev/null) || HOOK_AGM="$HOME/.local/bin/agm"
@@ -106,6 +117,27 @@ _hook_env() {
   fi
 }
 
+# Who acts (the header's): the session's variables from the input, a subagent's ANFS_ACTOR
+_hook_actor() {
+  local sid base
+  _hook_str session_id || return 0
+  sid="$REPLY"
+  [ -n "$sid" ] && [ -z "${sid//[A-Za-z0-9._-]/}" ] || return 0
+  export CLAUDECODE=1 CLAUDE_CODE_SESSION_ID="$sid"
+  _hook_str agent_id && [ -n "$REPLY" ] && [ -z "${REPLY//[A-Za-z0-9._-]/}" ] || return 0
+  if [ -n "${ANFS_ACTOR:-}" ]; then base="$ANFS_ACTOR"
+  elif [ -n "${AGM_SESSION_NAME:-}" ]; then base="agm:$AGM_SESSION_NAME"
+  else base="claude:${sid:0:8}"
+  fi
+  export ANFS_ACTOR="$base/${REPLY:0:8}"
+}
+
+_hook_stop() {
+  [ -x "$HOOK_AGM" ] || return 0
+  _hook_str cwd || REPLY="$PWD"
+  AGM_AGENT=claude-code "$HOOK_AGM" hook run stop --json --dir "$REPLY" < /dev/null > /dev/null 2>&1 || true
+}
+
 # <text> as a JSON string, into REPLY
 _hook_json() {
   local t="$1"
@@ -162,8 +194,10 @@ _hook_before_edit() {
   esac
 }
 
+_hook_actor
 case "$HOOK_ENTRY" in
   start)       _hook_start ;;
   before-edit) _hook_before_edit ;;
+  stop)        _hook_stop ;;
 esac
 exit 0

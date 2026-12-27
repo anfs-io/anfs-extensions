@@ -43,7 +43,8 @@ handlers() {
   [ "$status" -eq 0 ] && [[ "$output" == "the guard's before-edit hook is in ~/.claude/settings.json" ]]
   [ "$(handlers Stop)" = "H|listen --max 86340|rewake|86400" ]
   [ "$(handlers UserPromptSubmit)" = "H|prompt|sync|5" ]
-  [ "$(handlers SessionEnd)" = "H|session-end|sync|3" ]
+  [ "$(handlers SessionEnd)" = $'H|session-end|sync|3\nG|stop|sync|5' ]
+  [ "$(handlers SubagentStop)" = "G|stop|sync|5" ]
   # exec form: command and args, every one a command hook
   [ "$(jq '[.hooks[][] | .hooks[] | select(.type != "command" or (.args | type) != "array")] | length' "$S")" -eq 0 ]
   # idempotent: the same bytes, nothing written
