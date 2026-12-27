@@ -31,7 +31,7 @@ lease) and never reads `machine.yml` or another tool's files.
 
 ## What a window runs
 
-The space's coordinator harness as agm names it (`agm session show <space> --json`, asked from `/`
+The space's coordinator harness as agm names it (`agm coordinator show <space> --json`, asked from `/`
 so a path is read whole), started as its package declares in `meta.harness` (read through `ppm
 list --all --meta harness --json`): `command`, then `start.remote_control` (Remote Control named
 `{name}`, the space's path), then `start.continue` under `--continue`, then `MX_HARNESS_ARGS`, then

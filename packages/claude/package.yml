@@ -36,7 +36,7 @@ meta:
     # the lifecycle events its adapter runs through agm hook run (agm help hooks): agm.d/claude/hook
     hooks: {user: ~/.claude/settings.json, events: [start, before-edit, stop]}
     # it can hold a space's coordinator (wsm.d/claude/hook); the highest priority coordinates
-    # where no space and no AGM_COORDINATOR_HARNESS chooses (agm help coordinator)
+    # where no space and no AGM_COORDINATOR_HARNESS chooses (agm help coordinators)
     contracts: [coordinate]
     priority: 20
     # how a coordinator is started at a terminal (mx: a tmux window per space), as argv words;

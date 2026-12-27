@@ -9,9 +9,9 @@ module Bosun
       dir=$(dirname "$0")/../agm
       echo "$*" >> "$dir/calls"
       case "$1 $2 $3" in
-        "--json session show") cat "$dir/show.json"; exit "$(cat "$dir/show.status" 2>/dev/null || echo 0)" ;;
-        "session claim --kind") cat "$dir/take.out" 2>/dev/null; exit "$(cat "$dir/take.status" 2>/dev/null || echo 0)" ;;
-        "session release --claim") exit 0 ;;
+        "--json coordinator show") cat "$dir/show.json"; exit "$(cat "$dir/show.status" 2>/dev/null || echo 0)" ;;
+        "coordinator claim --kind") cat "$dir/take.out" 2>/dev/null; exit "$(cat "$dir/take.status" 2>/dev/null || echo 0)" ;;
+        "coordinator release --claim") exit 0 ;;
         "__listen --claim "*)
           n=$(( $(cat "$dir/listen.n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$dir/listen.n"
           trap 'echo "killed $n" >> "$dir/calls"; exit 143' TERM

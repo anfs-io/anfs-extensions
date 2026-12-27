@@ -46,7 +46,7 @@ teardown() { bosun_teardown; }
 the_session() { local d; for d in "$T"/fx/sessions/*/; do d="${d%/}"; echo "${d##*/}"; done | head -n 1; }
 
 @test "the cascade: the team space's coordinator harness is bosun, from its parent; wsm recorded it" {
-  run agm --json session show acme/team
+  run agm --json coordinator show acme/team
   [ "$(jq -r '[.harness, .harness_from] | join(" ")' <<< "$output")" = "bosun acme" ] || { echo "$output"; false; }
   [ "$(cat "$ANFS_STATE_HOME/leases/acmeteam22/coordinator.policy")" = "bosun hooks" ]
   run agm harness show bosun
@@ -115,10 +115,10 @@ JSON
   # release by the person, by its claim: the lease is free; the session goes on, no longer the
   # coordinator, and says it lost the lease
   local claim
-  claim=$(agm --json session show acme/team | jq -r .claim)
+  claim=$(agm --json coordinator show acme/team | jq -r .claim)
   [ -n "$claim" ] && [ "$claim" != null ]
-  ( cd "$TEAM" && agm session release --claim "$claim" >/dev/null )
-  run agm session show acme/team
+  ( cd "$TEAM" && agm coordinator release --claim "$claim" >/dev/null )
+  run agm coordinator show acme/team
   [ "$status" -eq 1 ]
   wait_for 20 grep -q 'the lease of acme/team is lost' "$T/fx/sessions/$S/out" || { cat "$T/fx/sessions/$S/out"; false; }
   run agm --json session ls
@@ -143,7 +143,7 @@ JSON
     { cat "$T/fx/sessions/$S/out"; false; }
   run agm session remove "$S" -y
   [ "$status" -eq 0 ]
-  run agm session show acme/team
+  run agm coordinator show acme/team
   [ "$status" -eq 1 ] || { echo "$output"; false; }
   grep -rqs '"type":"io.anfs.lease.released"' "$ANFS_STATE_HOME/events" || { cat "$T/fx/sessions/$S/out"; false; }
   grep -rs '"type":"io.anfs.lease.released"' "$ANFS_STATE_HOME/events" | grep -q 'session-end'

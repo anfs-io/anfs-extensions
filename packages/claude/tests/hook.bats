@@ -146,11 +146,11 @@ emit() { ANFS_ACTOR=shell:other bash -c 'source "$HOME/.local/lib/anfs/bash.sh";
   [ -z "$HOUT" ]
 }
 
-@test "the brief names agm help coordinator and agm session show; a session agm started holds it as agm:<name>/<id>" {
+@test "the brief names agm help coordinators and agm coordinator show; a session agm started holds it as agm:<name>/<id>" {
   session a
   hook a session-start SessionStart source=startup
-  [[ "$HOUT" == *"- Your instructions as its coordinator: agm help coordinator names them (agm's; the space adds its own)."* ]] || { echo "$HOUT"; false; }
-  [[ "$HOUT" == *"Who holds the coordinator: agm session show acme. agm session release gives it up"* ]]
+  [[ "$HOUT" == *"- Your instructions as its coordinator: agm help coordinators names them (agm's; the space adds its own)."* ]] || { echo "$HOUT"; false; }
+  [[ "$HOUT" == *"Who holds the coordinator: agm coordinator show acme. agm coordinator release gives it up"* ]]
   [[ "$HOUT" == *"space.yml's agm.coordinator.wake"* ]]
   hook a session-end SessionEnd reason=other
   # a session agm started (its session host's name in AGM_SESSION_NAME)

@@ -26,11 +26,11 @@ AGENTS.md. Read them; where they and this skill differ, they win.
    - the fix is a choice that is theirs (a design, a policy, a change of behaviour someone relies
      on): ask it beside the item (`dsm ask <item> ...`), or say it;
    - otherwise yours: `<id>: fixing it in job <job>`.
-3. **Start the job** for the report's item: `agm job new --item <item> --name fix <repo>...`, the
+3. **Start the job** for the report's item: `agm job create --item <item> --name fix <repo>...`, the
    repositories that hold the package (the event's `source`). It is named for the item,
    `<alias>-fix` (the item's alias; `<alias>-fix` taken: say another word), records the item, and
    every commit in it gets the item's `Dsm-Item:` unless it names one. A report with no item:
-   `agm job new fix-<id> <repo>...`. `<job>` below is that name (`agm job list`); `agm job path
+   `agm job create fix-<id> <repo>...`. `<job>` below is that name (`agm job list`); `agm job path
    <job> <repo>` is each worktree. Read each repo's AGENTS.md for the suite a fix runs, and the
    command that runs it, so the brief names it.
 4. **Brief one subagent** with Part 2, every `<...>` filled in, through your harness's subagent tool

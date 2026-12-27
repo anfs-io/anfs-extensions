@@ -2,7 +2,7 @@
 # mx — coordinator sessions in tmux: one tmux session per organisation, a window per space
 #
 # Each window is started in its space's directory (wsm's dir) and runs the space's coordinator
-# harness (agm session show <space>), started as the harness's package declares it
+# harness (agm coordinator show <space>), started as the harness's package declares it
 # (meta.harness.command and meta.harness.start, read from ppm list --meta harness --json): mx
 # names no harness. A space whose coordinator is live gets no second one. mx keeps nothing of its
 # own: its windows carry tmux user options (@mx_space, @mx_harness, @mx_remote), and every fact
@@ -77,7 +77,7 @@ cli_cmd "session create" "A window per space, its coordinator harness started in
 
 A tmux session per organisation (named by it), a window per space (named by
 its path), started in the space's directory, running the space's coordinator
-harness (agm session show <space>) with Remote Control named by the space, as
+harness (agm coordinator show <space>) with Remote Control named by the space, as
 the harness's package declares (meta.harness.start). A space with a window is
 left alone; one whose coordinator is live gets none (where it is, said). New
 by default; --continue resumes each space's last conversation. Everything after
@@ -160,7 +160,7 @@ _mx_harnesses() {
   (( ${#asked[@]} )) || return 0
   d=$(mktemp -d "${TMPDIR:-/tmp}/mx.XXXXXX")
   for s in "${asked[@]}"; do
-    (cd / && agm session show "$s" --json </dev/null >"$d/$i" 2>/dev/null) &
+    (cd / && agm coordinator show "$s" --json </dev/null >"$d/$i" 2>/dev/null) &
     pids+=($!)
     i=$((i + 1))
   done
@@ -475,7 +475,7 @@ cmd_create() {
     fi
     if [[ -z "${MX_HARNESS[$s]:-}" ]]; then
       argv[$s]="" rcname[$s]="" harn[$s]=""
-      anfs_change "$s" create plan "tmux $org, a shell: no coordinator harness (agm session show $s)"
+      anfs_change "$s" create plan "tmux $org, a shell: no coordinator harness (agm coordinator show $s)"
     elif _mx_argv "$s" "${MX_HARNESS[$s]}"; then
       _mx_line "${MX_ARGV[@]}"
       argv[$s]="$REPLY" rcname[$s]="$MX_RC_NAME" harn[$s]="${MX_HARNESS[$s]}"

@@ -110,7 +110,7 @@ finds its terminals by label through the core's own filter (`terminal.list` labe
 | check | not the core's (`hc connect` would start one): macOS ok (launchd); Linux, `loginctl`'s Linger for you, ok when on, 1 when off or there is no systemd user manager (`agm validate installed`'s host row) |
 
 Every program gets `AGM_SESSION_NAME` (its terminal's name: who `agm session send` says a message is
-from, and the holder `agm session claim` and anfs/claude's hook record, so `agm session ls` marks the
+from, and the holder `agm coordinator claim` and anfs/claude's hook record, so `agm session ls` marks the
 terminal that holds its space's coordinator).
 `AGM_HC_SOCKET` points the adapter at a core with a socket of its own (a scratch core).
 

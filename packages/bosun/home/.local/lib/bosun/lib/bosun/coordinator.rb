@@ -6,11 +6,11 @@ require_relative "workspace"
 
 module Bosun
   # The coordinator's lease of a space, for a headless session at the space's root whose space
-  # chooses bosun as its coordinator's harness. It takes the lease (agm session claim), listens
+  # chooses bosun as its coordinator's harness. It takes the lease (agm coordinator claim), listens
   # for the space's events (agm __listen, which keeps the cursor), and releases the lease at the
   # end. While a turn runs it doesn't listen: events that arrive meanwhile come as the next batch.
   class Coordinator
-    HELD = 75  # agm session claim: another session holds the lease
+    HELD = 75  # agm coordinator claim: another session holds the lease
     AGAIN = 3  # agm __listen: nothing yet, listen again
     BATCH = "[A batch of the space's events, for its coordinator. `wsm event ls` and " \
             "`agm message show <id>` read more.]"
@@ -34,7 +34,7 @@ module Bosun
     def offered?
       return false unless File.file?(File.join(@root, "space.yml"))
 
-      result = agm("--json", "session", "show")
+      result = agm("--json", "coordinator", "show")
       return false unless result.ran? && [0, 1].include?(result.status) # 1: no live holder
 
       data = JSON.parse(result.out.strip)
@@ -50,7 +50,7 @@ module Bosun
     # Takes the lease: :taken (the claim id is in #claim), :held (another session holds it) or
     # :failed (#problem says why).
     def take
-      result = agm("session", "claim", "--kind", "bosun", "--pid", @pid.to_s)
+      result = agm("coordinator", "claim", "--kind", "bosun", "--pid", @pid.to_s)
       return :held if result.status == HELD
 
       @claim = result.out.strip if result.ran? && result.ok?
@@ -106,7 +106,7 @@ module Bosun
     def release
       return unless @claim
 
-      agm("session", "release", "--claim", @claim, "--reason", "session-end")
+      agm("coordinator", "release", "--claim", @claim, "--reason", "session-end")
       @claim = nil
     end
 
@@ -116,7 +116,7 @@ module Bosun
 
       id = @space_id ? " (#{@space_id})" : ""
       "\n\nYou hold the coordinator's lease of the space #{@space}#{id}: you are its coordinator. " \
-        "Your instructions as coordinator are agm's: read `agm help coordinator`; the space adds its own. " \
+        "Your instructions as coordinator are agm's: read `agm help coordinators`; the space adds its own. " \
         "The space's events arrive as batches."
     end
 
@@ -128,7 +128,7 @@ module Bosun
       return "agm is not installed (#{result.err.strip})" unless result.ran?
 
       detail = [result.err, result.out].map(&:strip).reject(&:empty?).first
-      "agm session claim failed (exit #{result.status})#{": #{detail}" if detail}"
+      "agm coordinator claim failed (exit #{result.status})#{": #{detail}" if detail}"
     end
 
     def listen_loop

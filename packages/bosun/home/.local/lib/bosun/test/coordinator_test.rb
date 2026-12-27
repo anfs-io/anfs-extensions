@@ -18,7 +18,7 @@ module Bosun
       fake_agm
       assert_predicate coordinator, :offered?
       assert_equal %w[acme acme-id-1], [coordinator.space, coordinator.space_id]
-      assert_equal ["--json session show"], agm_calls
+      assert_equal ["--json coordinator show"], agm_calls
     end
 
     test "is not offered for another harness, outside a space's root, or without agm" do
@@ -44,7 +44,7 @@ module Bosun
       assert_equal :taken, coordinator.take
       assert_equal "9f1c2d3e-claim", coordinator.claim
       assert_predicate coordinator, :held?
-      assert_includes agm_calls, "session claim --kind bosun --pid 4242"
+      assert_includes agm_calls, "coordinator claim --kind bosun --pid 4242"
     end
 
     test "says when another session holds the lease, or the take fails" do
@@ -54,7 +54,7 @@ module Bosun
       fake_agm(take: ["", 2])
       other = Coordinator.new(root: root)
       assert_equal :failed, other.take
-      assert_match(/agm session claim failed \(exit 2\)/, other.problem)
+      assert_match(/agm coordinator claim failed \(exit 2\)/, other.problem)
     end
 
     test "queues each batch of events, prefixed, and listens again only when resumed" do
@@ -114,7 +114,7 @@ module Bosun
       coordinator.stop
       assert_operator Time.now - started, :<, 5
       assert_includes agm_calls, "killed 1"
-      assert_includes agm_calls, "session release --claim 9f1c2d3e-claim --reason session-end"
+      assert_includes agm_calls, "coordinator release --claim 9f1c2d3e-claim --reason session-end"
       assert_nil coordinator.claim
     end
 
@@ -125,7 +125,7 @@ module Bosun
       coordinator.take
       prompt = coordinator.prompt
       assert_includes prompt, "coordinator's lease of the space acme (acme-id-1)"
-      assert_includes prompt, "agm help coordinator"
+      assert_includes prompt, "agm help coordinators"
     end
   end
 end

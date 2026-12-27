@@ -150,7 +150,7 @@ module Bosun
       assert_includes @err.string, "coordinator: holding the lease of acme (claim 9f1c2d3e-claim)"
       assert_includes @err.string, "the lease of acme is lost (agm __listen exit 1: lease gone)"
       assert_equal(3, agm_calls.count { |c| c.start_with?("__listen --claim 9f1c2d3e-claim") })
-      assert_includes agm_calls, "session release --claim 9f1c2d3e-claim --reason session-end"
+      assert_includes agm_calls, "coordinator release --claim 9f1c2d3e-claim --reason session-end"
     end
 
     test "as the coordinator, stops listening during a turn and listens again after it" do
@@ -164,7 +164,7 @@ module Bosun
       assert_includes agm_calls, "killed 1"
       @headless.stop!
       finish
-      assert_includes agm_calls, "session release --claim 9f1c2d3e-claim --reason session-end"
+      assert_includes agm_calls, "coordinator release --claim 9f1c2d3e-claim --reason session-end"
     end
 
     test "when another session holds the lease, says so, doesn't listen, and ends at EOF" do
@@ -173,7 +173,7 @@ module Bosun
       @write.close
       assert_equal 0, finish
       assert_includes @err.string, "another session holds the lease of acme; not listening"
-      refute(agm_calls.any? { |c| c.start_with?("__listen") || c.start_with?("session release") })
+      refute(agm_calls.any? { |c| c.start_with?("__listen") || c.start_with?("coordinator release") })
     end
 
     test "when the space's coordinator's harness isn't bosun, doesn't take the lease" do
@@ -181,7 +181,7 @@ module Bosun
       start(coordinator: Coordinator.new(root: root))
       @write.close
       finish
-      assert_equal ["--json session show"], agm_calls
+      assert_equal ["--json coordinator show"], agm_calls
     end
 
     test "closes a turn cut short by a signal, saves it, and releases the lease" do
@@ -197,7 +197,7 @@ module Bosun
       assert_equal "assistant", messages.last[:role]
       assert_equal Agent::INTERRUPTED, messages[-2][:content].first[:content]
       assert_equal 1, Session.list.size
-      assert_includes agm_calls, "session release --claim 9f1c2d3e-claim --reason session-end"
+      assert_includes agm_calls, "coordinator release --claim 9f1c2d3e-claim --reason session-end"
     end
   end
 end

@@ -19,8 +19,8 @@ a space's session and, where the space chooses it, it holds the space's coordina
   the `coordinate` contract at priority 10 (anfs/claude's is 20). agm's adapter,
   `~/.local/lib/agm.d/bosun/adapter`, has nothing to write: its hooks are always in place.
 - **Choosing it as a space's coordinator.** `agm: {coordinator: {harness: bosun}}` in a space's
-  space.yml (or a parent's: the cascade, `agm help coordinator`), or AGM_COORDINATOR_HARNESS=bosun
-  for the machine; `wsm install` records it. `agm session show <space>` says which harness and
+  space.yml (or a parent's: the cascade, `agm help coordinators`), or AGM_COORDINATOR_HARNESS=bosun
+  for the machine; `wsm install` records it. `agm coordinator show <space>` says which harness and
   from where. Then `agm session create bosun --dir <the space's root>` starts it headless: it takes
   the coordinator and waits for the space's events.
 
@@ -109,14 +109,14 @@ run it as a space's coordinator.
   (`ask.rb`, the one way to ask): `agm message send --to <space> <question>` to the space above or
   the one that asked, returning at once; the answer comes later as a message.
 - **The coordinator.** At a space's root (`space.yml`) whose coordinator's harness is bosun
-  (`agm --json session show`'s `harness`), bosun takes the lease (`agm session claim --kind bosun
+  (`agm --json coordinator show`'s `harness`), bosun takes the lease (`agm coordinator claim --kind bosun
   --pid <pid>`; another holder: it says so and doesn't listen) and listens with `agm __listen
   --claim <id>`. Each batch of the space's events is a turn, prefixed with a line saying what it
   is; while a turn runs it doesn't listen (agm keeps the cursor, so events meanwhile come as the
   next batch). The prompt says it is the space's coordinator and that its instructions are agm's
-  (`agm help coordinator`). It serves past the end of stdin until the lease is lost or a signal.
+  (`agm help coordinators`). It serves past the end of stdin until the lease is lost or a signal.
 - **The end.** At EOF (not the coordinator), a lost lease, or TERM, INT or HUP: a running turn is
-  closed and saved, the listener is stopped, `agm session release --claim <id> --reason
+  closed and saved, the listener is stopped, `agm coordinator release --claim <id> --reason
   session-end` runs, and bosun exits 0.
 
 `agm` and `wsm` are found on PATH; `BOSUN_AGM` and `BOSUN_WSM` name others.

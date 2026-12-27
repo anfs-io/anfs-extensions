@@ -53,7 +53,7 @@
 # later moves below the root stays the holder (Stop re-arms it, SessionEnd releases it).
 #
 # Never coordinates, and exits 0 at once: inside a dispatched run (ANFS_RUN; a run loads no
-# settings file anyway, the user's included: --setting-sources=, and agm session claim refuses
+# settings file anyway, the user's included: --setting-sources=, and agm coordinator claim refuses
 # there), in a subagent's hook (agent_id). With ANFS_COORDINATOR=off or agm.coordinator's
 # harness: none only the messages line is left; ANFS_MESSAGE_HINT=off turns that off. Neither
 # variable is a setting: each is one session's environment.
@@ -235,14 +235,14 @@ _hook_brief() {
     [[ "$HOOK_FROM" != free ]] || taken=""
   fi
   printf 'anfs: this session %s the coordinator of %s (space %s)%s.\n' "$how" "$HOOK_SPATH" "$HOOK_SID" "$taken"
-  printf -- '- Your instructions as its coordinator: agm help coordinator names them (agm'\''s; the space adds its own).\n'
+  printf -- '- Your instructions as its coordinator: agm help coordinators names them (agm'\''s; the space adds its own).\n'
   if [[ "$HOOK_ARM" == task ]]; then
     printf -- '- Wait for the space'\''s events yourself: run `agm __listen --claim %s` with Bash run_in_background in %s, and run it again after you handle each batch.\n' "$HOOK_CLAIM" "$HOOK_SDIR"
   else
     printf -- '- The events that wake a coordinator (space.yml'\''s agm.coordinator.wake; by default runs that end or wait on the person, unhandled work, approvals requested and what came of them: done, failed, expired, refused, and the notes and reports sent to this coordinator: agm message ls) arrive as one batch, even while you are idle.\n'
   fi
   printf -- '- Act on what is yours; tell the person what is theirs (approvals and unhandled work: agm message ls --to person).\n'
-  printf -- '- More: wsm event ls (in %s). Who holds the coordinator: agm session show %s. agm session release gives it up (the session goes on).\n' "$HOOK_SDIR" "$HOOK_SPATH"
+  printf -- '- More: wsm event ls (in %s). Who holds the coordinator: agm coordinator show %s. agm coordinator release gives it up (the session goes on).\n' "$HOOK_SDIR" "$HOOK_SPATH"
   printf -- '- Other sessions in this space do not listen. ANFS_COORDINATOR=off claude starts a session that never coordinates.\n'
 }
 

@@ -64,7 +64,7 @@ printf '%s' "$input" | ~/.local/lib/wsm.d/claude/hook statusline   # space: <spa
 - **Cheap outside the spaces**: its first lines, before any library is sourced, exit 0 unless `$PWD` (or the physical directory, `cd -P .`, no fork) is the spaces' home or below it: `$XDG_DATA_HOME/anfs/spaces` (`~/.local/share/anfs/spaces`; core's `anfs_spaces_home`, `ANFS_DATA_HOME`'s `spaces/`), a standard with no setting, worked out from the environment without a fork, so a Claude Code started anywhere (a GUI app too) finds it. Wanted elsewhere, that path is the person's link: a directory below the link's target counts too.
 - It reads the hook's JSON on stdin with bash patterns (no jq, no wsm or yq on the prompt path). The space is the one at or above the input's `cwd`, with an id; its policy the `coordinator.policy` wsm install records beside the lease (`claude hooks`, `claude task` or `none`; none recorded: `claude hooks`).
 - The holder is the input's `session_id` (in the lease `agm:<name>/<session id>` in a session agm started, `AGM_SESSION_NAME`, so `agm session ls` marks it) and the **verified Claude Code process**: the first ancestor within six levels whose command is `claude` (or a node running `claude-code/cli.js`), a shell wrapper skipped, `CLAUDE_PID` not trusted; none: nothing is claimed. Its events' actor is `claude:<session 8>`.
-- `session-start`: take the space's coordinator, or the same holder again on `compact`/`resume`; print the brief (about seven lines: `agm help coordinator` for its instructions, `agm session show <space>` for who holds it), or one line naming the live holder.
+- `session-start`: take the space's coordinator, or the same holder again on `compact`/`resume`; print the brief (about seven lines: `agm help coordinators` for its instructions, `agm coordinator show <space>` for who holds it), or one line naming the live holder.
 - `listen`: SessionStart claims when free, in parallel with `session-start`; Stop only the holder. It runs `agm __listen --hook --max <s>s --claim <id>` in the space (`$ANFS_BIN_DIR/agm`, else PATH's); a SIGTERM (the hook's timeout) ends it with the listener; exit 2 with the batch, or with one line after `--max`; else 0; nothing under `claude task`.
 - `prompt`: the holder: nothing, or under `claude task` a line when its listener is gone; a session that lost the lease: one line, once; a live holder elsewhere: nothing; free, released, expired or dead: claim and the takeover brief; then the messages line.
 - `session-end`: release when this session holds it (`reason` `clear` or `session-end`).
@@ -104,7 +104,7 @@ It is Claude Code's alone today: no harness-neutral contract moves an agent sess
 
 ## agm's harness adapter
 
-agm (core's agent manager) asks Claude Code what it needs through `~/.local/lib/agm.d/claude/adapter` (`meta.harness` in package.yml names the harness `claude`; `agm help harnesses`). Its `interactive`, `turn`, `attach` and `statusline` ran agm's long-running agents, now retired: a space's coordinator is a session that takes it (the hook above, or `agm session claim`), its headless runs are anfsd's.
+agm (core's agent manager) asks Claude Code what it needs through `~/.local/lib/agm.d/claude/adapter` (`meta.harness` in package.yml names the harness `claude`; `agm help harnesses`). Its `interactive`, `turn`, `attach` and `statusline` ran agm's long-running agents, now retired: a space's coordinator is a session that takes it (the hook above, or `agm coordinator claim`), its headless runs are anfsd's.
 
 | Command | What |
 | --- | --- |

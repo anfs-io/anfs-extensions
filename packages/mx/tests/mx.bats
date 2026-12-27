@@ -75,7 +75,7 @@ SH
   cat > "$T/bin/agm" <<'SH'
 #!/usr/bin/env bash
 echo "agm $* (in $PWD)" >> "$FAKE/calls"
-[[ "$1 $2 $4" == "session show --json" ]] || { echo "fake agm: $*" >&2; exit 2; }
+[[ "$1 $2 $4" == "coordinator show --json" ]] || { echo "fake agm: $*" >&2; exit 2; }
 h="\"${FAKE_HARNESS:-acme}\""; [[ "$3" != lgat/orig ]] || h=null
 printf '{"space":"%s","harness":%s,"status":"free"}\n' "$3" "$h"
 exit 1
@@ -161,7 +161,7 @@ windows() { awk -F'\t' '{ print $1 ":" $3 " " $4 " " $5 }' "$T/tmux/windows" 2>/
   ! grep -q "send-keys|-t|@2" "$T/tmux.log"
   [[ "$output" != *spikes* ]]
   # agm asked from /, a path read whole
-  grep -qF "agm session show lgat/next --json (in /)" "$T/calls"
+  grep -qF "agm coordinator show lgat/next --json (in /)" "$T/calls"
 }
 
 @test "create: idempotent, the window there left alone and reported" {
