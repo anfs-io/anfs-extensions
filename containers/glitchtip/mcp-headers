@@ -12,6 +12,12 @@
 set -euo pipefail
 dependent=anfs/agents
 if [[ "${1:-}" == --as ]]; then dependent="${2:?--as needs a name}"; shift 2; fi
+# A header helper never starts the service (bind would): a harness runs it on every reconnect, so a
+# glitchtip stopped on purpose (pcm down, a migration) would come straight back
+if ! pcm ps glitchtip </dev/null 2>/dev/null | grep -q .; then
+  echo "mcp-headers: glitchtip is not running (pcm up glitchtip)" >&2
+  exit 1
+fi
 out=$(pcm bind glitchtip --as "$dependent" token=read "$@" </dev/null 2>/dev/null) || {
   echo "mcp-headers: pcm bind glitchtip failed (pcm bind glitchtip --as $dependent token=read $* says why)" >&2
   exit 1
