@@ -1,4 +1,4 @@
-version: 0.1.0
+version: 0.1.1
 author: rjayroach
 description: "mise, its activation in either shell, its aliases and completion"
 categories: [pde]
@@ -7,9 +7,14 @@ categories: [pde]
 # mise's shell files moved here from anfs/ppm: a host with anfs/ppm's links has them taken over and
 # off anfs/ppm's tracker (those paths only)
 replaces: [anfs/ppm]
+# its migrate step, anfs's extension: one link (core AGENTS.md, "Linking")
+links: [.local/lib/anfs.d/mise/]
 brew:
   macos: [mise]
   linux: [mise]
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: common
+  # core's `anfs migrate` (anfs-384f5): mise's trust, kept by path, made again at the directories
+  # the tools moved (anfs.d/mise/migrate)
+  migrate: {order: 80, run: ["~/.local/lib/anfs.d/mise/migrate"]}

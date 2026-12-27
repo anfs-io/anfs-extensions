@@ -34,7 +34,7 @@ agm:
 YML
   wsm install acme >/dev/null
   wsm install acme/team >/dev/null
-  TEAM="$SPACES/acme/team"
+  TEAM="$ORGS/acme/spaces/team"
   [ -d "$TEAM/app/.git" ] || { echo "no clone of app"; false; }
   printf 'The release is on Friday.\n' > "$TEAM/notes.md"
   printf 'The team ships the app on a release train.\n' > "$TEAM/CONTEXT.md"

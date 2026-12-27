@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# anfs/opencode's migrate step (core's `anfs migrate`, lib/anfs/migrate.sh; anfs-384f5): opencode
+# keeps its projects, worktrees and sessions by directory in its database
+# ($XDG_DATA_HOME/opencode/opencode.db, SQLite): every column named directory, worktree or path
+# that names a moved place (itself, or below it) names the new. A row whose new value is taken
+# (a key there already) is kept as it was, said.
+#
+#   migrate [-n] [--check]      ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
+#
+# --check: 75 while opencode runs (it holds the database), said as a stop. Declared in package.yml
+# (meta: migrate, order 92). A second run finds nothing to change.
+set -euo pipefail
+
+_anfs_lib=${ANFS_LIB:-}
+if [ -z "$_anfs_lib" ] && _anfs_lib=$(command -v anfs); then
+  while [ ! -d "${_anfs_lib%/*/*}/lib/anfs" ] && [ -L "$_anfs_lib" ]; do
+    _anfs_l=$(readlink "$_anfs_lib"); case $_anfs_l in /*) _anfs_lib=$_anfs_l ;; *) _anfs_lib=${_anfs_lib%/*}/$_anfs_l ;; esac
+  done
+  _anfs_lib=${_anfs_lib%/*/*}/lib/anfs
+fi
+[ -f "$_anfs_lib/migrate.sh" ] || { echo "${0##*/}: ${_anfs_lib:-the anfs library} has no migrate.sh: run ppm install -f anfs/core" >&2; exit 69; }
+# shellcheck source=/dev/null
+source "$_anfs_lib/bash.sh"
+# shellcheck source=/dev/null
+source "$_anfs_lib/paths.sh"
+# shellcheck source=/dev/null
+source "$ANFS_LIB_DIR/log.sh"
+# shellcheck source=/dev/null
+source "$ANFS_LIB_DIR/migrate.sh"
+
+CHECK=false
+for a in "$@"; do
+  case "$a" in
+    -n|--dry-run) export ANFS_MIGRATE_DRY=true ;;
+    --check) CHECK=true ;;
+    *) echo "${0##*/}: usage: migrate [-n] [--check]" >&2; exit 64 ;;
+  esac
+done
+: "${ANFS_MIGRATE_DRY:=false}"
+
+DB="${OPENCODE_DB:-$XDG_DATA_HOME/opencode/opencode.db}"
+if $CHECK; then
+  [[ -f "$DB" ]] || exit 0
+  rc=0
+  while read -r pid comm; do
+    [[ "${comm##*/}" == opencode ]] || continue
+    echo "stop: opencode $pid (it holds $(anfs_display "$DB"): quit it)" >&2
+    rc=75
+  done < <(ps -axo pid=,comm= 2>/dev/null)
+  exit "$rc"
+fi
+[[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" && -f "$DB" ]] || exit 0
+command -v sqlite3 >/dev/null 2>&1 || { echo "opencode migrate: sqlite3 is not installed" >&2; exit 69; }
+
+# a value for SQL: single quotes doubled
+q() { REPLY="'${1//\'/\'\'}'"; }
+
+rc=0
+while IFS='|' read -r t c; do
+  [[ -n "$t" && -n "$c" ]] || continue
+  while IFS=$'\t' read -r o n; do
+    [[ -n "$o" ]] || continue
+    q "$o"; qo="$REPLY"; q "$n"; qn="$REPLY"
+    where="(\"$c\" = $qo OR substr(\"$c\", 1, length($qo) + 1) = $qo || '/')"
+    k=$(sqlite3 -readonly "$DB" "SELECT count(*) FROM \"$t\" WHERE $where;" 2>/dev/null) || k=0
+    (( k > 0 )) || continue
+    if anfs_migrate_dry; then anfs_item "$(anfs_display "$DB")" rewrite "$t.$c: $k row$( ((k == 1)) || echo s) in $(anfs_display "$o")"; continue; fi
+    if ! sqlite3 "$DB" "UPDATE OR IGNORE \"$t\" SET \"$c\" = $qn || substr(\"$c\", length($qo) + 1) WHERE $where;" 2>/dev/null; then
+      anfs_item "$(anfs_display "$DB")" failed "$t.$c: could not rewrite it (opencode running?)"; rc=1; continue
+    fi
+    left=$(sqlite3 -readonly "$DB" "SELECT count(*) FROM \"$t\" WHERE $where;" 2>/dev/null) || left=0
+    (( k - left == 0 )) || anfs_item "$(anfs_display "$DB")" rewritten "$t.$c: $((k - left)) row$( ((k - left == 1)) || echo s) in $(anfs_display "$o")"
+    (( left == 0 )) || anfs_item "$(anfs_display "$DB")" kept "$t.$c: $left row$( ((left == 1)) || echo s) whose new value is taken already"
+  done < "$ANFS_MIGRATE_MAP"
+done < <(sqlite3 -readonly "$DB" "SELECT m.name, p.name FROM sqlite_master m, pragma_table_info(m.name) p
+  WHERE m.type = 'table' AND p.name IN ('directory', 'worktree', 'path') AND upper(p.type) = 'TEXT';" 2>/dev/null)
+exit "$rc"

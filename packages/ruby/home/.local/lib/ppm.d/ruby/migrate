@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# anfs/ruby's migrate step (core's `anfs migrate`, lib/anfs/migrate.sh; anfs-384f5): gem-local's
+# repos and links follow the directories anfs moved. Here because this is anfs/ruby's one linked
+# directory (~/.local/lib/ppm.d/ruby, live); declared in package.yml (meta: migrate, order 85).
+#
+#   migrate [-n] [--check]      ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
+#
+#   $RUBY_LOCAL_GEMS_CONFIG     (~/.config/ruby/local-gems) each repo line naming a moved place
+#                               names the new, written as it was (~/ kept)
+#   $RUBY_LOCAL_GEMS_HOME/<gem> (~/.local/share/gems) each gem's link into a moved place made again
+#                               to the new place (its Gemfile names the links: it stays)
+# --check: nothing of gem-local's runs: 0. A second run finds nothing to change.
+set -euo pipefail
+
+_anfs_lib=${ANFS_LIB:-}
+if [ -z "$_anfs_lib" ] && _anfs_lib=$(command -v anfs); then
+  while [ ! -d "${_anfs_lib%/*/*}/lib/anfs" ] && [ -L "$_anfs_lib" ]; do
+    _anfs_l=$(readlink "$_anfs_lib"); case $_anfs_l in /*) _anfs_lib=$_anfs_l ;; *) _anfs_lib=${_anfs_lib%/*}/$_anfs_l ;; esac
+  done
+  _anfs_lib=${_anfs_lib%/*/*}/lib/anfs
+fi
+[ -f "$_anfs_lib/migrate.sh" ] || { echo "${0##*/}: ${_anfs_lib:-the anfs library} has no migrate.sh: run ppm install -f anfs/core" >&2; exit 69; }
+# shellcheck source=/dev/null
+source "$_anfs_lib/bash.sh"
+# shellcheck source=/dev/null
+source "$_anfs_lib/paths.sh"
+# shellcheck source=/dev/null
+source "$ANFS_LIB_DIR/log.sh"
+# shellcheck source=/dev/null
+source "$ANFS_LIB_DIR/migrate.sh"
+
+CHECK=false
+for a in "$@"; do
+  case "$a" in
+    -n|--dry-run) export ANFS_MIGRATE_DRY=true ;;
+    --check) CHECK=true ;;
+    *) echo "${0##*/}: usage: migrate [-n] [--check]" >&2; exit 64 ;;
+  esac
+done
+: "${ANFS_MIGRATE_DRY:=false}"
+
+$CHECK && exit 0
+[[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || exit 0
+GEMS="${RUBY_LOCAL_GEMS_HOME:-$XDG_DATA_HOME/gems}"
+CONF="${RUBY_LOCAL_GEMS_CONFIG:-$XDG_CONFIG_HOME/ruby/local-gems}"
+rc=0
+
+# the config: a line's path (a leading ~ the home) mapped, written back in its own form
+if [[ -f "$CONF" ]]; then
+  out="" changed=0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    p="$line" tilde=false
+    case "$p" in "~") p="$HOME" tilde=true ;; "~/"*) p="$HOME/${p#\~/}" tilde=true ;; esac
+    if [[ "$p" == /* ]] && anfs_migrate_mapped "${p%/}"; then
+      p="$REPLY"
+      if $tilde && [[ "$p" == "$HOME"/* ]]; then p="~/${p#"$HOME"/}"; fi
+      line="$p" changed=$((changed + 1))
+    fi
+    out+="$line"$'\n'
+  done < "$CONF"
+  if (( changed )); then
+    if anfs_migrate_dry; then anfs_item "$(anfs_display "$CONF")" rewrite "$changed repo$( ((changed == 1)) || echo s) in a moved place"
+    else
+      mode=$(stat -c %a -- "$CONF" 2>/dev/null || stat -f %Lp -- "$CONF" 2>/dev/null || echo 644)
+      if printf '%s' "$out" > "$CONF.migrate.$$" && chmod "$mode" "$CONF.migrate.$$" && mv -f -- "$CONF.migrate.$$" "$CONF"; then
+        anfs_item "$(anfs_display "$CONF")" rewritten "$changed repo$( ((changed == 1)) || echo s) in a moved place"
+      else rm -f -- "$CONF.migrate.$$"; anfs_item "$(anfs_display "$CONF")" failed "could not write it"; rc=1
+      fi
+    fi
+  fi
+fi
+
+# the gems' links
+n=0
+for l in "$GEMS"/*; do
+  [[ -L "$l" ]] || continue
+  t=$(readlink -- "$l")
+  [[ "$t" == /* ]] || continue
+  anfs_migrate_mapped "${t%/}" || continue
+  n=$((n + 1))
+  anfs_migrate_dry && continue
+  ln -sfn -- "$REPLY" "$l" || { anfs_item "$(anfs_display "$l")" failed "could not make it again"; rc=1; }
+done
+if (( n )); then
+  if anfs_migrate_dry; then anfs_item "$(anfs_display "$GEMS")" relink "$n gem link$( ((n == 1)) || echo s) into a moved place"
+  else anfs_item "$(anfs_display "$GEMS")" relinked "$n gem link$( ((n == 1)) || echo s) into a moved place"
+  fi
+fi
+exit "$rc"

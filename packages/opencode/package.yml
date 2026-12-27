@@ -8,6 +8,9 @@ depends: [mise, agm]
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: agents-extensions
+  # core's `anfs migrate` (anfs-384f5): opencode's database's directories (projects, worktrees,
+  # sessions) follow the directories the tools moved (agm.d/opencode/migrate)
+  migrate: {order: 92, run: ["~/.local/lib/agm.d/opencode/migrate"]}
   # The services' PATH (core's anfs_service_path; anfs-k61py): mise installs it, so anfsd and the
   # runs it starts find it through mise's shims, never the installing shell's PATH
   service_path: [~/.local/share/mise/shims]

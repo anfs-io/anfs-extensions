@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# anfs/mise's migrate step (core's `anfs migrate`, lib/anfs/migrate.sh; anfs-384f5): mise trusts a
+# config by its path ($MISE_STATE_DIR/trusted-configs, ~/.local/state/mise: a link per trusted
+# directory, named by a hash of its path), so a moved directory is untrusted. Each trusted link
+# into a moved place whose new place is there is trusted again there (mise trust <new>) and the
+# old one taken away. The links tracked-configs keeps are mise's own record of configs seen: they
+# name the old places and mise prunes them (mise prune), left.
+#
+#   migrate [-n] [--check]      ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
+#
+# --check: nothing of mise's runs: 0. Declared in package.yml (meta: migrate, order 80); its one
+# linked directory is ~/.local/lib/anfs.d/mise. A second run finds nothing to trust again.
+set -euo pipefail
+
+_anfs_lib=${ANFS_LIB:-}
+if [ -z "$_anfs_lib" ] && _anfs_lib=$(command -v anfs); then
+  while [ ! -d "${_anfs_lib%/*/*}/lib/anfs" ] && [ -L "$_anfs_lib" ]; do
+    _anfs_l=$(readlink "$_anfs_lib"); case $_anfs_l in /*) _anfs_lib=$_anfs_l ;; *) _anfs_lib=${_anfs_lib%/*}/$_anfs_l ;; esac
+  done
+  _anfs_lib=${_anfs_lib%/*/*}/lib/anfs
+fi
+[ -f "$_anfs_lib/migrate.sh" ] || { echo "${0##*/}: ${_anfs_lib:-the anfs library} has no migrate.sh: run ppm install -f anfs/core" >&2; exit 69; }
+# shellcheck source=/dev/null
+source "$_anfs_lib/bash.sh"
+# shellcheck source=/dev/null
+source "$_anfs_lib/paths.sh"
+# shellcheck source=/dev/null
+source "$ANFS_LIB_DIR/log.sh"
+# shellcheck source=/dev/null
+source "$ANFS_LIB_DIR/migrate.sh"
+
+CHECK=false
+for a in "$@"; do
+  case "$a" in
+    -n|--dry-run) export ANFS_MIGRATE_DRY=true ;;
+    --check) CHECK=true ;;
+    *) echo "${0##*/}: usage: migrate [-n] [--check]" >&2; exit 64 ;;
+  esac
+done
+: "${ANFS_MIGRATE_DRY:=false}"
+
+$CHECK && exit 0
+[[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || exit 0
+TC="${MISE_STATE_DIR:-$XDG_STATE_HOME/mise}/trusted-configs"
+[[ -d "$TC" ]] || exit 0
+rc=0 n=0
+for l in "$TC"/*; do
+  [[ -L "$l" ]] || continue
+  t=$(readlink -- "$l")
+  [[ "$t" == /* ]] || continue
+  anfs_migrate_mapped "${t%/}" || continue
+  new="$REPLY"
+  if [[ ! -e "$new" ]] && ! anfs_migrate_dry; then
+    anfs_item "$(anfs_display "$t")" kept "trusted, but $(anfs_display "$new") is not there: trust it when it is (mise trust)"
+    continue
+  fi
+  n=$((n + 1))
+  if anfs_migrate_dry; then anfs_item "$(anfs_display "$new")" trust "mise trust it again ($(anfs_display "$t") moved)"; continue; fi
+  command -v mise >/dev/null 2>&1 || { echo "mise migrate: mise is not installed" >&2; exit 69; }
+  if mise trust --quiet "$new" </dev/null >/dev/null 2>&1 || mise trust "$new" </dev/null >/dev/null 2>&1; then
+    rm -f -- "$l"
+    anfs_item "$(anfs_display "$new")" trusted "mise trust ($(anfs_display "$t") moved)"
+  else
+    anfs_item "$(anfs_display "$new")" failed "mise trust did not: run it there"
+    rc=1
+  fi
+done
+exit "$rc"

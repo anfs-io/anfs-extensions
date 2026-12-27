@@ -38,3 +38,6 @@ system:
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: common
+  # core's `anfs migrate` (anfs-384f5): gem-local's repos and links follow the directories the
+  # tools moved (ppm.d/ruby/migrate: its one linked directory, live)
+  migrate: {order: 85, run: ["~/.local/lib/ppm.d/ruby/migrate"]}

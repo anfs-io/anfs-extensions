@@ -49,7 +49,7 @@ bosun_guard() {
   tmp=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
   out=$(bash -c 'source "$HOME/.local/lib/anfs/paths.sh"
     printf "%s\n" "$ANFS_STATE_HOME" "$ANFS_CONFIG_HOME" "$ANFS_DATA_HOME" "$ANFS_CACHE_HOME" "$ANFS_SOURCES_HOME" \
-      "${WSM_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/wsm}" "$ANFS_DATA_HOME/spaces" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
+      "${WSM_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/wsm}" "$ANFS_DATA_HOME/organizations" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
       "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "${XDG_RUNTIME_DIR:-}" "${ANFSD_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/anfsd}" "$HOME"') ||
     { echo "bosun_guard: paths.sh failed" >&2; return 1; }
   while IFS= read -r d; do
@@ -89,12 +89,13 @@ bosun_setup() {
   WSM_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/wsm" WSM_DATA_HOME="$XDG_DATA_HOME/anfs/tools/wsm"
   WSM_CACHE_HOME="$XDG_CACHE_HOME/anfs/tools/wsm" WSM_STATE_HOME="$XDG_STATE_HOME/anfs/tools/wsm"
   ANFSD_STATE_HOME="$XDG_STATE_HOME/anfs/tools/anfsd" ANFSD_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/anfsd"
-  SPACES="$ANFS_DATA_HOME/spaces"
+  # the organisations' root: a space <org>/<rest> is ORGS/<org>/spaces/<rest> (core's anfs_space_dir; anfs-384f5)
+  ORGS="$ANFS_DATA_HOME/organizations"
   # nothing of the session running the tests: its run, actor, harness, settings, keys
   unset ANFS_JOB ANFS_JOB_SAID ANFS_EVENT_SPOOL ANFS_RUN ANFS_ACTOR ANFS_AS ANFS_SPACE AI_AGENT ANFS_TEST
   unset ANFS_LEASE_NOW ANFS_COORDINATOR ANFS_MESSAGE_HINT WSM_ANFS ANFS_DEBUG ANFS_JSON ANFS_SCOPE
   unset "${!CLAUDE@}" "${!AGM_@}" "${!BOSUN_@}" "${!ANTHROPIC_@}" DSM_AGENT DSM_SESSION
-  export HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_RUNTIME_DIR SPACES
+  export HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_RUNTIME_DIR ORGS
   export ANFS_CONFIG_HOME ANFS_DATA_HOME ANFS_CACHE_HOME ANFS_STATE_HOME
   export WSM_CONFIG_HOME WSM_DATA_HOME WSM_CACHE_HOME WSM_STATE_HOME ANFSD_STATE_HOME ANFSD_CONFIG_HOME
   export ANFS_LOG=off ANFS_EVENT_LOG=on ANFS_MACHINE_DEFAULT= TMPDIR="$T"

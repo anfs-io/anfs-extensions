@@ -56,5 +56,6 @@ rake" ]
 
 @test "install_gem is ppm's extension: lib/ppm.d/ruby/, one directory link" {
   [ "$(yq '.links[]' "$PKG/package.yml")" = .local/lib/ppm.d/ruby/ ]
-  [ "$(cd "$PKG/home/.local/lib" && find . -type f)" = ./ppm.d/ruby/ruby.sh ]
+  # ruby.sh, which ppm sources (its *.sh), and the migrate step core's anfs migrate runs (anfs-384f5)
+  [ "$(cd "$PKG/home/.local/lib" && find . -type f | sort)" = $'./ppm.d/ruby/migrate\n./ppm.d/ruby/ruby.sh' ]
 }

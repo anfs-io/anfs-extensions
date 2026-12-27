@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# anfs/pi's migrate step (core's `anfs migrate`, lib/anfs/migrate.sh; anfs-384f5): pi keeps a
+# directory's sessions in $PI_CODING_AGENT_DIR/sessions/<key> (~/.pi/agent), <key> the absolute
+# path without its leading /, each / as -, between -- and --. A folder whose sessions began in a
+# moved place (each session file's first line, its cwd) is renamed to the new path's key; into a
+# folder there already, merged (a name both have: the moved one kept beside, .from-<old key>).
+#
+#   migrate [-n] [--check]      ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
+#
+# --check: 0 (pi runs as node: its sessions cannot be told apart; close them first). Declared in
+# package.yml (meta: migrate, order 91). A second run finds nothing to move.
+set -euo pipefail
+
+_anfs_lib=${ANFS_LIB:-}
+if [ -z "$_anfs_lib" ] && _anfs_lib=$(command -v anfs); then
+  while [ ! -d "${_anfs_lib%/*/*}/lib/anfs" ] && [ -L "$_anfs_lib" ]; do
+    _anfs_l=$(readlink "$_anfs_lib"); case $_anfs_l in /*) _anfs_lib=$_anfs_l ;; *) _anfs_lib=${_anfs_lib%/*}/$_anfs_l ;; esac
+  done
+  _anfs_lib=${_anfs_lib%/*/*}/lib/anfs
+fi
+[ -f "$_anfs_lib/migrate.sh" ] || { echo "${0##*/}: ${_anfs_lib:-the anfs library} has no migrate.sh: run ppm install -f anfs/core" >&2; exit 69; }
+# shellcheck source=/dev/null
+source "$_anfs_lib/bash.sh"
+# shellcheck source=/dev/null
+source "$_anfs_lib/paths.sh"
+# shellcheck source=/dev/null
+source "$ANFS_LIB_DIR/log.sh"
+# shellcheck source=/dev/null
+source "$ANFS_LIB_DIR/migrate.sh"
+
+CHECK=false
+for a in "$@"; do
+  case "$a" in
+    -n|--dry-run) export ANFS_MIGRATE_DRY=true ;;
+    --check) CHECK=true ;;
+    *) echo "${0##*/}: usage: migrate [-n] [--check]" >&2; exit 64 ;;
+  esac
+done
+: "${ANFS_MIGRATE_DRY:=false}"
+
+$CHECK && exit 0
+[[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || exit 0
+S="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/sessions"
+[[ -d "$S" ]] || exit 0
+command -v jq >/dev/null 2>&1 || { echo "pi migrate: jq is not installed" >&2; exit 69; }
+
+pi_key() { local p="${1#/}"; REPLY="--${p//\//-}--"; }
+
+_merge() {
+  local src="$1" dst="$2" tag="$3" e b
+  for e in "$src"/* "$src"/.[!.]* "$src"/..?*; do
+    [[ -e "$e" || -L "$e" ]] || continue
+    b="${e##*/}"
+    if [[ ! -e "$dst/$b" && ! -L "$dst/$b" ]]; then mv -- "$e" "$dst/$b"
+    elif [[ -d "$e" && ! -L "$e" && -d "$dst/$b" && ! -L "$dst/$b" ]]; then _merge "$e" "$dst/$b" "$tag"
+    else mv -- "$e" "$dst/$b.from-$tag"; anfs_item "$(anfs_display "$dst/$b")" kept "both had it: the moved one is $b.from-$tag beside it"
+    fi
+  done
+  rmdir -- "$src" 2>/dev/null || true
+}
+
+rc=0
+for d in "$S"/*/; do
+  d="${d%/}"
+  [[ -d "$d" && ! -L "$d" ]] || continue
+  dir=""
+  for f in "$d"/*.jsonl; do
+    [[ -f "$f" ]] || continue
+    c=$(head -n 1 -- "$f" | jq -r '.cwd // empty' 2>/dev/null) || c=""
+    [[ -n "$c" ]] || continue
+    pi_key "$c"
+    [[ "$REPLY" == "${d##*/}" ]] && { dir="$c"; break; }
+  done
+  [[ -n "$dir" ]] || continue
+  anfs_migrate_mapped "$dir" || continue
+  new="$REPLY"
+  pi_key "$new"; key="$REPLY"
+  [[ "$key" != "${d##*/}" ]] || continue
+  if anfs_migrate_dry; then anfs_item "$(anfs_display "$d")" rename "-> sessions/$key ($(anfs_display "$new"))"; continue; fi
+  if [[ -e "$S/$key" ]]; then _merge "$d" "$S/$key" "${d##*/}"; anfs_item "$(anfs_display "$d")" merged "into sessions/$key, there already"
+  else mv -- "$d" "$S/$key" || { anfs_item "$(anfs_display "$d")" failed "could not rename it"; rc=1; continue; }
+    anfs_item "$(anfs_display "$d")" renamed "-> sessions/$key ($(anfs_display "$new"))"
+  fi
+done
+exit "$rc"
