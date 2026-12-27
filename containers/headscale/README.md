@@ -74,6 +74,6 @@ What the host's network must give it:
 
 ## Things to know
 
-- Data is `~/.local/share/anfs/tools/pcm/volumes/headscale/data` (database, noise key, DERP key): back up all
+- Data is `~/.local/share/anfs/organizations/<org>/containers/headscale/volumes/headscale/data` (database, noise key, DERP key): back up all
   three. The noise key is the server's identity: losing it makes every client log in again.
 - Plain http is fine on loopback; a client on another machine needs a URL it can reach.

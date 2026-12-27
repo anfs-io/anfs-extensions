@@ -106,7 +106,7 @@ Two things: the database and the assets.
 
 ```sh
 podman exec postgres_postgres_1 pg_dump -U postgres -Fc penpot > penpot-$(date +%F).dump
-tar -C ~/.local/share/anfs/tools/pcm/volumes/penpot -czf penpot-assets-$(date +%F).tgz assets secret-key
+tar -C ~/.local/share/anfs/organizations/<org>/containers/penpot/volumes/penpot -czf penpot-assets-$(date +%F).tgz assets secret-key
 ```
 
 Restore: `pcm up penpot`, `pcm down penpot`, then `pg_restore -U postgres -d penpot --clean` from

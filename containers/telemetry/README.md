@@ -408,7 +408,7 @@ runs under `podman unshare` (or sudo). On a cim site, cim keeps the token
 
 ```sh
 podman unshare python3 "$(pcm path telemetry)/dashboards/check" --quiet \
-  --socket ~/.local/share/anfs/tools/pcm/volumes/telemetry/grafana-run/grafana.sock \
+  --socket ~/.local/share/anfs/organizations/<org>/containers/telemetry/volumes/telemetry/grafana-run/grafana.sock \
   --token-file ~/.local/state/anfs/tools/cim/sites/<site>/secrets/services/telemetry/grafana-token
 ```
 
