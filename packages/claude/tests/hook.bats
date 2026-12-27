@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # lib/wsm.d/claude/hook, the Claude Code adapter (agents/06b, 06b2; moved here from anfs/anfs's
 # claude-hook.bats by agents/06's to-stack), fed fake hook input; the sessions inherit the test's
-# XDG_DATA_HOME, so its spaces' home (SPACES). A fake Claude Code is a copy of bash named
+# XDG_DATA_HOME, so its organisations' spaces (ORGS/<org>/spaces). A fake Claude Code is a copy of bash named
 # claude (so ps says claude on macOS and Linux) running a driver that runs the hook as its child on
 # request through two FIFOs, alive until the test ends it: one session's hooks share its pid, as
 # Claude Code's do. No real Claude, no bus: wsm, agm (agm __listen) and the lease library from the
@@ -25,8 +25,8 @@ setup() {
   mksource acme >/dev/null
   space_def acme <<<$'id: acmeroot22\nagm: {coordinator: {harness: claude}}'
   wsm install acme >/dev/null
-  SP="$SPACES/acme"
-  R="$SPACES"
+  SP="$ORGS/acme/spaces"
+  R="$ORGS/acme/spaces"
   L="$XDG_STATE_HOME/anfs/leases/acmeroot22/coordinator.json"
   EV="$XDG_STATE_HOME/anfs/events/acmeroot22"
   SUM="$ANFSD_STATE_HOME/inbox/summary.json"
@@ -459,12 +459,12 @@ summary() { mkdir -p "${SUM%/*}"; printf '%s\n' "$1" > "$SUM"; }
 
 # --- outside the spaces ----------------------------------------------------------------------
 
-@test "outside the spaces' home the hook exits 0 before sourcing a library; the home is XDG's, a link there followed" {
+@test "outside the organisations' spaces the hook exits 0 before sourcing a library; the root is XDG's, a link there followed" {
   # a copy of the hook, and core's library named by ANFS_LIB (the one way every tool finds it,
   # wsm too): a copy whose bash.sh, sourced by the hook, only leaves a mark
   local lib_was="$ANFS_LIB"
   export ANFS_LIB="$T/lib/anfs"
-  mkdir -p "$T/lib/wsm.d/claude" "$T/elsewhere" "$R-other"
+  mkdir -p "$T/lib/wsm.d/claude" "$T/elsewhere" "$R-other" "$ORGS/acme/jobs/j1/kernel" "$ORGS/acme/x/spaces"
   cp "$HOOK" "$T/lib/wsm.d/claude/hook"
   cp -R "$CORE/distro/lib/anfs" "$T/lib/anfs"
   { printf 'case "$0" in */wsm.d/claude/hook) echo sourced >> "%s"; exit 0 ;; esac\n' "$T/mark"
@@ -475,6 +475,10 @@ summary() { mkdir -p "${SUM%/*}"; printf '%s\n' "$1" > "$SUM"; }
   # a sibling whose name starts like the root's is not below it; a relative root is nothing;
   # WSM_SPACES_HOME is no setting: not read
   ( cd "$R-other" && "$h" session-start < "$T/in" )
+  # an organisation's jobs are no space; nor a spaces/ deeper than the organisation's own
+  ( cd "$ORGS/acme/jobs/j1/kernel" && "$h" session-start < "$T/in" )
+  ( cd "$ORGS/acme/x/spaces" && "$h" session-start < "$T/in" )
+  ( cd "$ORGS" && "$h" session-start < "$T/in" )
   ( cd "$SP" && env -u ANFS_DATA_HOME XDG_DATA_HOME=share "$h" session-start < "$T/in" )
   ( cd "$T/elsewhere" && WSM_SPACES_HOME="$T/elsewhere" "$h" session-start < "$T/in" )
   [ ! -e "$T/mark" ]
@@ -482,14 +486,14 @@ summary() { mkdir -p "${SUM%/*}"; printf '%s\n' "$1" > "$SUM"; }
   ( cd "$R" && "$h" session-start < "$T/in" )
   ( cd "$SP" && env -u ANFS_DATA_HOME "$h" prompt < "$T/in" )
   [ "$(cat "$T/mark")" = $'sourced\nsourced' ]
-  # the home a link (elsewhere is the person's link): a directory below its target counts
+  # the root a link (elsewhere is the person's link): a directory below its target counts
   rm "$T/mark"
-  mv "$R" "$T/real-spaces"
-  ln -s "$T/real-spaces" "$R"
-  ( cd -P "$T/real-spaces/acme" && "$h" session-start < "$T/in" )
+  mv "$ORGS" "$T/real-orgs"
+  ln -s "$T/real-orgs" "$ORGS"
+  ( cd -P "$T/real-orgs/acme/spaces" && "$h" session-start < "$T/in" )
   [ "$(cat "$T/mark")" = sourced ]
-  rm "$R"
-  mv "$T/real-spaces" "$R"
+  rm "$ORGS"
+  mv "$T/real-orgs" "$ORGS"
   # the real hook: the claim as usual
   export ANFS_LIB="$lib_was"
   session a
@@ -517,7 +521,7 @@ summary() { mkdir -p "${SUM%/*}"; printf '%s\n' "$1" > "$SUM"; }
   # below acme's root (not a space itself): nobody holds it, and this session will not
   hook a session-start SessionStart source=startup cwd="$SP/sub/dir"
   [ "$HRC" -eq 0 ]
-  [[ "$HOUT" == "anfs: acme has no coordinator now (a session started at its root, "*"/spaces/acme, becomes it); this session does not listen." ]] || { echo "$HOUT"; false; }
+  [[ "$HOUT" == "anfs: acme has no coordinator now (a session started at its root, "*"/organizations/acme/spaces, becomes it); this session does not listen." ]] || { echo "$HOUT"; false; }
   hook a "listen --max 60" SessionStart source=startup cwd="$SP/sub/dir"
   [ "$HRC" -eq 0 ] && [ -z "$HERR" ]
   hook a prompt UserPromptSubmit prompt=x cwd="$SP/sub/dir"
@@ -638,7 +642,7 @@ statusline() {
 @test "statusline: a nested space's path; a dead holder's lease is no" {
   space_def acme lgat/next <<<$'id: nextspace1'
   wsm install acme/lgat/next >/dev/null
-  local sp="$SPACES/acme/lgat/next"
+  local sp="$ORGS/acme/spaces/lgat/next"
   [ -f "$sp/space.yml" ]
   cd "$sp"
   session a
@@ -690,7 +694,7 @@ machine() { mkdir -p "$WSM_CONFIG_HOME"; printf 'WSM_ANFS=%s\n' "$1" > "$WSM_CON
   # a nested space's own wsm.anfs decides there; the parent's none does not reach it
   space_def acme lgat/next <<<$'id: nextspace1'
   wsm install acme/lgat/next >/dev/null
-  local sp="$SPACES/acme/lgat/next"
+  local sp="$ORGS/acme/spaces/lgat/next"
   statusline a "$sp"
   [ "$SOUT" = "space: acme/lgat/next coordinator: no" ]
   statusline a "$SP"

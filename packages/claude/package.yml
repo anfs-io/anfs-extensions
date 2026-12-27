@@ -12,6 +12,9 @@ meta:
     - {name: imports, class: state, noun: import, tool: claude-import}
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: agents-extensions
+  # core's `anfs migrate` (anfs-384f5): Claude Code's projects, .claude.json's keys and the
+  # prompts' history follow the directories the tools moved (agm.d/claude/migrate), after them all
+  migrate: {order: 90, run: ["~/.local/lib/agm.d/claude/migrate"]}
   # The services' PATH (core's anfs_service_path; anfs-k61py): mise installs it, so anfsd and the
   # runs it starts find it through mise's shims, never the installing shell's PATH
   service_path: [~/.local/share/mise/shims]

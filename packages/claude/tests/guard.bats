@@ -117,7 +117,7 @@ edit() { hook before-edit '{"session_id":"s1","cwd":"'"$SP"'","tool_name":"Edit"
 }
 
 @test "stop: SessionEnd ends the session's notes in every job, wherever it is; a subagent's edits are its own, ended by its SubagentStop" {
-  local jobs="$XDG_DATA_HOME/anfs/jobs" P="$XDG_STATE_HOME/anfs/tools/agm/presence"
+  local jobs="$XDG_DATA_HOME/anfs/organizations/acme/jobs" P="$XDG_STATE_HOME/anfs/tools/agm/presence"
   mkdir -p "$jobs/navy/app" "$jobs/dory/app"
   for j in navy dory; do printf 'branch: %s\nnumber: 1\nrepos: []\n' "$j" > "$jobs/$j/.job.yml"; git -C "$jobs/$j/app" init -q; done
   unset ANFS_ACTOR AGM_SESSION_NAME CLAUDECODE CLAUDE_CODE_SESSION_ID

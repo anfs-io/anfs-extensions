@@ -24,8 +24,9 @@
 #                                     process walk, no wsm, no yq, no event; stdout is the line
 #
 # Outside the spaces it costs one bash start: before any library is sourced, it exits 0 unless the
-# directory it runs in is the spaces' home or below it: $XDG_DATA_HOME/anfs/spaces (core's
-# anfs_spaces_home: ANFS_DATA_HOME's spaces/), a standard with no setting (anfs-72pd1), worked out
+# directory it runs in is an organisation's spaces or below them: $XDG_DATA_HOME/anfs/organizations/
+# <org>/spaces (core's anfs_space_path: the paths register's data.organizations root,
+# ANFS_DATA_HOME's organizations/; anfs-384f5), a standard with no setting (anfs-72pd1), worked out
 # here from the environment without a fork, so a Claude Code started anywhere (a GUI app too)
 # finds it. Wanted elsewhere, that path is the person's link: a directory below its target counts.
 # Then it exits 0 unless the directory is in an installed space with an id (the status line: in a
@@ -74,22 +75,28 @@
 HOOK_EXIT=0
 trap '[ "$?" -eq "$HOOK_EXIT" ] || exit 0' EXIT
 
-# The spaces' home first: nothing else is done outside it (paths.sh's anfs_spaces_home, by hand)
-HOOK_ROOT="${ANFS_DATA_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/anfs}/spaces"
+# The spaces first: nothing else is done outside them (paths.sh's anfs_space_path, by hand): a
+# directory at or below organizations/<org>/spaces, <org> one name
+HOOK_ROOT="${ANFS_DATA_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/anfs}/organizations"
 case "$HOOK_ROOT" in /?*) ;; *) exit 0 ;; esac
+_hook_in() {
+  local r
+  case "$1/" in "$2"/*/spaces/*) ;; *) return 1 ;; esac
+  r="${1#"$2"/}" r="${r#*/}"
+  case "$r/" in spaces/*) return 0 ;; esac
+  return 1
+}
 # $PWD as Claude Code's shell had it, else the physical directory (cd -P: no fork), else the
-# physical directory below the home's own target (the home a link, or a link above it)
-case "$PWD/" in
-  "$HOOK_ROOT"/*) ;;
-  *) cd -P . 2>/dev/null || exit 0
-     case "$PWD/" in
-       "$HOOK_ROOT"/*) ;;
-       *) _hook_cwd="$PWD"
-          cd -P "$HOOK_ROOT" 2>/dev/null || exit 0
-          case "$_hook_cwd/" in "$PWD"/*) ;; *) exit 0 ;; esac
-          cd "$_hook_cwd" 2>/dev/null || exit 0 ;;
-     esac ;;
-esac
+# physical directory below the root's own target (the home a link, or a link above it)
+if ! _hook_in "$PWD" "$HOOK_ROOT"; then
+  cd -P . 2>/dev/null || exit 0
+  if ! _hook_in "$PWD" "$HOOK_ROOT"; then
+    _hook_cwd="$PWD"
+    cd -P "$HOOK_ROOT" 2>/dev/null || exit 0
+    _hook_in "$_hook_cwd" "$PWD" || exit 0
+    cd "$_hook_cwd" 2>/dev/null || exit 0
+  fi
+fi
 
 HOOK_ENTRY="${1:-}"
 shift || true

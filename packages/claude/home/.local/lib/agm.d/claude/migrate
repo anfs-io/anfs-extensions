@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+# anfs/claude's migrate step (core's `anfs migrate`, lib/anfs/migrate.sh; anfs-384f5): what Claude
+# Code keeps by a directory's path follows the directories anfs moved. Declared in package.yml
+# (meta: migrate, order 90: after every tool that moves a directory), run as
+#
+#   migrate [-n] [--check]
+#
+# with ANFS_MIGRATE_MAP (the directories moved, "<old> TAB <new>" a line) and ANFS_MIGRATE_DRY.
+# Claude Code's own directory is $CLAUDE_CONFIG_DIR, else ~/.claude (its .claude.json beside it
+# there, else ~/.claude.json). What it keys by path, and what follows:
+#   projects/<key>/      a directory's sessions and memory, <key> the absolute path launched in with
+#                        every character but a letter or digit as -: the directory it is for is
+#                        read from its sessions' cwd (the one whose key is the folder's name), else
+#                        (sessions started through a link, or before an earlier move) the directory
+#                        under a moved place whose key it is, found on disk: never guessed from the
+#                        name; a moved one renamed to the new path's key;
+#                        into a folder there already, merged: what both have is kept, the moved
+#                        one's under <name>.from-<old key> (said)
+#   .claude.json         its projects' keys (trust, tools allowed, MCP servers of a directory) and
+#                        every string naming a moved place (githubRepoPaths); a key there already
+#                        keeps its own entry (said)
+#   history.jsonl        each prompt's project (the up-arrow's history of a directory)
+# A session's transcript names the old place: history, left. --check: 75 while a Claude Code
+# session runs in an old place (its process's directory, by ps and lsof, or /proc), each said as a
+# stop; it would write the old folder again. A second run finds nothing to move.
+set -euo pipefail
+
+_anfs_lib=${ANFS_LIB:-}
+if [ -z "$_anfs_lib" ] && _anfs_lib=$(command -v anfs); then
+  while [ ! -d "${_anfs_lib%/*/*}/lib/anfs" ] && [ -L "$_anfs_lib" ]; do
+    _anfs_l=$(readlink "$_anfs_lib"); case $_anfs_l in /*) _anfs_lib=$_anfs_l ;; *) _anfs_lib=${_anfs_lib%/*}/$_anfs_l ;; esac
+  done
+  _anfs_lib=${_anfs_lib%/*/*}/lib/anfs
+fi
+[ -f "$_anfs_lib/migrate.sh" ] || { echo "claude migrate: ${_anfs_lib:-the anfs library} has no migrate.sh: run ppm install -f anfs/core" >&2; exit 69; }
+# shellcheck source=/dev/null
+source "$_anfs_lib/bash.sh"
+# shellcheck source=/dev/null
+source "$_anfs_lib/paths.sh"
+# shellcheck source=/dev/null
+source "$ANFS_LIB_DIR/log.sh"
+# shellcheck source=/dev/null
+source "$ANFS_LIB_DIR/migrate.sh"
+
+CHECK=false
+for a in "$@"; do
+  case "$a" in
+    -n|--dry-run) export ANFS_MIGRATE_DRY=true ;;
+    --check) CHECK=true ;;
+    *) echo "claude migrate: usage: migrate [-n] [--check]" >&2; exit 64 ;;
+  esac
+done
+: "${ANFS_MIGRATE_DRY:=false}"
+
+CC="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+if [[ -n "${CLAUDE_CONFIG_DIR:-}" ]]; then CJ="$CLAUDE_CONFIG_DIR/.claude.json"; else CJ="$HOME/.claude.json"; fi
+
+# Claude Code's key for a path: every character but a letter or digit as -
+cc_key() { REPLY="${1//[^A-Za-z0-9]/-}"; }
+
+# The old places: the map's, else (a check, before any step ran) the places planet moves away from
+_old_places() {
+  local o n
+  OLD=()
+  if [[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]]; then
+    while IFS=$'\t' read -r o n; do [[ -n "$o" ]] && OLD+=("$o"); done < "$ANFS_MIGRATE_MAP"
+  else
+    for o in "$ANFS_DATA_HOME/spaces" "$ANFS_DATA_HOME/jobs" "$ANFS_CACHE_HOME/jobs"; do [[ -d "$o" ]] && OLD+=("$o"); done
+  fi
+  return 0
+}
+
+_under_old() {
+  local o
+  for o in ${OLD[@]+"${OLD[@]}"}; do [[ "$1" == "$o" || "$1" == "$o"/* ]] && return 0; done
+  return 1
+}
+
+# A process's directory into REPLY: lsof's (macOS), else /proc's
+_proc_cwd() {
+  local line
+  REPLY=""
+  if command -v lsof >/dev/null 2>&1; then
+    while IFS= read -r line; do [[ "$line" == n* ]] && { REPLY="${line#n}"; return 0; }; done \
+      < <(lsof -a -p "$1" -d cwd -Fn 2>/dev/null)
+  fi
+  REPLY=$(readlink "/proc/$1/cwd" 2>/dev/null) || REPLY=""
+  [[ -n "$REPLY" ]]
+}
+
+do_check() {
+  local pid comm rc=0
+  _old_places
+  (( ${#OLD[@]} )) || return 0
+  while read -r pid comm; do
+    [[ "${comm##*/}" == claude && "$pid" != "$$" ]] || continue
+    _proc_cwd "$pid" || continue
+    _under_old "$REPLY" || continue
+    echo "stop: the Claude Code session $pid in $(anfs_display "$REPLY") (close it)" >&2
+    rc=75
+  done < <(ps -axo pid=,comm= 2>/dev/null)
+  return "$rc"
+}
+
+# The directory a projects folder is for: the cwd of its sessions whose key is the folder's name
+_project_dir() {
+  local d="$1" name="${1##*/}" c
+  REPLY=""
+  while IFS= read -r c; do
+    c="${c#\"cwd\":\"}" c="${c%\"}"
+    cc_key "$c"
+    [[ "$REPLY" == "$name" ]] && { REPLY="$c"; return 0; }
+  done < <(find "$d" -maxdepth 1 -name '*.jsonl' -type f -exec grep -h -o -m 20 '"cwd":"[^"]*"' {} + 2>/dev/null |
+    awk '!seen[$0]++' | head -200)
+  # none (a session started through a link, or before an earlier move: its cwd another spelling):
+  # a directory under a moved place whose key is the folder's name, found on disk (before the move
+  # under -n, after it in a run), never guessed from the name
+  _project_by_name "$name"
+}
+
+_project_by_name() {
+  local name="$1" o n base k d
+  REPLY=""
+  [[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || return 1
+  while IFS=$'\t' read -r o n; do
+    [[ -n "$o" ]] || continue
+    cc_key "$o"; k="$REPLY"
+    [[ "$name" == "$k" ]] && { REPLY="$o"; return 0; }
+    [[ "$name" == "$k"-* ]] || continue
+    if anfs_migrate_dry; then base="$o"; else base="$n"; fi
+    [[ -d "$base" ]] || continue
+    while IFS= read -r d; do
+      cc_key "$o${d#"$base"}"
+      [[ "$REPLY" == "$name" ]] && { REPLY="$o${d#"$base"}"; return 0; }
+    done < <(find -P "$base" -mindepth 1 -maxdepth 4 \( -name .git -o -name node_modules \) -prune -o -type d -print 2>/dev/null)
+  done < "$ANFS_MIGRATE_MAP"
+  REPLY=""
+  return 1
+}
+
+# Merge directory <src> into <dst>: what <dst> lacks moves in; both directories: merged; both
+# files: the moved one kept beside, <name>.from-<tag> (said)
+_merge() {
+  local src="$1" dst="$2" tag="$3" e b
+  for e in "$src"/* "$src"/.[!.]* "$src"/..?*; do
+    [[ -e "$e" || -L "$e" ]] || continue
+    b="${e##*/}"
+    if [[ ! -e "$dst/$b" && ! -L "$dst/$b" ]]; then mv -- "$e" "$dst/$b"
+    elif [[ -d "$e" && ! -L "$e" && -d "$dst/$b" && ! -L "$dst/$b" ]]; then _merge "$e" "$dst/$b" "$tag"
+    else
+      mv -- "$e" "$dst/$b.from-$tag"
+      anfs_item "$(anfs_display "$dst/$b")" kept "both had it: the moved one is $b.from-$tag beside it"
+    fi
+  done
+  rmdir -- "$src" 2>/dev/null || true
+}
+
+do_projects() {
+  local d dir new key
+  [[ -d "$CC/projects" ]] || return 0
+  for d in "$CC/projects"/*/; do
+    d="${d%/}"
+    [[ -d "$d" && ! -L "$d" ]] || continue
+    _project_dir "$d" || continue
+    dir="$REPLY"
+    anfs_migrate_mapped "$dir" || continue
+    new="$REPLY"
+    cc_key "$new"; key="$REPLY"
+    [[ "$key" != "${d##*/}" ]] || continue
+    if anfs_migrate_dry; then
+      anfs_item "$(anfs_display "$d")" rename "-> projects/$key ($(anfs_display "$dir") moved to $(anfs_display "$new"))"
+      continue
+    fi
+    if [[ -e "$CC/projects/$key" ]]; then
+      _merge "$d" "$CC/projects/$key" "${d##*/}"
+      anfs_item "$(anfs_display "$d")" merged "into projects/$key, there already ($(anfs_display "$new"))"
+    else
+      mv -- "$d" "$CC/projects/$key"
+      anfs_item "$(anfs_display "$d")" renamed "-> projects/$key ($(anfs_display "$new"))"
+    fi
+  done
+}
+
+# The map as JSON pairs, the longest old place first (jq's)
+_map_json() {
+  jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | select(length == 2))
+    | sort_by(.[0] | length) | reverse' < "$ANFS_MIGRATE_MAP"
+}
+
+# shellcheck disable=SC2016
+JQ_MAP='def mp: . as $p | (first($m[] | select(.[0] as $o | $p == $o or ($p | startswith($o + "/")))) // null) as $e
+  | if $e == null then $p else $e[1] + $p[($e[0] | length):] end;'
+
+do_claude_json() {
+  local m out mode clash
+  [[ -f "$CJ" ]] || return 0
+  m=$(_map_json)
+  jq -e --argjson m "$m" "$JQ_MAP"'
+    [(.projects // {} | keys[]), (.. | strings)] | any(. as $s | ($s | mp) != $s)' "$CJ" >/dev/null 2>&1 || return 0
+  clash=$(jq -r --argjson m "$m" "$JQ_MAP"'
+    (.projects // {}) as $p | $p | keys[] | . as $k | ($k | mp) as $n | select($n != $k and ($p | has($n))) | $k' "$CJ")
+  if anfs_migrate_dry; then
+    anfs_item "$(anfs_display "$CJ")" rewrite "its projects' keys and the paths it names, moved"
+    [[ -z "$clash" ]] || anfs_item "$(anfs_display "$CJ")" kept "a project there already under its new key keeps its own entry: $(printf '%s ' $clash)"
+    return 0
+  fi
+  out=$(jq --argjson m "$m" "$JQ_MAP"'
+    (if .projects then .projects |= (to_entries
+      | (map(select((.key | mp) == .key)) + map(select((.key | mp) != .key) | .key |= mp))
+      | reduce .[] as $e ({}; if has($e.key) then . else .[$e.key] = $e.value end)) else . end)
+    | (.. | strings) |= mp' "$CJ") || { anfs_item "$(anfs_display "$CJ")" failed "jq could not rewrite it"; return 1; }
+  mode=$(stat -c %a -- "$CJ" 2>/dev/null || stat -f %Lp -- "$CJ" 2>/dev/null || echo 600)
+  printf '%s\n' "$out" > "$CJ.migrate.$$" && chmod "$mode" "$CJ.migrate.$$" && mv -f -- "$CJ.migrate.$$" "$CJ" ||
+    { rm -f -- "$CJ.migrate.$$"; anfs_item "$(anfs_display "$CJ")" failed "could not write it"; return 1; }
+  anfs_item "$(anfs_display "$CJ")" rewritten "its projects' keys and the paths it names, moved"
+  [[ -z "$clash" ]] || anfs_item "$(anfs_display "$CJ")" kept "a project there already under its new key kept its own entry: $(printf '%s ' $clash)"
+}
+
+do_history() {
+  local f="$CC/history.jsonl" m mode
+  [[ -f "$f" ]] || return 0
+  m=$(_map_json)
+  jq -e -s --argjson m "$m" "$JQ_MAP"'any(.[]; (.project // null) as $p | $p != null and ($p | mp) != $p)' "$f" >/dev/null 2>&1 || return 0
+  if anfs_migrate_dry; then anfs_item "$(anfs_display "$f")" rewrite "each prompt's project, moved"; return 0; fi
+  mode=$(stat -c %a -- "$f" 2>/dev/null || stat -f %Lp -- "$f" 2>/dev/null || echo 600)
+  jq -c --argjson m "$m" "$JQ_MAP"'if (.project | type) == "string" then .project |= mp else . end' "$f" > "$f.migrate.$$" &&
+    chmod "$mode" "$f.migrate.$$" && mv -f -- "$f.migrate.$$" "$f" ||
+    { rm -f -- "$f.migrate.$$"; anfs_item "$(anfs_display "$f")" failed "could not rewrite it"; return 1; }
+  anfs_item "$(anfs_display "$f")" rewritten "each prompt's project, moved"
+}
+
+if $CHECK; then do_check; exit $?; fi
+[[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || exit 0
+command -v jq >/dev/null 2>&1 || { echo "claude migrate: jq is not installed" >&2; exit 69; }
+rc=0
+do_projects || rc=1
+do_claude_json || rc=1
+do_history || rc=1
+exit "$rc"
