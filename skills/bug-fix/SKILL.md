@@ -1,6 +1,6 @@
 ---
 name: bug-fix
-description: Fix a bug report as a space's coordinator - read it, decide whether it is yours, start a job (agm job), brief a subagent to reproduce it minimally in a temp HOME and fix it with a test and the suite, check its verdict, record the work in the docs store (dsm), land it (agm job merge) and answer the report. Holds the subagent's brief. Use when a bug report arrived (a message of `agm message` brought it, or one is handed to you), or when asked to "fix this report", "take this bug report", "handle the report". Not for filing a report, nor for a bug you meet in your own work.
+description: Fix a bug report as a space's coordinator - read it, decide whether it is yours, start a job (agm job), brief a subagent to reproduce it minimally in a temp HOME and fix it with a test and the suite, check its verdict, record the work in the document store (dsm), land it (agm job merge) and answer the report. Holds the subagent's brief. Use when a bug report arrived (a message of `agm message` brought it, or one is handed to you), or when asked to "fix this report", "take this bug report", "handle the report". Not for filing a report, nor for a bug you meet in your own work.
 ---
 
 # bug-fix: a bug report, fixed through a subagent
@@ -51,7 +51,7 @@ AGENTS.md. Read them; where they and this skill differ, they win.
    - No verdict, or one its commits contradict (commits with anything but fixed; fixed with
      none): the person's, saying what you saw.
    After already-fixed and not-a-bug, `agm job rm <job>`.
-6. **Record it** in the docs store, when the report has an item (step 1): it gets a line in
+6. **Record it** in the document store, when the report has an item (step 1): it gets a line in
    its `## Log`, `wim log create <item> "<verdict>: job <job>, <commits>" --more -` with the suite's
    last line, who and when on stdin: one commit of its own, `Dsm-Item: <item>` (never the file by
    hand: its fields and log are wim's).

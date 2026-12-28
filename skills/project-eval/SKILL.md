@@ -1,6 +1,6 @@
 ---
 name: project-eval
-description: Review an outside project (a product, a repo, a tool, a standard) and compare it to the space you are in - its gaps against ours, what we can lift, whether to adopt, integrate with or replace something with it - and write the result as one dsm item in the space's docs store with numbered recommendations for the person. Use when asked to "review / evaluate / compare project X (to anfs, to ours)", "is there something like X", "should we use X", "what can we lift from X", "does X compete with us", or to survey several projects against ours. Not for auditing our own code (an audit skill) or for a bug in a tool.
+description: Review an outside project (a product, a repo, a tool, a standard) and compare it to the space you are in - its gaps against ours, what we can lift, whether to adopt, integrate with or replace something with it - and write the result as one dsm item in the space's document store with numbered recommendations for the person. Use when asked to "review / evaluate / compare project X (to anfs, to ours)", "is there something like X", "should we use X", "what can we lift from X", "does X compete with us", or to survey several projects against ours. Not for auditing our own code (an audit skill) or for a bug in a tool.
 ---
 
 # project-eval: an outside project against ours
@@ -10,7 +10,7 @@ what X is (from its own sources), where it meets our work, a verdict per area, t
 numbered recommendations they can answer "yes to all". Be honest when our assumption was wrong
 (a name already crowded, a gap we thought we had closed, a direction someone ships already).
 
-Load the `dsm` skill first: the result is an item in the current space's docs store, written with
+Load the `dsm` skill first: the result is an item in the current space's document store, written with
 dsm to its FORMAT.md (`type: item`, `kind`, `state`, the `**Needs the person:**` marker). The
 `agm` skill applies too where the space has a guard (its hooks).
 
@@ -42,7 +42,7 @@ dsm to its FORMAT.md (`type: item`, `kind`, `state`, the `**Needs the person:**`
      empty directory in the scratchpad).
 2. **Our side first, from the project's own docs**, before comparing (do not answer from memory):
    - `dsm store show --space <space>` (or its `CONTEXT.md`, cxm's) names
-     the space and its docs store; read the store's README, its root docs
+     the space and its document store; read the store's README, its root docs
      (for anfs: AGENT-NATIVE.md, DELIVERABLE.md, ROADMAP.md) and each governed repo's
      AGENTS.md;
    - the units: `wim unit list` and their objectives; for each area X touches,
@@ -71,7 +71,7 @@ dsm to its FORMAT.md (`type: item`, `kind`, `state`, the `**Needs the person:**`
 
 ## Output
 
-**One item** in the space's docs store: `wim create --kind plan --needs person --unit <best
+**One item** in the space's document store: `wim create --kind plan --needs person --unit <best
 unit> "Evaluate: <X> vs <project> (<focus>)"` (FORMAT has no research kind: a plan whose Plan is
 the research; `--kind idea` for a one-paragraph look). `--needs person` writes an empty
 `**Needs the person:**` line under the title: delete it, the marker belongs above the
@@ -112,6 +112,6 @@ any.
 - Read our side before theirs is judged: a gap claimed must name the unit or item that lacks it.
 - Recommend, do not decide: nothing is filed, adopted, installed or renamed without the person.
 - A licence decides lift vs code; when the licence file is missing, the code is not ours to take.
-- Works in any space with a docs store (anfs, RWS, LGAT): "ours" is the space you are in, its
+- Works in any space with a document store (anfs, RWS, LGAT): "ours" is the space you are in, its
   store as `dsm store show --space <space>` gives it.
   here.

@@ -4,7 +4,7 @@
 coding agent, the *first mate*. It turns your intent into tasks, dispatches crewmate agents into
 isolated git worktrees, supervises them, and reports back. Merges and destructive actions wait
 for your word. This package runs it on the **herdr** backend. The reasons for that choice are in
-the anfs docs store's `notes/orchestrators-eval.md`.
+the anfs document store's `notes/orchestrators-eval.md`.
 
 ## What it installs
 
@@ -76,5 +76,5 @@ harness's variables (e.g. `CLAUDE_CODE_*` when started from inside Claude Code) 
 Change `meta.firstmate.ref` in `package.yml` to a newer commit and run `ppm install anfs/firstmate`.
 The checkout moves to the new ref. Firstmate moves fast, so pinning keeps upgrades deliberate.
 herdr comes from brew and is not pinned. Chrome for Testing, chrome-devtools-axi and
-chrome-devtools-mcp are pinned the same way (above). The `factory-e2e` unit (the anfs docs store's `units/factory-e2e.md`) catches
+chrome-devtools-mcp are pinned the same way (above). The `factory-e2e` unit (the anfs document store's `units/factory-e2e.md`) catches
 drift between the two.

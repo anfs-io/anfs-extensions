@@ -28,7 +28,7 @@ a space's session and, where the space chooses it, it holds the space's coordina
 
 `tests/app.bats` runs the Minitest suite and RuboCop and checks the launcher and the adapter;
 `tests/coordinator.bats` is the e2e: a temp-HOME organisation whose root space chooses bosun, a
-subspace with a repository, core's real agm and wsm, a session host that runs each session as a
+child space with a repository, core's real agm and wsm, a session host that runs each session as a
 process (its stdin what `agm session send` delivers), and the fake Messages API's scripted
 replies. It proves the cascade, the take (`agm session ls`: HARNESS bosun, COORDINATOR yes), the
 wake by a note, a read, a command, an edit the guard refuses, the answer by `agm message send`,
