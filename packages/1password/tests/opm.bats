@@ -61,6 +61,13 @@ EOF
   export PATH
 }
 
+@test "link and destroy are gone: init and remove" {
+  run "$PROV" link lgat
+  [ "$status" -eq 64 ]
+  run "$PROV" destroy lgat
+  [ "$status" -eq 64 ]
+}
+
 @test "strict mode names what is missing and points at the wizard" {
   run "$PROV" create
   [ "$status" -eq 64 ]
@@ -68,18 +75,23 @@ EOF
   [[ "$output" == *"--wizard"* ]]
 }
 
-@test "--dry-run shows the plan and changes nothing" {
+@test "--dry-run shows the plan (a row a piece) and changes nothing" {
   run "$PROV" create lgat --dry-run
   [ "$status" -eq 0 ]
-  [[ "$output" == *"CREATE vault           lgat"* ]]
-  [[ "$output" == *"CREATE service account lgat-sa"* ]]
+  [[ "${lines[0]}" =~ ^THING\ +CHANGE\ +STATUS\ +DETAIL$ ]]
+  [[ "$output" =~ vault:lgat\ +create\ +plan\ +"the scope's vault" ]]
+  [[ "$output" =~ service-account:lgat-sa\ +create\ +plan\ +"read_items: lgat, shared" ]]
+  [[ "$output" =~ item:Private/lgat-sa-token\ +create\ +plan ]]
+  [[ "$output" == *"Would create 4; nothing is changed (-n)"* ]]
+  [[ "${lines[-1]}" == "next: opm create lgat" ]]
   not grep -qE 'vault create|service-account create|item create' "$OPLOG/argv.log"
 }
 
-@test "refuses to act unattended without --yes" {
+@test "refuses to act unattended without --yes: the plan, then 77" {
   run "$PROV" create lgat
-  [ "$status" -ne 0 ]
-  [[ "$output" == *"--yes"* ]]
+  [ "$status" -eq 77 ]
+  [[ "$output" =~ vault:lgat\ +create\ +plan ]]
+  [[ "$output" == *"pass -y to confirm without a terminal"* ]]
   not grep -q 'vault create' "$OPLOG/argv.log"
 }
 
@@ -128,7 +140,8 @@ EOF
   printf 'sa:lgat-sa\n' >> "$OPLOG/existing"
   run "$PROV" create lgat --yes
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Nothing to do."* ]]
+  [[ "$output" == *"Nothing to do: lgat is there"* ]]
+  [[ "$output" =~ service-account:lgat-sa\ +keep ]]
   not grep -qE 'vault create|service-account create' "$OPLOG/argv.log"
 }
 
@@ -154,6 +167,7 @@ EOF
   printf 'sa:lgat-sa\n' > "$OPLOG/existing"
   run "$PROV" rotate lgat --yes
   [ "$status" -eq 0 ]
+  [[ "$output" =~ service-account:lgat-sa\ +remove\ +done\ +revoked ]]
   local create_line revoke_line
   create_line=$(grep -n 'item create' "$OPLOG/argv.log" | head -1 | cut -d: -f1)
   revoke_line=$(grep -n 'user delete' "$OPLOG/argv.log" | head -1 | cut -d: -f1)
@@ -180,10 +194,10 @@ EOF
   [[ "$output" == *"not reversible"* ]]
 }
 
-@test "link writes a fnox.toml that names the provider explicitly: opm's own, with vsm's default account" {
+@test "init writes a fnox.toml that names the provider explicitly: opm's own, with vsm's default account" {
   cd "$BATS_TEST_TMPDIR"
   printf '[{"account":"roteoh","id":"ACC1","default":"false"},{"account":"personal","id":"ACC2","default":"true"}]\n' > "$OPLOG/vsm-accounts"
-  run "$PROV" link lgat --yes
+  run "$PROV" init lgat --yes
   [ "$status" -eq 0 ]
   # Every secret names its provider, so it keeps resolving through 1Password
   # if another provider is added to the file. Its name is opm's, never an account's.
@@ -195,35 +209,36 @@ EOF
   not grep -q 'providers.personal' fnox.toml
 }
 
-@test "link: the only account vsm has; with none, no account line and a warning" {
+@test "init: the only account vsm has; with none, no account line and a warning" {
   cd "$BATS_TEST_TMPDIR"
   printf '[{"account":"roteoh","id":"ACC1","default":"false"}]\n' > "$OPLOG/vsm-accounts"
-  run "$PROV" link lgat --yes
+  run "$PROV" init lgat --yes
   grep -qx 'account = "ACC1"' fnox.toml
   rm "$OPLOG/vsm-accounts" fnox.toml
-  run "$PROV" link lgat --yes
+  run "$PROV" init lgat --yes
   [ "$status" -eq 0 ]
   not grep -q '^account' fnox.toml
   [[ "$output" == *"names no account"*"vsm init"* ]]
 }
 
-@test "link -n prints the same config" {
+@test "init -n prints the plan and the same config" {
   cd "$BATS_TEST_TMPDIR"
   printf '[{"account":"roteoh","id":"ACC1","default":"true"}]\n' > "$OPLOG/vsm-accounts"
-  run "$PROV" link lgat --yes -n
+  run "$PROV" init lgat --yes -n
   [ "$status" -eq 0 ]
   [ ! -e fnox.toml ]
+  [[ "$output" =~ fnox.toml\ +create\ +plan\ +"scope lgat, account ACC1" ]]
   [[ "$output" == *'[providers.opm]'*'account = "ACC1"'*'provider = "opm"'* ]]
 }
 
-@test "link will not clobber an existing config without --force" {
+@test "init will not clobber an existing config without --force" {
   cd "$BATS_TEST_TMPDIR"
   echo 'keep me' > fnox.toml
-  run "$PROV" link lgat --yes
+  run "$PROV" init lgat --yes
   [ "$status" -ne 0 ]
   [[ "$output" == *"already exists"* ]]
   [ "$(cat fnox.toml)" = "keep me" ]
-  run "$PROV" link lgat --yes --force
+  run "$PROV" init lgat --yes --force
   [ "$status" -eq 0 ]
   grep -q 'OP_SERVICE_ACCOUNT_TOKEN' fnox.toml
 }
@@ -239,10 +254,10 @@ EOF
   [ "$(yq -p json -r '.[2].check' <<< "$output")" = "service account lgat-sa" ]
 }
 
-@test "destroy revokes a rotated account, whose name is not literally <name>-sa" {
+@test "remove revokes a rotated account, whose name is not literally <name>-sa" {
   # rotate() cannot reuse the old name while it exists, so it creates
   # <name>-sa-<timestamp>. Anything that looks an account up has to match that,
-  # or destroy leaves a live credential behind.
+  # or remove leaves a live credential behind.
   cat > "$STUB/op" <<'EOF'
 #!/usr/bin/env bash
 echo "op $*" >> "$OPLOG/argv.log"
@@ -254,7 +269,7 @@ case "$1 $2" in
 esac
 EOF
   chmod +x "$STUB/op"
-  run "$PROV" destroy lgat --yes
+  run "$PROV" remove lgat --yes
   [ "$status" -eq 0 ]
   grep -q 'user delete lgat-sa-20260922120000' "$OPLOG/argv.log"
   # scope "lgat" must not sweep up the separate "lgat-sandbox" scope

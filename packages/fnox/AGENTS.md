@@ -36,7 +36,7 @@ file, need fnox on PATH.
 | Layer | File | Shipped by | Applies |
 |---|---|---|---|
 | source | `~/.config/fnox/secrets.toml`: the values file | the person's source's layer of this package (`<source>/packages/fnox/home/.config/fnox/secrets.toml`) | everywhere on the host, to the commands the packages declare (`meta.fnox.wrap`) |
-| project | `fnox.toml` in a directory or a parent (`opm link` writes one) | the project or space | that tree; wins over a values file on the same key |
+| project | `fnox.toml` in a directory or a parent (`opm init` writes one) | the project or space | that tree; wins over a values file on the same key |
 | global settings | `~/.config/fnox/config.toml` | this package | `[daemon]` and comments only |
 | generated | `$XDG_STATE_HOME/fnox/imports.d/<tool>.toml` (`vsm.toml`: a provider per account) | a tool, never the person | everywhere, imported after the values files |
 

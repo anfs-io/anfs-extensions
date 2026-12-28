@@ -13,7 +13,7 @@
 #
 # Never declare OP_SERVICE_ACCOUNT_TOKEN globally: anfs/1password's ssh hook forwards whatever token
 # the current directory resolves, so a global one would be forwarded from everywhere, including
-# to third-party hosts like github.com. Declare it per directory, with `opm link`.
+# to third-party hosts like github.com. Declare it per directory, with `opm init`.
 
 # The daemon keeps resolved values in memory until it exits: after idle_timeout with no request,
 # or `fnox daemon stop`. How long one value is kept is its provider's cache_ttl / max_cache_ttl,

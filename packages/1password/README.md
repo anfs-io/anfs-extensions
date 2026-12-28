@@ -117,7 +117,7 @@ OPM_SHARED_VAULT=shared
 
 opm create lgat          # vault + service account + token item
 wsm cd lgat
-opm link lgat            # writes ./fnox.toml
+opm init lgat            # writes ./fnox.toml
 ssh vm1                           # token forwarded from here
 ```
 
@@ -139,8 +139,8 @@ confirmation, `--dry-run` prints the plan and exits.
 | `opm create <name>` | vault, service account, token item |
 | `opm status <name>` | what exists today: CHECK STATUS DETAIL (present, missing), a row per piece; `--json` |
 | `opm rotate <name>` | new account and token, then revoke the old |
-| `opm remove <name>` | remove token item, account and vault (`rm`, `destroy`) |
-| `opm link <name>` | write `./fnox.toml` for this directory |
+| `opm remove <name>` | remove token item, account and vault (`rm`): the plan first, then asks |
+| `opm init <name>` | write `./fnox.toml` for this directory |
 
 `opm` is an anfs tool like `ppm` or `pcm`: options go after the command, `--json` gives
 `list` as objects (`scope`, `shared`, `service_account`, `token_item`, `token_vault`,
@@ -206,7 +206,7 @@ your account's provider, which vsm generates (`[providers.<account>]`, `type = "
 GH_TOKEN = { provider = "personal", value = "op://<vault>/github/token", env = "exec" }
 ```
 
-Per directory, in `fnox.toml` — written by `opm link`:
+Per directory, in `fnox.toml` — written by `opm init`:
 
 ```toml
 default_provider = "opm"

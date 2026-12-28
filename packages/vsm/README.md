@@ -191,7 +191,7 @@ reference of any type is dropped as it is read. The files:
 
 Top-level secrets and profiles' (`profiles.<profile>.<NAME>`). A reference names an account by its
 secret's provider when that is an account of the reference's type; else (a provider vsm did not
-generate: a project's own, `opm link`'s `opm`) it may be in any account of the type.
+generate: a project's own, `opm init`'s `opm`) it may be in any account of the type.
 
 ## Plugins: the contract
 

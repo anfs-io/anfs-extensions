@@ -47,12 +47,12 @@ handler needs no guard: without anfs/ssh the hook never runs.
    whatever the current directory resolves; a global declaration forwards it
    everywhere, including to third-party hosts.
 4. **Every secret names its provider** (`provider = "<account>"`, vsm's; `"opm"` in a directory
-   `opm link` wrote). A bare
+   `opm init` wrote). A bare
    `{ value = "op://..." }` resolves through 1Password only while it is the one
    provider configured; a second one anywhere that applies (a directory's
    `fnox.toml`, vsm's providers) and it resolves through neither: fnox warns
    "not found" and exits 0 (anfs/fnox's AGENTS.md, "Precedence", tested).
-   `opm link` names it on every secret it writes. Its provider is `opm`, never an account's name:
+   `opm init` names it on every secret it writes. Its provider is `opm`, never an account's name:
    a directory's `[providers.<name>]` replaces the global provider of that name for every secret
    in the tree (anfs/fnox's AGENTS.md, Precedence 3). It names vsm's default account
    (`account = "<id>"`, from `vsm account ls --json`).

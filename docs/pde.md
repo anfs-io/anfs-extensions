@@ -54,7 +54,7 @@ rotates the vaults and service accounts. See `packages/1password/README.md`.
 
 ```bash
 opm create lgat          # vault + service account + token
-cd ~/spaces/lgat && opm link lgat
+cd ~/spaces/lgat && opm init lgat
 ssh vm1                           # credentials follow you to the remote
 ```
 

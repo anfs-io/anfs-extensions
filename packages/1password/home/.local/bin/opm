@@ -17,8 +17,9 @@
 #   --wizard   walk through every decision, explaining the tradeoffs
 #   --prompt   ask only for what was not passed
 #   (neither)  strict: every required value must be a flag, or it fails
-# All three show a plan and confirm before touching 1Password; --yes skips the
-# confirmation and --dry-run prints the plan and exits.
+# Each prints its plan (rows of THING CHANGE STATUS DETAIL) before it changes 1Password and
+# asks (anfs_confirm; --yes skips it); --dry-run prints the plan and stops. init writes a file
+# here and asks nothing (it is undone by removing it).
 
 set -euo pipefail
 # lib/anfs: ANFS_LIB when set, else the installed anfs's: <prefix>/lib/anfs beside the anfs on PATH,
@@ -72,7 +73,6 @@ CLI_TOOL=opm
 
 # What the commands read; cli_before_command fills them from the line
 MODE=strict          # strict | prompt | wizard
-ASSUME_YES=0
 DRY_RUN=0
 FORCE=0
 NAME=""
@@ -90,16 +90,16 @@ _opm_act=(--opt "-y --yes: Do not ask" --opt "-n --dry-run: Show the plan and ch
 
 cli_cmd create "Vault + service account + token" \
   "${_opm_shared[@]}" "${_opm_token[@]}" "${_opm_mode[@]}" "${_opm_act[@]}" --arg "[name]" --changes
-cli_cmd list "Every scope opm has provisioned" --alias ls \
+cli_cmd list "Every scope opm has provisioned" \
   --table "SCOPE:scope SHARED:shared SERVICE_ACCOUNT:service_account TOKEN_ITEM:token_item TOKEN_VAULT:token_vault PROVISIONED:provisioned"
 cli_cmd status "What exists today: CHECK STATUS DETAIL, a row per piece of the scope" \
   "${_opm_shared[@]}" "${_opm_token[@]}" "${_opm_mode[@]}" --arg "[name]" \
   --table "CHECK:check STATUS:status DETAIL:detail"
 cli_cmd rotate "New token, then revoke the old service account" \
   "${_opm_shared[@]}" "${_opm_token[@]}" "${_opm_mode[@]}" "${_opm_act[@]}" --arg "[name]" --changes
-cli_cmd remove "Remove token item, service account and vault" --alias rm --alias destroy \
+cli_cmd remove "Remove token item, service account and vault" \
   "${_opm_shared[@]}" "${_opm_token[@]}" "${_opm_mode[@]}" "${_opm_act[@]}" --arg "[name]" --changes
-cli_cmd link "Write ./fnox.toml for this directory" \
+cli_cmd init "Write ./fnox.toml for this directory: a scope's" \
   "${_opm_token[@]}" --opt "--host HOST...: Host to record in fnox.toml; may be repeated" \
   --opt "-f --force: Overwrite an existing fnox.toml" \
   "${_opm_mode[@]}" "${_opm_act[@]}" --arg "[name]" --changes
@@ -111,8 +111,8 @@ cli_help_epilogue() {
 A <name> is a scope: one vault plus one service account that can read it.
 Without --wizard or --prompt a missing name is an error.
 
-create, rotate, remove and link show a plan and confirm before touching
-1Password.
+create, rotate and remove print their plan, then ask before they change
+1Password (-y: at once); -n prints the plan alone. init writes ./fnox.toml.
 
 Settings (~/.config/anfs/tools/opm/opm.env documents them; this machine's in
 opm.local.env):
@@ -141,7 +141,6 @@ cli_before_command() {
   TOKEN_VAULT="${CLI_OPT[token-vault]:-$OPM_SA_CREDENTIALS_VAULT}"
   ! ${CLI_OPT[prompt]:-false} || MODE=prompt
   ! ${CLI_OPT[wizard]:-false} || MODE=wizard
-  ! ${CLI_OPT[yes]:-false} || ASSUME_YES=1
   ! ${CLI_OPT[dry-run]:-false} || DRY_RUN=1
   ! ${CLI_OPT[force]:-false} || FORCE=1
   [[ -z "${CLI_OPT[host]:-}" ]] || mapfile -t HOSTS <<< "${CLI_OPT[host]}"
@@ -159,29 +158,14 @@ require_tty() {
   [[ -t 0 ]] || die "--$MODE needs a terminal; pass the values as flags instead"
 }
 
-ask() {           # ask <prompt> <default> -> echoes answer
-  local prompt=$1 default=${2:-} reply
-  require_tty
-  if [[ -n $default ]]; then
-    read -r -p "$prompt [$default]: " reply </dev/tty
-    printf '%s' "${reply:-$default}"
-  else
-    read -r -p "$prompt: " reply </dev/tty
-    printf '%s' "$reply"
-  fi
+ask() {           # ask <flag> <prompt> <default> -> echoes answer (anfs_ask: a terminal's)
+  anfs_ask "$1" "$2" "${3:-}"
+  printf '%s' "$REPLY"
 }
 
 teach() {         # wizard-only explanation
   [[ $MODE == wizard ]] || return 0
   printf '\n%s\n' "$*"
-}
-
-confirm() {       # confirm <question>
-  if (( ASSUME_YES )); then return 0; fi
-  [[ -t 0 ]] || die "refusing to proceed unattended; pass --yes to confirm"
-  local reply
-  read -r -p "$1 [y/N] " reply </dev/tty
-  [[ $reply == [yY]* ]]
 }
 
 # Require a value: supplied by flag, asked for, or a hard error naming the flag.
@@ -190,7 +174,7 @@ need_value() {    # need_value <current> <flag> <prompt> <default> <wizard-text>
   if [[ -n $current ]]; then printf '%s' "$current"; return 0; fi
   if interactive; then
     [[ -n $lesson ]] && teach "$lesson"
-    ask "$prompt" "$default"
+    ask "$flag" "$prompt" "$default"
     return 0
   fi
   anfs_fail "$CLI_EX_USAGE" "missing $flag (try '$CLI_TOOL $CLI_COMMAND --wizard' to be walked through it)"
@@ -222,19 +206,15 @@ sa_names() {   # every service account belonging to scope $1, newest name last
 sa_exists() { [[ -n "$(sa_names "$1")" ]]; }
 
 # ---------------------------------------------------------------------------
-# Plan / execute
+# The plan shape: a row a piece (lib/anfs/log.sh's anfs_change); THING is vault:<name>,
+# service-account:<name>, item:<vault>/<title>, or the file
 # ---------------------------------------------------------------------------
 
-declare -a PLAN=()
-plan_add() { PLAN+=("$1"); }
-
-show_plan() {
-  if (( ${#PLAN[@]} == 0 )); then say "Nothing to do."; return 1; fi
-  say ""
-  say "Plan:"
-  local line; for line in "${PLAN[@]}"; do say "  $line"; done
-  say ""
-  return 0
+# How many rows of the plan would change something (not keep or skip)
+OPM_CHANGES=0
+plan_row() {      # plan_row <thing> <change> <detail>
+  [[ $2 == keep || $2 == skip ]] || OPM_CHANGES=$((OPM_CHANGES + 1))
+  anfs_change "$1" "$2" plan "$3"
 }
 
 # ---------------------------------------------------------------------------
@@ -259,37 +239,43 @@ on its own vault and on this one, so a single forwarded token covers both.")
 Private, because you read it with desktop authentication; the service account
 never reads its own token.")
 
-  local sa="${NAME}-sa" item="${NAME}-sa-token"
+  local sa="${NAME}-sa" item="${NAME}-sa-token" has_name=0 has_shared=0 has_sa=0 has_item=0
+  vault_exists "$NAME" && has_name=1
+  [[ $SHARED == "$NAME" ]] || { vault_exists "$SHARED" && has_shared=1; }
+  sa_exists "$NAME" && has_sa=1
+  item_exists "$item" "$TOKEN_VAULT" && has_item=1
 
-  vault_exists "$NAME"        || plan_add "CREATE vault           $NAME"
-  vault_exists "$SHARED"      || plan_add "CREATE vault           $SHARED"
-  sa_exists    "$NAME"        || plan_add "CREATE service account $sa (read_items: $NAME, $SHARED)"
-  item_exists  "$item" "$TOKEN_VAULT" || plan_add "CREATE item            $item in $TOKEN_VAULT"
-
-  show_plan || return 0
-  if (( DRY_RUN )); then say "--dry-run: nothing was changed."; return 0; fi
-  confirm "Proceed?" || { say "Aborted."; return 1; }
-
-  vault_exists "$NAME"   || { op_ vault create "$NAME"   --description "$OPM_TAG: scope $NAME"      --format json >/dev/null; say "Created vault $NAME"; }
-  vault_exists "$SHARED" || { op_ vault create "$SHARED" --description "$OPM_TAG: cross-cutting secrets" --format json >/dev/null; say "Created vault $SHARED"; }
-
-  if ! sa_exists "$NAME"; then
-    create_sa_and_store_token "$sa" "$item"
-  else
-    say "Service account $(sa_names "$NAME" | tr '\n' ' ')already exists; leaving it alone."
-    say "To issue a fresh token for it, use: $CLI_TOOL rotate $NAME"
+  anfs_item_width "service-account:$sa" "item:$TOKEN_VAULT/$item"
+  if (( has_name )); then plan_row "vault:$NAME" keep "there already"
+  else plan_row "vault:$NAME" create "the scope's vault"; fi
+  if [[ $SHARED != "$NAME" ]]; then
+    if (( has_shared )); then plan_row "vault:$SHARED" keep "there already"
+    else plan_row "vault:$SHARED" create "cross-cutting secrets"; fi
   fi
+  if (( has_sa )); then plan_row "service-account:$sa" keep "$(sa_names "$NAME" | paste -sd' ' -) there already"
+  else plan_row "service-account:$sa" create "read_items: $NAME, $SHARED"; fi
+  if (( has_item )); then plan_row "item:$TOKEN_VAULT/$item" keep "there already"
+  elif (( has_sa )); then plan_row "item:$TOKEN_VAULT/$item" skip "its account's token is shown once: $CLI_TOOL rotate $NAME saves a new one"
+  else plan_row "item:$TOKEN_VAULT/$item" create "the service account's token"; fi
 
-  say ""
-  say "Add to the fnox.toml of any directory that should reach this scope:"
-  print_fnox_snippet
-  say ""
-  say "Or let $CLI_TOOL write it for you:   cd <dir> && $CLI_TOOL link $NAME"
+  if (( OPM_CHANGES == 0 )); then anfs_changes_end "Nothing to do: $NAME is there" "cd <dir> && $CLI_TOOL init $NAME"; return; fi
+  anfs_changes_plan "Would create $OPM_CHANGES" "$CLI_TOOL create changes 1Password" "Create $NAME?"
+
+  if (( ! has_name )); then
+    op_ vault create "$NAME" --description "$OPM_TAG: scope $NAME" --format json >/dev/null
+    anfs_change "vault:$NAME" create done "the scope's vault"
+  fi
+  if [[ $SHARED != "$NAME" ]] && (( ! has_shared )); then
+    op_ vault create "$SHARED" --description "$OPM_TAG: cross-cutting secrets" --format json >/dev/null
+    anfs_change "vault:$SHARED" create done "cross-cutting secrets"
+  fi
+  (( has_sa )) || create_sa_and_store_token "$sa" "$item" || true
+  anfs_changes_end "Created $NAME" "cd <dir> && $CLI_TOOL init $NAME"
 }
 
 # 1Password returns a service account token exactly once. If storing it fails the
 # token is gone and the SA is orphaned, so the store is attempted immediately and
-# the failure is made loud.
+# the failure is made loud. Its rows: the account's, then the item's; 1 when one failed
 create_sa_and_store_token() {
   local sa=$1 item=$2 sa_json
 
@@ -297,12 +283,15 @@ create_sa_and_store_token() {
         --vault "${NAME}:read_items" \
         --vault "${SHARED}:read_items" \
         --format json); then
-    die "failed to create service account $sa"
+    anfs_change "service-account:$sa" create failed "op service-account create failed"
+    return 1
   fi
 
   if [[ $(printf '%s' "$sa_json" | jq -r 'has("token")') != true ]]; then
-    die "1Password returned no token for $sa"
+    anfs_change "service-account:$sa" create failed "1Password returned no token for $sa"
+    return 1
   fi
+  anfs_change "service-account:$sa" create done "read_items: $NAME, $SHARED"
 
   # The token goes to `op item create` on stdin, never in argv: anything in argv
   # is readable from `ps` by any process on this machine. 1Password's own
@@ -326,15 +315,12 @@ create_sa_and_store_token() {
           }' \
       | op_ item create - --vault "$TOKEN_VAULT" >/dev/null
   then
-    warn "created $sa but could NOT save its token."
+    anfs_change "item:$TOKEN_VAULT/$item" create failed "could NOT save $sa's token"
     warn "1Password returns a service account token only once, so this one is lost."
-    warn "Revoke the orphaned account and start over:"
-    warn "  op user delete '$sa'      (or revoke it at https://my.1password.com)"
-    exit 1
+    warn "Revoke the orphaned account and start over: op user delete '$sa' (or at https://my.1password.com)"
+    return 1
   fi
-
-  say "Created service account $sa (read_items: $NAME, $SHARED)"
-  say "Token saved as $item in $TOKEN_VAULT"
+  anfs_change "item:$TOKEN_VAULT/$item" create done "the service account's token"
 }
 
 cmd_status() {
@@ -371,42 +357,34 @@ old item, and only then is the old account revoked.")
   # Rotate whatever account the scope currently has, which after an earlier
   # rotation is not literally "<name>-sa".
   old=$(sa_names "$NAME" | tail -1)
-  [[ -n $old ]] || die "no service account for $NAME; use '$CLI_TOOL create $NAME'"
+  [[ -n $old ]] || anfs_die_next "$CLI_TOOL create $NAME" "no service account for $NAME"
 
-  plan_add "CREATE service account $new (read_items: $NAME, $SHARED)"
-  plan_add "UPDATE item            $item in $TOKEN_VAULT -> new token"
-  plan_add "REVOKE service account $old"
-  show_plan || return 0
-  if (( DRY_RUN )); then say "--dry-run: nothing was changed."; return 0; fi
-  confirm "Rotate $NAME?" || { say "Aborted."; return 1; }
+  anfs_item_width "service-account:$new" "item:$TOKEN_VAULT/$item"
+  plan_row "service-account:$new" create "read_items: $NAME, $SHARED"
+  plan_row "item:$TOKEN_VAULT/$item" update "the new account's token"
+  plan_row "service-account:$old" remove "revoked once the new token is saved"
+  anfs_changes_plan "Would create 1, update 1, remove 1" "$CLI_TOOL rotate changes 1Password" "Rotate $NAME?"
 
   op_ item delete "$item" --vault "$TOKEN_VAULT" >/dev/null 2>&1 || true
-  create_sa_and_store_token "$new" "$item"
-
-  say ""
-  if confirm "New token stored. Revoke the old account $old now?"; then
-    revoke_sa "$old"
+  if create_sa_and_store_token "$new" "$item"; then
+    revoke_sa "$old" || true
+    anfs_info "Any fnox.toml pointing at op://$TOKEN_VAULT/$item/credential now resolves the new token."
   else
-    say "Left $old active. Revoke it when you are satisfied:"
-    say "  op user delete '$old'"
+    anfs_change "service-account:$old" remove refused "the new token was not saved: $old is left as it was"
   fi
-
-  say ""
-  say "Any fnox.toml pointing at op://$TOKEN_VAULT/$item/credential now resolves"
-  say "the new token; no config changes are needed."
+  anfs_changes_end "Rotated $NAME"
 }
 
 # There is no `op service-account delete`. Service accounts are account members,
 # so `op user delete` is the CLI route; if this account does not allow it, say so
-# plainly rather than pretending the credential was revoked.
+# plainly rather than pretending the credential was revoked. Its row; 1 when it failed
 revoke_sa() {
   local sa=$1
   if op_ user delete "$sa" >/dev/null 2>&1; then
-    say "Revoked $sa"
+    anfs_change "service-account:$sa" remove done "revoked"
   else
-    warn "could not revoke $sa from the CLI."
-    warn "Revoke it at https://my.1password.com -> Developer -> Service Accounts."
-    warn "Until you do, its token still grants read access."
+    anfs_change "service-account:$sa" remove failed "could not revoke it from the CLI: at https://my.1password.com, Developer, Service Accounts (its token still reads until then)"
+    return 1
   fi
 }
 
@@ -414,22 +392,29 @@ cmd_remove() {
   need jq
   NAME=$(need_value "$NAME" "<name>" "Vault / scope name to remove" "")
   [[ -n $NAME ]] || die "a name is required"
-  local sa="${NAME}-sa" item="${NAME}-sa-token"
+  local item="${NAME}-sa-token" has_item=0 has_vault=0 one l
 
-  local -a sas; while IFS= read -r l; do [[ -n $l ]] && sas+=("$l"); done < <(sa_names "$NAME")
-  if item_exists "$item" "$TOKEN_VAULT"; then plan_add "DELETE item            $item from $TOKEN_VAULT"; fi
-  local one; for one in "${sas[@]:-}"; do [[ -n $one ]] && plan_add "REVOKE service account $one"; done
-  if vault_exists "$NAME";               then plan_add "DELETE vault           $NAME AND ALL ITS CONTENTS"; fi
-  show_plan || return 0
-  if (( DRY_RUN )); then say "--dry-run: nothing was changed."; return 0; fi
+  local -a sas=(); while IFS= read -r l; do [[ -n $l ]] && sas+=("$l"); done < <(sa_names "$NAME")
+  item_exists "$item" "$TOKEN_VAULT" && has_item=1
+  vault_exists "$NAME" && has_vault=1
+  anfs_item_width "item:$TOKEN_VAULT/$item" "${sas[@]/#/service-account:}"
+  (( ! has_item )) || plan_row "item:$TOKEN_VAULT/$item" remove "the service account's token"
+  for one in "${sas[@]}"; do plan_row "service-account:$one" remove "revoked"; done
+  (( ! has_vault )) || plan_row "vault:$NAME" remove "AND ALL ITS CONTENTS: not reversible"
+  [[ $SHARED == "$NAME" ]] || plan_row "vault:$SHARED" keep "other scopes read it"
+  if (( OPM_CHANGES == 0 )); then anfs_changes_end "Nothing to do: $NAME is not there"; return; fi
+  anfs_changes_plan "Would remove $OPM_CHANGES" "$CLI_TOOL remove deletes $NAME's vault and everything in it: not reversible" "Remove $NAME?"
 
-  say "This is not reversible."
-  confirm "Remove $NAME?" || { say "Aborted."; return 1; }
-
-  if item_exists "$item" "$TOKEN_VAULT"; then op_ item delete "$item" --vault "$TOKEN_VAULT" >/dev/null; say "Deleted item $item"; fi
-  for one in "${sas[@]:-}"; do [[ -n $one ]] && revoke_sa "$one"; done
-  if vault_exists "$NAME";               then op_ vault delete "$NAME" >/dev/null; say "Deleted vault $NAME"; fi
-  say "Note: $SHARED was left alone; other scopes read it."
+  if (( has_item )); then
+    op_ item delete "$item" --vault "$TOKEN_VAULT" >/dev/null
+    anfs_change "item:$TOKEN_VAULT/$item" remove done "the service account's token"
+  fi
+  for one in "${sas[@]}"; do revoke_sa "$one" || true; done
+  if (( has_vault )); then
+    op_ vault delete "$NAME" >/dev/null
+    anfs_change "vault:$NAME" remove done "and all its contents"
+  fi
+  anfs_changes_end "Removed $NAME"
 }
 
 # Everything this script has provisioned, found by the tag on each token item.
@@ -515,32 +500,37 @@ opm_fnox_body() {
   printf '# DATABASE_URL = { provider = "opm", value = "postgres/url", env = "exec" }\n'
 }
 
-print_fnox_snippet() {
-  opm_fnox_body | sed 's/^/  /'
-}
-
 # Writes the directory's fnox.toml. The token is declared here rather than in the
 # global config on purpose: the ssh hook forwards whatever the current directory
 # resolves, so a global declaration would forward your token from everywhere,
-# including to third-party hosts like github.com.
-cmd_link() {
+# including to third-party hosts like github.com. A file written here, undone by removing it:
+# it asks nothing (anfs-gptfs Q15); -n prints the plan and the config it would write
+cmd_init() {
   NAME=$(need_value "$NAME" "<name>" "Vault / scope this directory belongs to" "" \
-"Linking writes a fnox.toml here. From this directory and anything below it,
+"Initialising writes a fnox.toml here. From this directory and anything below it,
 fnox resolves that scope's secrets and plain ssh forwards its service account
 token to remote hosts.")
   [[ -n $NAME ]] || die "a name is required"
 
-  local target="./fnox.toml"
-  if [[ -e $target ]] && (( ! FORCE )); then
-    die "$target already exists (pass --force to overwrite)"
-  fi
-
+  local target="$PWD/fnox.toml" change=create detail l
   opm_account
-  plan_add "WRITE  $PWD/fnox.toml (scope: $NAME${OPM_ACCOUNT_ID:+, account $OPM_ACCOUNT_ID})"
-  if (( ${#HOSTS[@]} )); then plan_add "RECORD hosts: ${HOSTS[*]}"; fi
-  show_plan || return 0
-  if (( DRY_RUN )); then say "--dry-run: nothing was written."; say ""; print_fnox_snippet; return 0; fi
-  confirm "Write $target?" || { say "Aborted."; return 1; }
+  detail="scope $NAME${OPM_ACCOUNT_ID:+, account $OPM_ACCOUNT_ID}${HOSTS[*]:+; hosts ${HOSTS[*]}}"
+  anfs_item_width "$(anfs_display "$target")"
+  if [[ -e $target ]]; then
+    if (( ! FORCE )); then
+      anfs_change "$(anfs_display "$target")" update refused "it already exists (--force to overwrite)"
+      anfs_changes_end "Nothing written"
+      return
+    fi
+    change=update
+  fi
+  if (( DRY_RUN )); then
+    anfs_change "$(anfs_display "$target")" "$change" plan "$detail"
+    anfs_info ""
+    while IFS= read -r l; do anfs_info "  $l"; done < <(opm_fnox_body)
+    anfs_changes_end "Would write 1"
+    return
+  fi
 
   {
     printf '# fnox — secrets for this directory tree.\n'
@@ -552,13 +542,10 @@ token to remote hosts.")
     printf '\n'
     opm_fnox_body
   } > "$target"
+  anfs_change "$(anfs_display "$target")" "$change" done "$detail"
   [[ -n "$OPM_ACCOUNT_ID" ]] ||
-    warn "$target names no account: vsm has none (vsm init), so op uses the account signed in last"
-
-  say "Wrote $target"
-  say ""
-  say "Verify:  fnox config-files && fnox get OP_SERVICE_ACCOUNT_TOKEN >/dev/null && echo ok"
-  say "Then:    ssh <host>        # the token is forwarded from this directory"
+    warn "$(anfs_display "$target") names no account: vsm has none (vsm init), so op uses the account signed in last"
+  anfs_changes_end "Wrote $(anfs_display "$target")" "fnox config-files && fnox get OP_SERVICE_ACCOUNT_TOKEN >/dev/null && ssh <host>"
 }
 
 cli_dispatch "$@"
