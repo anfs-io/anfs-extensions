@@ -48,7 +48,7 @@ vsm_wraps_read() {
 # The commands that read <VAR>, space-separated, into REPLY (empty: none)
 vsm_wraps_reading() {
   local c out=""
-  for c in ${VSM_WRAP_CMDS[@]+"${VSM_WRAP_CMDS[@]}"}; do
+  for c in "${VSM_WRAP_CMDS[@]}"; do
     [[ "${VSM_WRAPS[$c]}" != *" $1 "* ]] || out+="${out:+ }$c"
   done
   REPLY=$out

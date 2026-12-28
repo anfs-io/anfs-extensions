@@ -258,7 +258,7 @@ cmd_add() {
   if [[ -z "$keys" ]]; then
     ! ${CLI_OPT[yes]:-false} || pass+=(-y)
     ! ${CLI_OPT[interactive]:-false} || pass+=(-i)
-    _ssh_key add ${pass[@]+"${pass[@]}"} >&2
+    _ssh_key add "${pass[@]}" >&2
     keys=$(_local_keys)
     [[ -n "$keys" ]] || anfs_die "ssh-key add made no key"
   fi

@@ -78,7 +78,7 @@ _old_places() {
 
 _under_old() {
   local o
-  for o in ${OLD[@]+"${OLD[@]}"}; do [[ "$1" == "$o" || "$1" == "$o"/* ]] && return 0; done
+  for o in "${OLD[@]}"; do [[ "$1" == "$o" || "$1" == "$o"/* ]] && return 0; done
   return 1
 }
 

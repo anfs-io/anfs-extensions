@@ -137,9 +137,9 @@ pim_validate_blueprint() {
   # the contract itself
   [[ -n "$PIM_C_DESC" ]] || { bad=true; anfs_finding "$id" description fail "no description" file="$f" field=description; }
   mapfile -t cats < <(_pim_validate_cats "$dir" "$index")
-  for c in ${PIM_C_CATS[@]+"${PIM_C_CATS[@]}"}; do
+  for c in "${PIM_C_CATS[@]}"; do
     [[ " ${cats[*]} " != *" $c "* ]] || continue
-    _pim_nearest "$c" ${cats[@]+"${cats[@]}"}
+    _pim_nearest "$c" "${cats[@]}"
     bad=true
     anfs_finding "$id" category fail "category '$c' is not on the list${REPLY:+ (did you mean $REPLY?)}" file="$f" field=categories
   done
@@ -148,7 +148,7 @@ pim_validate_blueprint() {
   [[ ${#impls[@]} -gt 0 ]] || { bad=true; anfs_finding "$id" implementations fail "no implementation: a folder per provider beside blueprint.yml" file="$f"; }
   $bad || anfs_finding "$id" contract ok "contract: ${#PIM_C_IN[@]} inputs, ${#PIM_C_OUT[@]} outputs; categories on the list" file="$f"
   # each implementation against it
-  for impl in ${impls[@]+"${impls[@]}"}; do
+  for impl in "${impls[@]}"; do
     local t="$id/$impl" d="$dir/$impl"
     bad=false warns=() extras=()
     if ! _pim_tofu_static; then
@@ -164,7 +164,7 @@ pim_validate_blueprint() {
       vreq[$name]="$req" vsens[$name]="$sens"
     done < <(pim_hcl_vars)
     while IFS=$'\t' read -r name sens; do [[ -z "$name" ]] || outs[$name]=1; done < <(pim_hcl_outputs)
-    for name in ${PIM_C_IN[@]+"${PIM_C_IN[@]}"}; do
+    for name in "${PIM_C_IN[@]}"; do
       if [[ -z "${vreq[$name]+x}" ]]; then
         bad=true; anfs_finding "$t" input fail "no variable for input '$name'" file="$d" field="$name"; continue
       fi
@@ -173,7 +173,7 @@ pim_validate_blueprint() {
       [[ -z "${PIM_C_SENS[$name]:-}" || "${vsens[$name]}" == true ]] ||
         { bad=true; anfs_finding "$t" input.sensitive fail "input '$name' is sensitive in the contract: its variable needs sensitive = true" file="$d" field="$name"; }
     done
-    for name in ${PIM_C_OUT[@]+"${PIM_C_OUT[@]}"}; do
+    for name in "${PIM_C_OUT[@]}"; do
       [[ -n "${outs[$name]:-}" ]] || { bad=true; anfs_finding "$t" output fail "no output '$name'" file="$d" field="$name"; }
     done
     for name in "${!vreq[@]}"; do

@@ -5,21 +5,6 @@
 # files (user-data, network-config) plus a small rpi-image.yml, so there is no schema to learn
 # beyond cloud-init's own and nothing to keep in sync as cloud-init grows.
 #
-# `env bash` gives 5.x where ppm has reordered PATH, but 3.2.57 in non-interactive
-# contexts (ssh 'cmd', cron, launchd) that never source the rc files. Re-exec into a
-# bash >= 4 so ${var,,}, mapfile and declare -A are always safe.
-if [[ -z "${RPI_IMAGER_BASH_REEXEC:-}" && "${BASH_VERSINFO[0]:-0}" -lt 4 ]]; then
-  export RPI_IMAGER_BASH_REEXEC=1          # sentinel: a bad candidate can never loop
-  for _b in /opt/homebrew/bin/bash /usr/local/bin/bash; do
-    [[ -x "$_b" ]] || continue
-    # Ask the candidate itself: /usr/local/bin/bash is often a stale Intel build or a 3.2 symlink
-    [[ "$("$_b" -c 'echo ${BASH_VERSINFO[0]}' 2>/dev/null || echo 0)" -ge 4 ]] || continue
-    exec "$_b" "$0" ${1+"$@"}
-  done
-  echo "rpi-imager: needs bash >= 4 (this is ${BASH_VERSION:-unknown}); brew install bash" >&2
-  exit 1
-fi
-unset RPI_IMAGER_BASH_REEXEC
 
 set -euo pipefail
 # lib/anfs: ANFS_LIB when set, else the installed anfs's: <prefix>/lib/anfs beside the anfs on PATH,
@@ -33,6 +18,8 @@ if [ -z "$_anfs_lib" ] && _anfs_lib=$(command -v anfs); then
 fi
 # A job's copy of this tool runs instead when ANFS_JOB names one (lib/anfs/job.sh)
 [ -z "${ANFS_JOB:-}" ] || [ ! -f "$_anfs_lib/job.sh" ] || . "$_anfs_lib/job.sh"
+# The bash floor, first: re-execs under bash 5 when this is macOS's 3.2 (lib/anfs/bash.sh)
+source "$_anfs_lib/bash.sh"
 
 # Captured before any shift, so the re-exec into the profile directory is byte-identical
 ARGV=("$@")
@@ -306,9 +293,9 @@ enter_profile_dir() {
 
   if command -v fnox >/dev/null 2>&1 && uses_fnox "$PROFILE_DIR"; then
     export RPI_IMAGER_FNOX_DIR
-    exec fnox exec -- "$self" ${ARGV[@]+"${ARGV[@]}"}
+    exec fnox exec -- "$self" "${ARGV[@]}"
   fi
-  exec "$self" ${ARGV[@]+"${ARGV[@]}"}
+  exec "$self" "${ARGV[@]}"
 }
 
 fnox_hint() {
@@ -583,7 +570,7 @@ wait_for_boot() {
 cmd_list() {
   local dir dirs=()
   mapfile -t dirs < <(profile_dirs)
-  for dir in ${dirs[@]+"${dirs[@]}"}; do refuse_old_profile_file "$dir"; done
+  for dir in "${dirs[@]}"; do refuse_old_profile_file "$dir"; done
   if [[ ${#dirs[@]} -eq 0 ]]; then
     echo "No profiles in $RPI_IMAGER_CONFIG_HOME"
     echo "Create one with: cp -r $RPI_IMAGER_CONFIG_HOME/example $RPI_IMAGER_CONFIG_HOME/mypi"

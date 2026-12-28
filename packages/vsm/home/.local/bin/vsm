@@ -483,7 +483,7 @@ cmd_init() {
       anfs_warn "new accounts, by suggested name (? : none to suggest), address, email, type, id:$seen"
       cli_usage_err "without a terminal pass --add NAME[,NAME...] (NAME=<id|url|email> to name one), and --default NAME when there are several"
     fi
-    for k in ${offer[@]+"${offer[@]}"}; do
+    for k in "${offer[@]}"; do
       _vsm_ask "Add ${n_url[k]} (${n_email[k]}, ${n_type[k]})? [y/N]"
       if [[ "$REPLY" != [yY]* ]]; then
         ${n_ign[k]} || ign_add+=("$k")
@@ -575,7 +575,7 @@ cmd_init() {
     j=${keep[k]}
     plan_lines+=("ADD     account ${keepn[k]}: ${n_type[j]}, ${n_url[j]}, remote ${a_remote[k]}${a_plan[k]:+ (${a_plan[k]})}$(${n_ign[j]} && printf ', declined before' || true)")
   done
-  for j in ${ign_add[@]+"${ign_add[@]}"}; do
+  for j in "${ign_add[@]}"; do
     plan_lines+=("IGNORE  account ${n_url[j]} (${n_email[j]}, ${n_type[j]}): not offered again (vsm init --all)")
   done
   [[ -z "$dflt" ]] || plan_lines+=("DEFAULT account $dflt: used when a command names none${current:+ (was $current)}")
@@ -599,8 +599,8 @@ cmd_init() {
     vsm_accounts_add "$afile" "${keepn[k]}" "${n_type[j]}" "${n_id[j]}" "${n_url[j]}" "${a_remote[k]}"
   done
   [[ -z "$dflt" ]] || vsm_accounts_default "$afile" "$dflt"
-  for j in ${ign_add[@]+"${ign_add[@]}"}; do vsm_accounts_ignore "$afile" "${n_id[j]}"; done
-  for j in ${keep[@]+"${keep[@]}"}; do ! ${n_ign[j]} || vsm_accounts_unignore "$afile" "${n_id[j]}"; done
+  for j in "${ign_add[@]}"; do vsm_accounts_ignore "$afile" "${n_id[j]}"; done
+  for j in "${keep[@]}"; do ! ${n_ign[j]} || vsm_accounts_unignore "$afile" "${n_id[j]}"; done
   [[ " ${wrote[*]} " == *" $afile "* ]] || wrote+=("$afile")
   _vsm_wrote "${wrote[@]}"
 
@@ -927,7 +927,7 @@ cmd_item_list() {
   done
   [[ -z "$want" ]] || (( ${#vaults[@]} )) || anfs_fail_next 1 "vsm vault ls" "vault $want is not in vaults.yml"
   {
-    for v in ${vaults[@]+"${vaults[@]}"}; do
+    for v in "${vaults[@]}"; do
       a=${VSM_V_ACC[v]}
       _vsm_vault_account "$v"; acct=$REPLY
       vsm_vault_status "$v"
@@ -963,7 +963,7 @@ cmd_item_list() {
         [[ -n "${missing[${VSM_R_ITEM[r]}]+set}" ]] || order+=("${VSM_R_ITEM[r]}")
         missing[${VSM_R_ITEM[r]}]+="${missing[${VSM_R_ITEM[r]}]:+ }${VSM_R_SHOWN[r]}:${VSM_R_NAME[r]}"
       done
-      for title in ${order[@]+"${order[@]}"}; do
+      for title in "${order[@]}"; do
         anfs_row "$title" missing "${VSM_V_NAME[v]}" "$acct" "" "" "${missing[$title]}" "" ""
       done
       unset missing
@@ -1027,7 +1027,7 @@ cmd_item_move() {
     done
   fi
   local -a found=() fline=()
-  for v in ${cands[@]+"${cands[@]}"}; do
+  for v in "${cands[@]}"; do
     _vsm_item_match "$v" "$want"
     while IFS= read -r line; do
       [[ -n "$line" ]] && found+=("$v") fline+=("$line")
@@ -1080,10 +1080,10 @@ cmd_item_move() {
     if $vp; then shown[$1]="${VSM_R_NAME[$1]}  ${VSM_R_PROV[$1]}: ${VSM_R_REF[$1]} -> $newprov: ${newref[$1]}"
     else shown[$1]="${VSM_R_NAME[$1]}  ${VSM_R_REF[$1]} -> ${newref[$1]}"; fi
   }
-  for r in ${mine[@]+"${mine[@]}"} ${hand[@]+"${hand[@]}"}; do _mv_shown "$r"; done
+  for r in "${mine[@]}" "${hand[@]}"; do _mv_shown "$r"; done
   local -a lines=("MOVE    item $title ($id): $fromname -> $to (${VSM_A_NAME[a]}, $type)")
-  for r in ${mine[@]+"${mine[@]}"}; do lines+=("REWRITE ${VSM_R_SHOWN[r]}: ${shown[r]}"); done
-  for r in ${hand[@]+"${hand[@]}"}; do lines+=("BY HAND ${VSM_R_SHOWN[r]}: ${shown[r]}"); done
+  for r in "${mine[@]}"; do lines+=("REWRITE ${VSM_R_SHOWN[r]}: ${shown[r]}"); done
+  for r in "${hand[@]}"; do lines+=("BY HAND ${VSM_R_SHOWN[r]}: ${shown[r]}"); done
   (( ${#mine[@]} + ${#hand[@]} )) || lines+=("(no fnox secret refers to it)")
   _vsm_plan "${lines[@]}" || return 0
   anfs_confirm "item mv moves $title from vault $fromname to $to and rewrites ${#mine[@]} reference(s)" "Move it?"
@@ -1102,7 +1102,7 @@ cmd_item_move() {
   # Rewrite, each file once per reference string
   local -a wrote=() left=()
   local f
-  for r in ${mine[@]+"${mine[@]}"}; do
+  for r in "${mine[@]}"; do
     vsm_ref_writable "$r"; f=$REPLY
     if $vp; then
       vsm_entry_rewrite "$f" "${VSM_R_NAME[r]}" "${VSM_R_PROV[r]}" "$newprov" "${VSM_R_REF[r]}" "${newref[r]}"
@@ -1116,9 +1116,9 @@ cmd_item_move() {
       left+=("$r")
     fi
   done
-  for f in ${wrote[@]+"${wrote[@]}"}; do anfs_info "Rewrote $(anfs_display "$f")"; done
+  for f in "${wrote[@]}"; do anfs_info "Rewrote $(anfs_display "$f")"; done
   (( ${#wrote[@]} == 0 )) || _vsm_commit "${wrote[@]}"
-  for r in ${left[@]+"${left[@]}"} ${hand[@]+"${hand[@]}"}; do
+  for r in "${left[@]}" "${hand[@]}"; do
     anfs_warn "rewrite by hand: ${VSM_R_SHOWN[r]}: ${shown[r]}"
   done
   (( ${#mine[@]} + ${#hand[@]} == 0 )) ||
@@ -1181,7 +1181,7 @@ cmd_secret_add() {
         [[ "$REPLY" == ok || "$REPLY" == unstamped ]] && cands+=("$v")
       done
     fi
-    for v in ${cands[@]+"${cands[@]}"}; do
+    for v in "${cands[@]}"; do
       _vsm_item_match "$v" "$want"
       while IFS= read -r line; do
         [[ -n "$line" ]] && found+=("$v") fline+=("$line")
@@ -1351,7 +1351,7 @@ cmd_secret_list() {
   # Every name the files declare (plain values too), and the definition that wins: the nearer
   # scope, then the first file (fnox's import order)
   local -A best=() bestf=()
-  for e in ${VSM_R_FILES[@]+"${VSM_R_FILES[@]}"}; do
+  for e in "${VSM_R_FILES[@]}"; do
     scope=${e%%$'\t'*} f=${e#*$'\t'}
     vsm_scope_rank "$f" "$scope"; rk=$REPLY
     while IFS= read -r n; do
@@ -1370,7 +1370,7 @@ cmd_secret_list() {
         status=shadowed
       else
         # The commands that get this name, as fnox's wrapper picks (fnox.sh's _fnox_wrap_run)
-        for c in ${VSM_WRAP_CMDS[@]+"${VSM_WRAP_CMDS[@]}"}; do
+        for c in "${VSM_WRAP_CMDS[@]}"; do
           vsm_cmd_prefix "$c"; pre=$REPLY
           if [[ "$name" == "${pre}__"* ]]; then
             var=${name#"${pre}__"}

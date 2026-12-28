@@ -58,7 +58,7 @@ _pim_visit() {
   pim_deployment "$a" || return 1
   local -a deps=()
   while IFS=$'\t' read -r key dep out; do [[ -z "$key" ]] || deps+=("$dep"); done < <(_pim_refs)
-  for dep in ${deps[@]+"${deps[@]}"}; do _pim_visit "$dep" || return 1; done
+  for dep in "${deps[@]}"; do _pim_visit "$dep" || return 1; done
   unset "_PIM_ON[$a]"
   _PIM_DONE[$a]=1
   PIM_ORDER+=("$a")
@@ -235,7 +235,7 @@ pim_plan_one() {
   pim_root_module > "$st/main.tf.new" && mv "$st/main.tf.new" "$st/main.tf"
   yq -p json -o json '.' <<< "$tfvars" > "$st/terraform.tfvars.json.new" && mv "$st/terraform.tfvars.json.new" "$st/terraform.tfvars.json"
   rm -f "$st/plan.tfplan"
-  _pim_record "$st" planning "$fprint" "${pending[*]:-}" ${refs_rec[@]+"${refs_rec[@]}"}
+  _pim_record "$st" planning "$fprint" "${pending[*]:-}" "${refs_rec[@]}"
 
   # init and validate: no credentials needed
   local log
@@ -258,7 +258,7 @@ pim_plan_one() {
 
   # the target's credentials and the sensitive inputs, for the plan
   local -a pairs=()
-  for f in ${PIM_T_CREDS[@]+"${PIM_T_CREDS[@]}"}; do pairs+=("$f" "${PIM_T_REFS[$f]}"); done
+  for f in "${PIM_T_CREDS[@]}"; do pairs+=("$f" "${PIM_T_REFS[$f]}"); done
   local i
   for (( i = 0; i < ${#secret_refs[@]}; i += 2 )); do
     key="${secret_refs[$i]}" v="${secret_refs[$((i + 1))]}"
@@ -267,14 +267,14 @@ pim_plan_one() {
     fi
     pairs+=("TF_VAR_$key" "$v")
   done
-  if ! pim_resolve ${pairs[@]+"${pairs[@]}"}; then
+  if ! pim_resolve "${pairs[@]}"; then
     _pim_status "$st" validated
     PIM_RESULT=validated
     PIM_DETAIL="$impl: root module and tfvars written, tofu init and validate passed; stopped before planning: ${PIM_UNRESOLVED[*]} did not resolve ($PIM_WHY)"
     PIM_ENV=()
     return 0
   fi
-  _pim_dep_secrets ${secret_refs[@]+"${secret_refs[@]}"}
+  _pim_dep_secrets "${secret_refs[@]}"
   if ! pim_tofu "$st" "$log" plan -input=false -out=plan.tfplan; then
     PIM_ENV=()
     _pim_status "$st" failed; _pim_fail "tofu plan failed (log: $(anfs_display "$log")): ${PIM_TAIL##*$'\n'}"; return 1
@@ -356,8 +356,8 @@ pim_apply_one() {
   pim_apply_ready "$addr" || return 1
   st="$PIM_D_STATE" rec="$PIM_D_STATE/record.yml"
   local -a pairs=()
-  for key in ${PIM_T_CREDS[@]+"${PIM_T_CREDS[@]}"}; do pairs+=("$key" "${PIM_T_REFS[$key]}"); done
-  if ! pim_resolve ${pairs[@]+"${pairs[@]}"}; then
+  for key in "${PIM_T_CREDS[@]}"; do pairs+=("$key" "${PIM_T_REFS[$key]}"); done
+  if ! pim_resolve "${pairs[@]}"; then
     PIM_RESULT=refused PIM_DETAIL="${PIM_UNRESOLVED[*]} did not resolve ($PIM_WHY)"
     PIM_ENV=()
     return 1

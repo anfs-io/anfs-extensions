@@ -175,7 +175,7 @@ _vsm_vault_providers() {
       continue
     fi
     vsm_vault_keys "$v"
-    if ! lines=$(vsm_call "${VSM_A_TYPE[j]}" provider "${VSM_A_ID[j]}" "$ttl" "$max" "${VSM_V_NAME[v]}" ${VSM_V_KEYS[@]+"${VSM_V_KEYS[@]}"} 2>/dev/null); then
+    if ! lines=$(vsm_call "${VSM_A_TYPE[j]}" provider "${VSM_A_ID[j]}" "$ttl" "$max" "${VSM_V_NAME[v]}" "${VSM_V_KEYS[@]}" 2>/dev/null); then
       printf '\n# %s: vault %s of %s has no provider: its %s keys are not in vaults.yml (vsm vault record %s)\n' \
         "$name" "${VSM_V_NAME[v]}" "${VSM_A_NAME[j]}" "${VSM_A_TYPE[j]}" "${VSM_V_NAME[v]}"
       continue

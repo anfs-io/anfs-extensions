@@ -229,7 +229,7 @@ _mx_windows() {
 _mx_window_of() {
   local id
   _mx_windows
-  for id in ${MX_WIN[@]+"${MX_WIN[@]}"}; do
+  for id in "${MX_WIN[@]}"; do
     [[ "${MX_WSPACE[$id]}" == "$1" ]] && { REPLY="$id"; return 0; }
   done
   REPLY=""
@@ -348,13 +348,13 @@ _mx_rows() {
   if (( $# )); then for s in "$@"; do picked[$s]=1; done; fi
   # the harness, from agm, of what tmux and wsm do not name
   for s in "$@"; do _mx_live "$s" || _mx_window_of "$s" || ! _mx_installed "$s" || ask+=("$s"); done
-  for id in ${MX_WIN[@]+"${MX_WIN[@]}"}; do
+  for id in "${MX_WIN[@]}"; do
     s="${MX_WSPACE[$id]}"
     { (( $# == 0 )) || [[ -n "${picked[$s]:-}" ]]; } || continue
     _mx_live "$s" || [[ -n "${MX_WHARN[$id]}" ]] || ask+=("$s")
   done
   (( ${#ask[@]} == 0 )) || _mx_harnesses "${ask[@]}"
-  for id in ${MX_WIN[@]+"${MX_WIN[@]}"}; do
+  for id in "${MX_WIN[@]}"; do
     s="${MX_WSPACE[$id]}"
     { (( $# == 0 )) || [[ -n "${picked[$s]:-}" ]]; } || continue
     _mx_row "$s" "$id"
@@ -425,7 +425,7 @@ _mx_argv() {
     MX_ARGV+=("${MX_H_CONT[@]}")
   fi
   read -r -a extra <<< "${MX_HARNESS_ARGS:-}"
-  MX_ARGV+=(${extra[@]+"${extra[@]}"} ${MX_PASS[@]+"${MX_PASS[@]}"})
+  MX_ARGV+=("${extra[@]}" "${MX_PASS[@]}")
 }
 
 # A command line as the window's shell reads it, each word quoted when it needs to be
@@ -446,21 +446,21 @@ cmd_create() {
     else sel+=("$a")
     fi
   done
-  _mx_selected ${sel[@]+"${sel[@]}"} || cli_usage_err "name the spaces: <org>/, <org>/<name>, --name or --root"
+  _mx_selected "${sel[@]}" || cli_usage_err "name the spaces: <org>/, <org>/<name>, --name or --root"
   _mx_need_tmux
-  _mx_select ${sel[@]+"${sel[@]}"}
+  _mx_select "${sel[@]}"
   _mx_windows
-  anfs_item_width ${MX_PICK[@]+"${MX_PICK[@]}"} ${!MX_NAMED[@]}
+  anfs_item_width "${MX_PICK[@]}" ${!MX_NAMED[@]}
   for s in "${MX_SPACES[@]}"; do
     [[ -n "${MX_NAMED[$s]:-}" ]] && ! _mx_installed "$s" || continue
     anfs_change "$s" skip refused "not installed (wsm install $s)"
     bad=$((bad + 1))
   done
   local -a ask=()
-  for s in ${MX_PICK[@]+"${MX_PICK[@]}"}; do _mx_window_of "$s" || _mx_live "$s" || ask+=("$s"); done
+  for s in "${MX_PICK[@]}"; do _mx_window_of "$s" || _mx_live "$s" || ask+=("$s"); done
   (( ${#ask[@]} == 0 )) || _mx_harnesses "${ask[@]}"
   local -A argv=() rcname=() harn=()
-  for s in ${MX_PICK[@]+"${MX_PICK[@]}"}; do
+  for s in "${MX_PICK[@]}"; do
     org="${s%%/*}"
     if _mx_window_of "$s"; then
       anfs_change "$s" keep - "its window is there: tmux ${MX_WSESS[$REPLY]}:${MX_WIDX[$REPLY]}"
@@ -492,7 +492,7 @@ cmd_create() {
   (( skipped == 0 )) || summary+=", skip $skipped (live)"
   (( bad == 0 )) || summary+=", refuse $bad"
   anfs_changes_plan "$summary"
-  for s in ${todo[@]+"${todo[@]}"}; do
+  for s in "${todo[@]}"; do
     org="${s%%/*}" dir="${MX_DIR[$s]}"
     if [[ -n "${MX_SESS[$org]:-}" ]]; then
       id=$(tmux new-window -d -P -F '#{window_id}' -t "=$org:" -n "$s" -c "$dir" </dev/null 2>/dev/null) || id=""
@@ -537,10 +537,10 @@ cmd_remove() {
   _mx_selected "$@" || cli_usage_err "name the spaces: <org>/, <org>/<name>, --name or --root"
   _mx_select "$@"
   _mx_windows
-  anfs_item_width ${MX_PICK[@]+"${MX_PICK[@]}"}
-  for s in ${MX_PICK[@]+"${MX_PICK[@]}"}; do
+  anfs_item_width "${MX_PICK[@]}"
+  for s in "${MX_PICK[@]}"; do
     local any=false
-    for id in ${MX_WIN[@]+"${MX_WIN[@]}"}; do
+    for id in "${MX_WIN[@]}"; do
       [[ "${MX_WSPACE[$id]}" == "$s" ]] || continue
       any=true
       ids+=("$id")

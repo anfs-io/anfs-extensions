@@ -324,7 +324,7 @@ _ssh_hosts() {
     for w in ${BASH_REMATCH[1]}; do
       w="${w/#\~/$HOME}"; [[ "$w" == /* ]] || w="$HOME/.ssh/$w"
       # shellcheck disable=SC2206 # the include's glob
-      more=($w); files+=(${more[@]+"${more[@]}"})
+      more=($w); files+=("${more[@]}")
     done
   done < "$HOME/.ssh/config"
   for f in "${files[@]}"; do
@@ -633,7 +633,7 @@ _new_name() {
   local w tries=0 n
   local -a words=() tried=()
   read -ra tried <<< "${CLAUDE_IMPORT_NAME_TRY:-}"
-  for w in ${tried[@]+"${tried[@]}"}; do [[ -e "$CLAUDE_IMPORT_IMPORTS/$w" ]] || { REPLY="$w"; return 0; }; done
+  for w in "${tried[@]}"; do [[ -e "$CLAUDE_IMPORT_IMPORTS/$w" ]] || { REPLY="$w"; return 0; }; done
   [[ -f "$ANFS_LIB_DIR/words" ]] || anfs_fail 69 "$ANFS_LIB_DIR/words: core's word list is missing: upgrade anfs, or give --name"
   mapfile -t words < <(grep -v '^#' "$ANFS_LIB_DIR/words")
   n=${#words[@]}
@@ -819,7 +819,7 @@ _plan() {
 # The plan's rows: refused ones only, when <only refused> is given; undo= on each when given
 _rows() {
   local r kind thing change status detail
-  for r in ${PLAN[@]+"${PLAN[@]}"}; do
+  for r in "${PLAN[@]}"; do
     IFS="$ANFS_US" read -r kind thing change status detail <<< "$r"
     [[ -z "${1:-}" || "$status" == refused ]] || continue
     local -a extra=(kind="$kind")
@@ -832,11 +832,11 @@ _rows() {
 _rows_width() {
   local r kind thing
   local -a things=()
-  for r in ${PLAN[@]+"${PLAN[@]}"}; do
+  for r in "${PLAN[@]}"; do
     IFS="$ANFS_US" read -r kind thing _ <<< "$r"
     things+=("$kind:$thing")
   done
-  anfs_item_width ${things[@]+"${things[@]}"}
+  anfs_item_width "${things[@]}"
 }
 
 # --- the undo record (generic) ------------------------------------------------------------------
@@ -886,7 +886,7 @@ _rehearsal_write() {
   mkdir -p "$REC"
   _kv_write "$REC/rehearsal" date "$(date '+%Y-%m-%d %H:%M')" result "$result" summary "$summary"
   : > "$REC/rehearsal.refused"
-  for r in ${PLAN[@]+"${PLAN[@]}"}; do
+  for r in "${PLAN[@]}"; do
     IFS="$ANFS_US" read -r kind thing change status detail <<< "$r"
     [[ "$status" != refused ]] || printf '%s\n' "$kind:$thing: $detail" >> "$REC/rehearsal.refused"
   done
@@ -993,7 +993,7 @@ cmd_create() {
         anfs_prompt multi "Which conversations?" "${all[*]}" "${choices[@]}"
         local -a picked=()
         mapfile -t picked <<< "$REPLY"
-        for id in ${picked[@]+"${picked[@]}"}; do
+        for id in "${picked[@]}"; do
           [[ "$id" != *[!a-zA-Z0-9-]* ]] || cli_usage_err "not a session id: $id"
         done
         # every one picked is all of them: none named, so a session started since is taken too
@@ -1186,7 +1186,7 @@ cmd_run() {
     anfs_quiet || printf '    %s\n' "$REPLY"
   done < <(_ran_sessions | LC_ALL=C sort)
   anfs_json_on || anfs_quiet || (( ${#ran_ids[@]} == 0 )) || echo
-  anfs_result import "$name" sessions[] "$(printf '%s\n' ${ran_ids[@]+"${ran_ids[@]}"})" memory? "${HAS_MEMORY:+true}" dir "$DDIR"
+  anfs_result import "$name" sessions[] "$(printf '%s\n' "${ran_ids[@]}")" memory? "${HAS_MEMORY:+true}" dir "$DDIR"
   local next
   if (( ${#ran_ids[@]} == 1 )); then _resume "$DDIR" "${ran_ids[0]}"; next="$REPLY"
   elif (( ${#ran_ids[@]} > 1 )); then next="claude-import show $name"
@@ -1258,7 +1258,7 @@ cmd_show() {
   _load "$1"
   _state "$REC"
   local status="$REPLY" sid sdate n f restored=0
-  local -a changed=(${CHANGED[@]+"${CHANGED[@]}"}) opts=()
+  local -a changed=("${CHANGED[@]}") opts=()
   anfs_field import "$1"
   anfs_field status "$status"
   anfs_field source "${PLANV[source]}"
@@ -1270,14 +1270,14 @@ cmd_show() {
   [[ "${PLANV[scan]:-}" == "${PLANV[from]}" ]] || opts+=("scan: ${PLANV[scan]}")
   [[ -n "${PLANV[handoff]:-}" ]] || opts+=("no handoff note")
   [[ -n "${PLANV[bootstrap]:-}" ]] || opts+=("no BOOTSTRAP.md")
-  anfs_items options ${opts[@]+"${opts[@]}"}
+  anfs_items options "${opts[@]}"
   anfs_field created "${PLANV[created]:-}"
   if [[ -f "$REC/rehearsal" ]]; then
     anfs_field rehearsed "${REHV[date]:-}"
     anfs_field rehearsal "${REHV[result]:-}" "${REHV[summary]:-}"
     local -a refused=()
     [[ ! -s "$REC/rehearsal.refused" ]] || mapfile -t refused < "$REC/rehearsal.refused"
-    anfs_items refused ${refused[@]+"${refused[@]}"}
+    anfs_items refused "${refused[@]}"
     [[ ! -f "$REC/preview.md" ]] || anfs_field --text "$(anfs_display "$REC/preview.md")" preview "$REC/preview.md"
   fi
   local -a lines=()
@@ -1298,14 +1298,14 @@ cmd_show() {
       _resume "$dir" "$sid"; lines+=("$REPLY")
     done < "$REC/rehearsal.sessions"
   fi
-  anfs_items resume ${lines[@]+"${lines[@]}"}
+  anfs_items resume "${lines[@]}"
   if [[ -f "$REC/ran" ]]; then
     for f in "$REC"/keep/*.path; do [[ ! -f "$f" ]] || restored=$((restored + 1)); done
     anfs_field added "$(grep -c . "$REC/created" || true)"
     anfs_field restored "$restored"
     local -a shown=()
-    for f in ${changed[@]+"${changed[@]}"}; do shown+=("$(anfs_display "$f")"); done
-    anfs_items changed ${shown[@]+"${shown[@]}"}
+    for f in "${changed[@]}"; do shown+=("$(anfs_display "$f")"); done
+    anfs_items changed "${shown[@]}"
   fi
   anfs_detail
 }
@@ -1338,11 +1338,11 @@ cmd_remove() {
     anfs_die_next "claude-import remove $later" "$later was imported after $name: take it back first"
   local f k
   _state "$REC"
-  local -a changed=(${CHANGED[@]+"${CHANGED[@]}"})
+  local -a changed=("${CHANGED[@]}")
   # each thing's files: added (removed now) and changed (restored)
   local -A removes=() restores=() lost=()
   local -a order=()
-  for f in ${changed[@]+"${changed[@]}"}; do _thing "$f"; lost[$REPLY]=1; done
+  for f in "${changed[@]}"; do _thing "$f"; lost[$REPLY]=1; done
   while IFS= read -r f; do
     [[ -n "$f" && -f "$f" ]] || continue
     _thing "$f"
@@ -1355,7 +1355,7 @@ cmd_remove() {
     [[ -n "${removes[$REPLY]+x}${restores[$REPLY]+x}" ]] || order+=("$REPLY")
     restores[$REPLY]=$(( ${restores[$REPLY]:-0} + 1 ))
   done
-  anfs_item_width ${order[@]+"${order[@]}"}
+  anfs_item_width "${order[@]}"
   anfs_note "taking back $name, imported ${RANV[date]:-} from ${PLANV[source]}:${RANV[from]:-}"
   local t change detail
   if (( ${#changed[@]} )) && [[ -z "$force" ]]; then
@@ -1367,7 +1367,7 @@ cmd_remove() {
     exit 1
   fi
   _undo_rows() {
-    for t in ${order[@]+"${order[@]}"}; do
+    for t in "${order[@]}"; do
       change=remove detail="${removes[$t]:-0} file(s) removed"
       if [[ -n "${restores[$t]:-}" ]]; then
         change=update detail="${restores[$t]} restored as it was${removes[$t]:+, ${removes[$t]} removed}"

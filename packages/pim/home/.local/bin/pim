@@ -165,16 +165,16 @@ cmd_blueprint_show() {
   anfs_field description "$PIM_C_DESC"
   anfs_field source "$PIM_SRC"
   anfs_field path "$PIM_DIR"
-  anfs_items --header category ${PIM_C_CATS[@]+"${PIM_C_CATS[@]}"}
+  anfs_items --header category "${PIM_C_CATS[@]}"
   while IFS= read -r impl; do
     [[ -n "$impl" ]] || continue
     anfs_entry provider "$impl" ""
   done < <(pim_impls "$PIM_DIR")
-  for k in ${PIM_C_IN[@]+"${PIM_C_IN[@]}"}; do
+  for k in "${PIM_C_IN[@]}"; do
     anfs_entry input "$k" "" required="${PIM_C_REQ[$k]:-false}" sensitive="${PIM_C_SENS[$k]:-false}" \
       path="${PIM_C_PATH[$k]:-false}" description="$(K="$k" yq -r '.inputs[strenv(K)].description // ""' "$PIM_DIR/blueprint.yml")"
   done
-  for k in ${PIM_C_OUT[@]+"${PIM_C_OUT[@]}"}; do
+  for k in "${PIM_C_OUT[@]}"; do
     anfs_entry output "$k" "" description="$(K="$k" yq -r '.outputs[strenv(K)].description // ""' "$PIM_DIR/blueprint.yml")"
   done
   anfs_detail
@@ -215,7 +215,7 @@ cmd_target_show() {
   anfs_field description "$PIM_T_DESC"
   anfs_field source "$PIM_T_SRC"
   anfs_field path "$PIM_T_FILE"
-  anfs_items credential ${PIM_T_CREDS[@]+"${PIM_T_CREDS[@]}"}
+  anfs_items credential "${PIM_T_CREDS[@]}"
   while IFS=$'\t' read -r k v; do [[ -z "$k" ]] || anfs_entry input "$k" "$v" value="$v"; done \
     < <(yq -p json -r 'to_entries[] | .key + "	" + (.value as $v | ($v | type) as $t | (select($t == "!!str") | $v) // ($v | to_json(0)))' <<< "$PIM_T_INPUTS")
   while IFS=$'\t' read -r k v; do [[ -z "$k" ]] || anfs_entry config "$k" "$v" value="$v"; done \

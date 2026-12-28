@@ -43,5 +43,5 @@ pim_resolve() {
 
 pim_env_names() {
   local e
-  for e in ${PIM_ENV[@]+"${PIM_ENV[@]}"}; do printf '%s\n' "${e%%=*}"; done
+  for e in "${PIM_ENV[@]}"; do printf '%s\n' "${e%%=*}"; done
 }

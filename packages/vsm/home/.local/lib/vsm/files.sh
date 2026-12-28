@@ -384,7 +384,7 @@ vsm_accounts_unignore() {
 # True when an account id is on the ignore list
 vsm_account_ignored() {
   local id
-  for id in ${VSM_A_IGNORE[@]+"${VSM_A_IGNORE[@]}"}; do [[ "$id" != "$1" ]] || return 0; done
+  for id in "${VSM_A_IGNORE[@]}"; do [[ "$id" != "$1" ]] || return 0; done
   return 1
 }
 

@@ -2326,7 +2326,7 @@ _ovm_validate() {
   _vocab_load "$root"
 
   local fnd
-  for fnd in ${V_FINDINGS[@]+"${V_FINDINGS[@]}"}; do
+  for fnd in "${V_FINDINGS[@]}"; do
     anfs_finding "$OVM_CONFIG" vault.yml warn "$fnd" file="$root/$OVM_CONFIG"
   done
   [[ ${#V_FINDINGS[@]} -gt 0 ]] || anfs_finding "$OVM_CONFIG" vault.yml ok "the vocabulary reads" file="$root/$OVM_CONFIG"
@@ -2490,7 +2490,7 @@ cmd_mint() {
       [[ -z "$id" ]] || count[$id]=1
     done < <(_doc_scan "$root" "$root")
     _ovm_scope_docs "$root" "$OV_SCOPE"
-    for f in ${OV_DOCS[@]+"${OV_DOCS[@]}"}; do
+    for f in "${OV_DOCS[@]}"; do
       [[ -n "$f" ]] || continue
       dump=$(_fm_block "$f" | _yaml_dump - 2>/dev/null) || continue
       [[ "$(head -c 4 -- "$f")" == "---"* ]] || continue
@@ -2499,7 +2499,7 @@ cmd_mint() {
       _ovm_closed "$f" || continue
       todo+=("$f")
     done
-    for f in ${todo[@]+"${todo[@]}"}; do
+    for f in "${todo[@]}"; do
       rel="${f#"$root"/}"
       if $dry; then anfs_item "$rel" "would mint" "an id"; n=$((n + 1)); continue; fi
       new=$(_new_id)

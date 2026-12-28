@@ -632,7 +632,7 @@ cmd_disk_prepare() {
     disk_or_pick ""
     target="$DISK_SPEC"
   fi
-  if dry; then prepare_plan "$target" "$size" "$force" ${opts[@]+"${opts[@]}"}; return; fi
+  if dry; then prepare_plan "$target" "$size" "$force" "${opts[@]}"; return; fi
 
   # A path that does not exist yet becomes a new (sparse) disk image
   if [[ ! -e "$target" ]]; then
@@ -658,7 +658,7 @@ cmd_disk_prepare() {
   ! $force || mode=-I
   if ! $new_image; then
     plan "ventoy disk prepare $target will:"
-    plan_install "$DISK" "$mode" ${opts[@]+"${opts[@]}"}
+    plan_install "$DISK" "$mode" "${opts[@]}"
     confirm_erase "$DISK"
   fi
   if ! printf 'y\ny\n' | ventoy2disk "$mode" "${opts[@]}" "$DISK"; then
@@ -1222,13 +1222,13 @@ copy_plan() {
     if [[ "$dest" == store: ]]; then
       local -A by_name=() taken=()
       local -a names=()
-      for rel in ${DISK_RELS[@]+"${DISK_RELS[@]}"}; do names+=("$(basename "$rel")"); done
+      for rel in "${DISK_RELS[@]}"; do names+=("$(basename "$rel")"); done
       if [[ ${#names[@]} -gt 0 ]]; then
         while IFS=$'\t' read -r name ref _; do
           [[ -n "${by_name[$name]:-}" ]] || by_name[$name]="$ref"
         done < <(anfs_iso_names_of "${names[@]}")
       fi
-      for rel in ${DISK_RELS[@]+"${DISK_RELS[@]}"}; do
+      for rel in "${DISK_RELS[@]}"; do
         name="$(basename "$rel")" ref="${by_name[$(basename "$rel")]:-}" file="$ANFS_ISO_HOME/$(basename "$rel")"
         if [[ -z "$ref" ]]; then
           if ${CLI_OPT[add]:-false}; then plan "  add      disk:$rel to the store as ${name%.*}, a catalog entry of your own (iso catalog create)"
@@ -1247,7 +1247,7 @@ copy_plan() {
       return "$rc"
     fi
     dir="$dest" root="$STICK_DIR"
-    local -a rels=(${DISK_RELS[@]+"${DISK_RELS[@]}"})
+    local -a rels=("${DISK_RELS[@]}")
   else
     resolve_store "$@"
     root="$ANFS_ISO_HOME"
@@ -1263,7 +1263,7 @@ copy_plan() {
   fi
   local -A seen=()
   local need=0 out
-  for rel in ${rels[@]+"${rels[@]}"}; do
+  for rel in "${rels[@]}"; do
     name="$(basename "$rel")"
     if [[ -n "${seen[$name]:-}" ]]; then plan "  skip     $rel: $name is ${seen[$name]} too"; rc=1; continue; fi
     seen[$name]="$rel"

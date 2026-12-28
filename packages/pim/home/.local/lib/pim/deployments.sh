@@ -62,7 +62,7 @@ pim_deployments_load() {
     done < <(_pim_space_repos)
     _PIM_DEPLOYMENTS=""
     local r
-    for r in ${rows[@]+"${rows[@]}"}; do
+    for r in "${rows[@]}"; do
       [[ -n "${bad[${r%%$'\t'*}]:-}" ]] || _PIM_DEPLOYMENTS+="$r"$'\n'
     done
     _PIM_DEPLOYMENTS=$(printf '%s' "$_PIM_DEPLOYMENTS" | sort)

@@ -30,7 +30,7 @@ pim_tofu() {
   printf '\n$ tofu %s  # %s\n' "$*" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$log"
   (
     local e
-    for e in ${PIM_ENV[@]+"${PIM_ENV[@]}"}; do export "${e%%=*}=${e#*=}"; done
+    for e in "${PIM_ENV[@]}"; do export "${e%%=*}=${e#*=}"; done
     export TF_IN_AUTOMATION=1 TF_INPUT=0
     export TF_PLUGIN_CACHE_DIR="${TF_PLUGIN_CACHE_DIR:-$PIM_CACHE_HOME/plugins}"
     mkdir -p "$TF_PLUGIN_CACHE_DIR"
