@@ -19,6 +19,10 @@ links:
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: fleet-extensions
+  # the state its commands name (anfs-gptfs Q8: every noun a kind): the API key it keeps in this
+  # machine's keychain; the login and its session are its top-level commands'
+  kinds:
+    - {name: bitwarden-apikeys, class: state, noun: apikey}
   vsm:
     backend: bitwarden
   # The oldest fnox that works with it: a provider with a collection (vsm's provider per vault)
@@ -27,7 +31,7 @@ meta:
   fnox:
     min: 1.53.0
 # anfs setup's step (install.sh): only declared, so `anfs setup --collect` asks it; applying it
-# is still a stub (out of vsm/05's scope: bitwarden login, apikey set and unlock do it by hand).
+# is still a stub (out of vsm/05's scope: bitwarden login, apikey update and unlock do it by hand).
 # What a question says is for a newcomer (core's skills/anfs-tool, "Onboarding text")
 onboard:
   offer: "Bitwarden, for the passwords and keys your tools use"

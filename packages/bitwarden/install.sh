@@ -2,9 +2,9 @@
 #
 # anfs/bitwarden's hooks. post_install writes fnox's side of the session (imports.d/bitwarden.toml:
 # the keychain provider and the config secret BW_SESSION) and the session agent's service
-# (lib/anfs/service.sh: io.anfs.bitwarden, anfs-bitwarden.service; `bitwarden agent`), and loads it.
+# (lib/anfs/service.sh: io.anfs.bitwarden, anfs-bitwarden.service; `bitwarden __agent`), and loads it.
 # post_remove ends the session (bitwarden lock's steps), then unloads and deletes both. The API key
-# kept in the keychain stays: bitwarden apikey rm forgets it.
+# kept in the keychain stays: bitwarden apikey remove forgets it.
 #
 # The package's own library is sourced from this checkout, not from ~/.local/lib (post_remove runs
 # after the unstow); core's is the one this run loaded (ppm's ANFS_LIB_DIR).
@@ -43,7 +43,7 @@ post_remove() {
 # --- anfs setup (the contract: anfs/ppm's lib/ppm/onboard.sh) ---------------------------------
 #   bitwarden   your login (email; unattended: the API key) and the shared folder vsm uses as its
 #               vault. Declared, so `anfs setup --collect` asks it; applying it is still a stub
-#               (vsm/05 left it out: bitwarden login, bitwarden apikey set and bitwarden unlock do
+#               (vsm/05 left it out: bitwarden login, bitwarden apikey update and bitwarden unlock do
 #               it by hand). It runs no bw and writes nothing.
 
 onboard_bitwarden_detect() {

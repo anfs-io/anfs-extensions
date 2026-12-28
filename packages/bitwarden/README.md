@@ -22,6 +22,11 @@ bitwarden lock                      # when done; else it ends at its timeout, lo
 
 Later sessions: `bitwarden unlock` (bw asks the master password, once a session).
 
+`unlock`, `lock`, `login`, `logout` and `apikey update|remove` print what they do as rows
+(THING CHANGE STATUS DETAIL: `login:<profile>`, `session:<profile>`, `apikey`), then a summary and
+a `next:`; `-n` prints the plan, the same rows, and changes nothing: bw asks nothing, and a plan
+never reads the keychain. Under `--json` the rows are JSON Lines, with a `{"result":{...}}`.
+
 ## The session
 
 `bitwarden unlock` runs `bw unlock --raw`: bw itself asks the master password, which is never
@@ -43,7 +48,7 @@ It ends:
   with `locked` (fnox has no delete), the record removed, `fnox daemon clear`;
 - at its timeout, `BITWARDEN_SESSION_TTL` (default `12h`, 1Password's CLI limit; `none`: until
   lock): the agent locks it, and whatever reads it treats one past its end as locked, and locks it;
-- at logout and restart: the agent (`bitwarden agent`, the service `io.anfs.bitwarden` on macOS,
+- at logout and restart: the agent (`bitwarden __agent`, the service `io.anfs.bitwarden` on macOS,
   `anfs-bitwarden.service` on Linux, written and loaded on install) locks when it is stopped
   (logout, shutdown) and, starting (login), locks a session left from before. The record keeps
   the boot it was made in (macOS `kern.boottime`, Linux's `boot_id`): one from another boot reads
@@ -57,11 +62,11 @@ One session at a time: fnox reads one `BW_SESSION`, so unlocking another profile
 
 ## The API key
 
-`bitwarden apikey set --client-id user.<uuid>` keeps the personal API key (Settings, Security,
+`bitwarden apikey update --client-id user.<uuid>` keeps the personal API key (Settings, Security,
 Keys) in the keychain, the secret asked hidden or read from stdin. `bitwarden login --apikey` logs
 in with it, giving it to bw's environment only: no 2FA, and the vault stays locked
 (`bitwarden unlock` next). It never unlocks: the master password is still typed once a session.
-`bitwarden apikey rm` forgets it.
+`bitwarden apikey remove` forgets it.
 
 ## Accounts and vaults
 
@@ -100,7 +105,7 @@ ppm upgrade fnox`.
 
 `anfs setup --collect` asks the step's questions (email; unattended, then the API key's id and
 secret, hidden and never written to the answers file; the shared folder). Applying the step is
-still a stub (not in vsm/05): `bitwarden login`, `bitwarden apikey set` and `bitwarden unlock`
+still a stub (not in vsm/05): `bitwarden login`, `bitwarden apikey update` and `bitwarden unlock`
 do it by hand.
 
 ## Tests

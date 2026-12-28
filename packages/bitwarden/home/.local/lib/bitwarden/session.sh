@@ -12,7 +12,7 @@
 # through its keychain provider (the config secret BW_SESSION, imports.d/bitwarden.toml), and so
 # does vsm's plugin. Beside it, in $XDG_STATE_HOME/bitwarden/session (no secret): the profile it
 # unlocks, when it was made, when it ends and the boot it was made in. It ends at `bitwarden lock`,
-# at its timeout, at logout and at a restart (the agent, `bitwarden agent`); what reads it treats a
+# at its timeout, at logout and at a restart (the agent, `bitwarden __agent`); what reads it treats a
 # session past its end, or from another boot, as none.
 #
 # The keychain is reached through fnox's keychain provider (a private config in
@@ -288,7 +288,7 @@ bitwarden_seconds() {
   REPLY=$n
 }
 
-# The session agent's service (core's lib/anfs/service.sh): `bitwarden agent`, from login to
+# The session agent's service (core's lib/anfs/service.sh): `bitwarden __agent`, from login to
 # logout. Fills the array BITWARDEN_SVC; its argv in BITWARDEN_SVC_ARGV.
 bitwarden_service_spec() {
   declare -gA BITWARDEN_SVC=(
@@ -298,5 +298,5 @@ bitwarden_service_spec() {
     [by]=anfs/bitwarden
     [log]="${XDG_STATE_HOME:-$HOME/.local/state}/bitwarden/agent.log"
   )
-  BITWARDEN_SVC_ARGV=("$HOME/.local/bin/bitwarden" agent)
+  BITWARDEN_SVC_ARGV=("$HOME/.local/bin/bitwarden" __agent)
 }

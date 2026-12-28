@@ -149,6 +149,20 @@ widest() { local l w=0; while IFS= read -r l; do (( ${#l} <= w )) || w=${#l}; do
 # A login for profile <p> (default: default), as `bw login` leaves it: locked
 logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
 
+# A row of an action's plan or run (log.sh's anfs_change: THING CHANGE STATUS DETAIL) in $output:
+# has_row <thing> <change> <status> [<detail, a glob>]
+has_row() {
+  local line t c st d
+  while IFS= read -r line; do
+    read -r t c st d <<< "$line" || true
+    # shellcheck disable=SC2053 # the detail is a glob
+    [[ "$t" == "$1" && "$c" == "$2" && "$st" == "$3" && ( -z "${4:-}" || "$d" == $4 ) ]] && return 0
+  done <<< "$output"
+  echo "no row: $*" >&2
+  echo "$output" >&2
+  return 1
+}
+
 @test "help: bare, -h and --help, within 80 columns; settings in --help" {
   run "$TOOL"
   [ "$status" -eq 0 ]
@@ -162,6 +176,14 @@ logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
   [[ "$output" == *"BITWARDEN_SESSION_TTL"* ]]
   run "$TOOL" frobnicate
   [ "$status" -eq 64 ]
+  # agent is gone: plumbing now (__agent), not in the help; apikey's verbs are update and remove,
+  # typed set and rm too (their short forms)
+  run "$TOOL" agent </dev/null
+  [ "$status" -eq 64 ]
+  run "$TOOL" help
+  [[ "$output" != *"__agent"* && "$output" == *"apikey"* ]]
+  run "$TOOL" apikey --help
+  [[ "$output" == *"update"* && "$output" == *"remove"* ]]
 }
 
 @test "status: logged out, locked; --json's keys; the agent's state; no bw call with a session" {
@@ -217,11 +239,20 @@ logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
   [ "$status" -eq 77 ]
   ANFS_TEST_TERMINAL=1 run "$TOOL" unlock </dev/null
   [ "$status" -eq 1 ]
-  [[ "$output" == *"not logged in"* && "$output" == *"next: bitwarden login"* ]]
+  has_row session:default create refused "not logged in to Bitwarden (profile default)"
+  [[ "$output" == *"next: bitwarden login"* ]]
   logged_in
+  # -n: the plan, no terminal needed, bw asked nothing
+  run "$TOOL" unlock -n </dev/null
+  [ "$status" -eq 0 ]
+  has_row session:default create plan "ada@example.com, bw asking your master password; kept in the keychain for 12h*"
+  [[ "$output" == *"Would unlock ada@example.com; nothing is changed (-n)"* ]]
+  not grep -q 'bw unlock' "$BWT/bw.log"
+  [ ! -e "$KC/BW_SESSION" ]
   ANFS_TEST_TERMINAL=1 run "$TOOL" unlock </dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Unlocked ada@example.com until "* ]]
+  has_row session:default create done "ada@example.com, kept in the keychain until *"
+  [[ "$output" == *"Unlocked ada@example.com"*"next: bitwarden status"* ]]
   [[ "$output" == *"the agent that ends it at its timeout is not installed"* ]]
   local sess
   sess=$(< "$BWT/session-default")
@@ -244,6 +275,7 @@ logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
   touch "$BWT/fail-unlock"
   ANFS_TEST_TERMINAL=1 run "$TOOL" unlock </dev/null
   [ "$status" -eq 1 ]
+  has_row session:default create failed "bw did not unlock"
   [ "$(< "$KC/BW_SESSION")" = locked ]
   [ ! -e "$REC" ]
 }
@@ -258,7 +290,7 @@ logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
   until=$(sed -n 's/^until=//p' "$REC")
   (( until >= now + 1800 && until <= now + 1810 ))
   BITWARDEN_SESSION_TTL=none ANFS_TEST_TERMINAL=1 run "$TOOL" unlock </dev/null
-  [[ "$output" == *"until bitwarden lock (BITWARDEN_SESSION_TTL=none)"* ]]
+  has_row session:default create done "ada@example.com, kept in the keychain until bitwarden lock (BITWARDEN_SESSION_TTL=none)"
   grep -qx 'until=0' "$REC"
   BITWARDEN_SESSION_TTL=soon ANFS_TEST_TERMINAL=1 run "$TOOL" unlock </dev/null
   [ "$status" -ne 0 ]
@@ -268,8 +300,15 @@ logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
 @test "lock: bw lock, the keychain's entry ended, the record gone, fnox's daemon cleared; again is fine" {
   logged_in
   ANFS_TEST_TERMINAL=1 "$TOOL" unlock </dev/null
+  run "$TOOL" lock -n
+  [ "$status" -eq 0 ]
+  has_row session:default remove plan "ended (bw lock), the keychain's copy and fnox's cache cleared"
+  [ -e "$REC" ]
+  [ "$(< "$KC/BW_SESSION")" != locked ]
   run "$TOOL" lock
   [ "$status" -eq 0 ]
+  has_row session:default remove done "ended (bw lock)*"
+  [[ "$output" == *"next: bitwarden unlock"* ]]
   [ "$(< "$KC/BW_SESSION")" = locked ]
   [ ! -e "$REC" ]
   [ ! -e "$BWT/session-default" ]
@@ -278,6 +317,9 @@ logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
   [[ "$output" == *"State: locked"* ]]
   run "$TOOL" lock
   [ "$status" -eq 0 ]
+  has_row session:default remove done "*: none was recorded here"
+  run "$TOOL" lock --json
+  [[ "$output" == *'"change":"remove","status":"done"'* && "$output" == *'{"result":{"state":"locked"}}'* ]]
 }
 
 @test "a session past its end, or from another boot, is ended by whatever reads it" {
@@ -296,12 +338,12 @@ logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
 @test "the agent: starting, it ends a session from before; then one at its timeout; stopped, it locks" {
   logged_in
   ANFS_TEST_TERMINAL=1 "$TOOL" unlock </dev/null
-  BITWARDEN_AGENT_TICK=0 BITWARDEN_AGENT_ONCE=1 run "$TOOL" agent
+  BITWARDEN_AGENT_TICK=0 BITWARDEN_AGENT_ONCE=1 run "$TOOL" __agent
   [ "$status" -eq 0 ]
   [[ "$output" == *"a session from before this agent started: locked"* ]]
   [ ! -e "$REC" ]
   # running: a session made after it started, at its timeout
-  BITWARDEN_AGENT_TICK=1 "$TOOL" agent > "$T/agent.out" 2>&1 &
+  BITWARDEN_AGENT_TICK=1 "$TOOL" __agent > "$T/agent.out" 2>&1 &
   local pid=$!
   sleep 1
   BITWARDEN_SESSION_TTL=1s ANFS_TEST_TERMINAL=1 "$TOOL" unlock </dev/null
@@ -320,49 +362,84 @@ logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
 @test "login: at a terminal, bw's own login, the session kept as unlock keeps it; a server first; logged in already is said" {
   run "$TOOL" login </dev/null
   [ "$status" -eq 77 ]
+  BITWARDEN_SERVER=https://vault.example.com run "$TOOL" login -n ada@example.com </dev/null
+  [ "$status" -eq 0 ]
+  has_row login:default create plan "ada@example.com, bw asking your master password and 2FA on vault.example.com"
+  has_row session:default create plan "kept in the keychain for 12h*"
+  [ ! -s "$BWT/bw.log" ] || not grep -q 'login\|config' "$BWT/bw.log"
   BITWARDEN_SERVER=https://vault.example.com ANFS_TEST_TERMINAL=1 run "$TOOL" login ada@example.com </dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Logged in and unlocked ada@example.com until "* ]]
+  has_row login:default create done "ada@example.com on vault.example.com"
+  has_row session:default create done "kept in the keychain until *"
+  [[ "$output" == *"Logged in and unlocked ada@example.com"* ]]
   grep -qx 'bw --nointeraction config server https://vault.example.com' "$BWT/bw.log"
   grep -qx 'bw login ada@example.com --raw' "$BWT/bw.log"
   [ "$(< "$KC/BW_SESSION")" = sess-default-login ]
   ANFS_TEST_TERMINAL=1 run "$TOOL" login </dev/null
-  [[ "$output" == *"Logged in already: ada@example.com"* ]]
+  [ "$status" -eq 0 ]
+  has_row login:default keep done "ada@example.com, logged in already (unlocked)"
 }
 
-@test "apikey set: the secret from stdin, kept in the keychain only; login --apikey gives it to bw's environment only" {
+@test "apikey update: the secret from stdin, kept in the keychain only; login --apikey gives it to bw's environment only" {
   run "$TOOL" login --apikey
   [ "$status" -eq 1 ]
-  [[ "$output" == *"next: bitwarden apikey set"* ]]
-  run "$TOOL" apikey set
+  [[ "$output" == *"next: bitwarden apikey update"* ]]
+  run "$TOOL" apikey update
   [ "$status" -eq 64 ]
-  run bash -c 'printf "%s" "cs-SECRET7" | "$1" apikey set --client-id user.0f3a-12' _ "$TOOL"
+  run "$TOOL" apikey remove
   [ "$status" -eq 0 ]
+  has_row apikey remove done
+  run bash -c 'printf "%s" "cs-SECRET7" | "$1" apikey update --client-id user.0f3a-12' _ "$TOOL"
+  [ "$status" -eq 0 ]
+  has_row apikey create done "user.0f3a-12, kept in this machine's keychain*"
+  not grep -q SECRET7 <<< "$output"
   [ "$(< "$KC/BW_CLIENTID")" = user.0f3a-12 ]
   [ "$(< "$KC/BW_CLIENTSECRET")" = cs-SECRET7 ]
   not grep -rq SECRET7 "$HOME"
   run "$TOOL" status
   [[ "$output" == *"API key: kept"* ]]
+  run "$TOOL" login --apikey -n
+  [ "$status" -eq 0 ]
+  has_row login:default create plan "with the API key in the keychain; left locked"
+  not grep -q 'login --apikey' "$BWT/bw.log"
   run "$TOOL" login --apikey
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Logged in as apikey@example.com with the API key; locked: bitwarden unlock"* ]]
+  has_row login:default create done "apikey@example.com, with the API key; locked"
+  [[ "$output" == *"Logged in as apikey@example.com"*"next: bitwarden unlock"* ]]
   grep -A1 -x 'bw --nointeraction login --apikey' "$BWT/bw.log" | grep -q 'clientid=set secret=set'
   not grep -q SECRET7 "$BWT/bw.log"
+  run "$TOOL" apikey remove -n
+  [ "$status" -eq 0 ]
+  has_row apikey remove plan "its keychain entries ended, if it is kept here"
+  [ "$(< "$KC/BW_CLIENTID")" = user.0f3a-12 ]
+  run bash -c 'printf "%s" "cs-SECRET9" | "$1" apikey update --client-id user.0f3a-13' _ "$TOOL"
+  has_row apikey update done "user.0f3a-13, kept*"
   run "$TOOL" apikey rm
   [ "$status" -eq 0 ]
+  has_row apikey remove done "its keychain entries ended"
   run "$TOOL" status
   [[ "$output" == *"API key: none"* ]]
-  run bash -c 'printf "x" | "$1" apikey set --client-id 0f3a' _ "$TOOL"
+  run bash -c 'printf "x" | "$1" apikey update --client-id 0f3a' _ "$TOOL"
   [ "$status" -eq 64 ]
 }
 
 @test "logout: the session ended, then bw logout" {
   logged_in
   ANFS_TEST_TERMINAL=1 "$TOOL" unlock </dev/null
+  run "$TOOL" logout -n
+  [ "$status" -eq 0 ]
+  has_row session:default remove plan
+  has_row login:default remove plan "ada@example.com (bw logout)"
+  [ -e "$REC" ] && [ -e "$BWT/login-default" ]
   run "$TOOL" logout
   [ "$status" -eq 0 ]
+  has_row session:default remove done
+  has_row login:default remove done "ada@example.com (bw logout)"
   [ ! -e "$REC" ]
   [ ! -e "$BWT/login-default" ]
+  run "$TOOL" logout
+  [ "$status" -eq 0 ]
+  has_row login:default keep done "not logged in"
   run "$TOOL" status
   [[ "$output" == *"State: logged out"* ]]
 }
@@ -374,7 +451,8 @@ logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
   ANFS_TEST_TERMINAL=1 "$TOOL" unlock </dev/null
   ANFS_TEST_TERMINAL=1 run "$TOOL" unlock --profile work </dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Unlocked bob@example.com"* ]]
+  has_row session:default remove done "*: fnox reads one"
+  has_row session:work create done "bob@example.com, kept*"
   grep -qx 'profile=work' "$REC"
   [ ! -e "$BWT/session-default" ]
   run "$TOOL" status --profile work
@@ -392,7 +470,7 @@ logged_in() { echo "${2:-ada@example.com}" > "$BWT/login-${1:-default}"; }
   [ "$status" -eq 0 ]
   local unit="$XDG_CONFIG_HOME/systemd/user/anfs-bitwarden.service"
   [ -f "$unit" ]
-  grep -q "^ExecStart=.*$HOME/.local/bin/bitwarden.* agent" "$unit"
+  grep -q "^ExecStart=.*$HOME/.local/bin/bitwarden.* __agent" "$unit"
   [ -f "$XDG_STATE_HOME/fnox/imports.d/bitwarden.toml" ]
   grep -q 'enable.*anfs-bitwarden.service\|start.*anfs-bitwarden.service' "$BWT/systemctl.log"
   touch "$BWT/agent-running"
