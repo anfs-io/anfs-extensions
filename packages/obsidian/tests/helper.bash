@@ -118,11 +118,11 @@ plugin_at() {
 
 ovm() { "$OVM" "$@"; }
 
-# vrun [args...]: `run ovm vault validate`, its rows (the validate group's THING RULE STATUS DETAIL)
+# vrun [args...]: `run ovm validate`, its rows (the validate group's THING RULE STATUS DETAIL)
 # read back as "<thing>: <detail>" a line for each not ok, then "<n> document(s), <m> finding(s)";
 # $status is validate's
 vrun() {
-  run ovm vault validate "$@"
+  run ovm validate "$@"
   output=$(awk -F'\t' '$3 != "ok" && $2 != "documents" { print $1 ": " $4; n++ }
     $2 == "documents" { d = $4; sub(/ read$/, "", d) } END { print (d == "" ? "0 document(s)" : d) ", " n + 0 " finding(s)" }' <<< "$output")
   mapfile -t lines <<< "$output"
@@ -172,4 +172,16 @@ file() {
 # A document with frontmatter: <path relative to ~> <id> <type> [title]
 doc() {
   file "$1" "---\nid: $2\ntype: $3\ntitle: \"${4:-A title}\"\n---\n\n# Body of $2\n"
+}
+
+# row <thing> <change> <status> [detail prefix]: $output has the row (log.sh's plan shape: THING
+# CHANGE STATUS DETAIL, a line each, the columns spaced)
+row() {
+  local l
+  for l in "${lines[@]}"; do
+    [[ "$l" =~ ^"$1"[[:space:]]+"$2"[[:space:]]+"$3"([[:space:]]+(.*))?$ ]] || continue
+    [[ -z "${4:-}" || "${BASH_REMATCH[2]}" == "$4"* ]] && return 0
+  done
+  echo "no row: $* in:"$'\n'"$output" >&2
+  return 1
 }

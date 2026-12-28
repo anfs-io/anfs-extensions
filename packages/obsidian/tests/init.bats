@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # ovm init makes a vault workflow ready: the pinned plugins placed as files (downloaded once into
-# the cache, sha256-checked), their settings and our templates copied into a fresh vault. ovm sync
-# places the missing plugins, ovm update brings them to the pins (psm's convention). curl is the
+# the cache, sha256-checked), their settings and our templates copied into a fresh vault. ovm apply
+# places the missing plugins, ovm upgrade brings them to the pins (psm's convention). curl is the
 # helper's stub, serving fixture releases; the pins are the helper's fixture plugins.yml beside
 # the package's real vault/ skeleton.
 
@@ -30,15 +30,15 @@ served() {
 curl_calls() { grep -c . "$CURL_LOG" || true; }
 
 @test "new places the skeleton, the three plugins and enables them, and says the two clicks and the warning" {
-  run ovm new notes
+  run ovm create notes
   [ "$status" -eq 0 ]
-  [[ "${lines[0]}" == "initialized vault notes ("*") at ~/.local/share/anfs/tools/ovm/vaults/notes" ]]
+  row notes/vault.yml create done "vault at ~/.local/share/anfs/tools/ovm/vaults/notes, its id: "
   local v="$VAULTS/notes" f id a
   [ -f "$v/vault.yml" ]
   for f in "${SKELETON[@]}"; do cmp "$SHIPPED/$f" "$v/$f"; done
   for id in "${PINS[@]}"; do
     for a in main.js manifest.json styles.css; do cmp "$(served "$id" "$a")" "$v/.obsidian/plugins/$id/$a"; done
-    [[ "$output" == *"placed $id 1.0.0"* ]]
+    row "notes/$id" create done "1.0.0"
   done
   run yq -p json -o tsv '.' "$v/.obsidian/community-plugins.json"
   [ "$output" = "templater-obsidian	obsidian-shellcommands	obsidian-meta-bind-plugin" ]
@@ -54,7 +54,7 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
 }
 
 @test "settings and templates only into a fresh vault: edited ones survive, a deleted one never comes back" {
-  ovm new notes >/dev/null
+  ovm create notes >/dev/null
   local v="$VAULTS/notes"
   printf 'mine\n' > "$v/_templates/note.md"
   printf '{"templates_folder": "Mine"}\n' > "$v/.obsidian/plugins/templater-obsidian/data.json"
@@ -65,10 +65,10 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
   [ "$(cat "$v/_templates/note.md")" = mine ]
   [ "$(cat "$v/.obsidian/plugins/templater-obsidian/data.json")" = '{"templates_folder": "Mine"}' ]
   [ ! -e "$v/_templates/task-list.md" ] && [ ! -e "$v/.obsidian/plugins/obsidian-meta-bind-plugin/data.json" ]
-  [[ "$output" == *"settings and templates: not copied (.obsidian/ is there"* ]]
-  [[ "$output" != *"copied _"* && "$output" != *"copied ."* && "$output" != *placed* ]]
-  [[ "$output" == *"templater-obsidian 1.0.0 is there"* ]]
-  run ovm sync notes
+  row notes/.obsidian skip done "settings and templates not copied: .obsidian/ is there"
+  not grep -q ' create ' <<< "$output"
+  row notes/templater-obsidian keep done "1.0.0: it is there, at the pin"
+  run ovm apply notes
   [ "$status" -eq 0 ]
   [ ! -e "$v/_templates/task-list.md" ]
   [ "$(curl_calls)" -eq 0 ]
@@ -80,16 +80,17 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
   [ -f "$VAULTS/old/.obsidian/plugins/templater-obsidian/main.js" ]
 }
 
-@test "sync places the missing plugins and enables them in every vault, or those named; touches nothing there" {
-  ovm new a --no-plugins >/dev/null
-  ovm new b --no-plugins >/dev/null
+@test "apply places the missing plugins and enables them in every vault, or those named; touches nothing there" {
+  ovm create a --no-plugins >/dev/null
+  ovm create b --no-plugins >/dev/null
   plugin_at a templater-obsidian 0.9.0
   printf '{"mine": true}\n' > "$VAULTS/a/.obsidian/plugins/templater-obsidian/data.json"
   cp "$VAULTS/a/vault.yml" "$BATS_TEST_TMPDIR/vault.yml"
-  run ovm sync a
+  run ovm apply a
   [ "$status" -eq 0 ]
-  [[ "$output" == *"templater-obsidian 0.9.0 is there: left as it is (the pin is 1.0.0; ovm update brings an older one to it)"* ]]
-  [[ "$output" == *"placed obsidian-shellcommands 1.0.0"* && "$output" == *"placed obsidian-meta-bind-plugin 1.0.0"* ]]
+  row a/templater-obsidian keep done "0.9.0: it is there, left as it is (the pin is 1.0.0; ovm upgrade brings an older one to it)"
+  row a/obsidian-shellcommands create done 1.0.0
+  row a/obsidian-meta-bind-plugin create done 1.0.0
   grep -q 0.9.0 "$VAULTS/a/.obsidian/plugins/templater-obsidian/main.js"
   [ "$(cat "$VAULTS/a/.obsidian/plugins/templater-obsidian/data.json")" = '{"mine": true}' ]
   cmp "$VAULTS/a/vault.yml" "$BATS_TEST_TMPDIR/vault.yml"
@@ -97,11 +98,12 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
   [ "$output" = "obsidian-shellcommands	obsidian-meta-bind-plugin" ]
   [ -z "$(find "$VAULTS/b" -name main.js)" ]
   # No vault named: every vault
-  run ovm sync --json
+  run ovm apply --json
   [ "$status" -eq 0 ]
-  [ "$(yq -p json -r '.[] | .vault + ":" + (.placed | join(","))' <<< "$output" | tr '\n' ' ')" = "a: b:templater-obsidian,obsidian-shellcommands,obsidian-meta-bind-plugin " ]
+  [ "$(jq -r 'select(.change == "create" and .status == "done") | .item' <<< "$output" | tr '\n' ' ')" = "b/templater-obsidian b/obsidian-shellcommands b/obsidian-meta-bind-plugin b/.obsidian/community-plugins.json " ]
+  [[ "$(jq -r 'select(has("summary")) | .summary' <<< "$output")" == "3 plugin(s) placed, 3 kept, in 2 vault(s)"* ]]
   [ -f "$VAULTS/b/.obsidian/plugins/obsidian-meta-bind-plugin/main.js" ]
-  run ovm sync nope
+  run ovm apply nope
   [ "$status" -eq 1 ]
 }
 
@@ -123,7 +125,7 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
   printf '{"not": "a list"' > "$VAULTS/b/.obsidian/community-plugins.json"
   run ovm init "$VAULTS/b"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"community-plugins.json is not a JSON array of plugin ids: not written"* ]]
+  row b/.obsidian/community-plugins.json update refused "not a JSON array of plugin ids: add "
   [ "$(cat "$VAULTS/b/.obsidian/community-plugins.json")" = '{"not": "a list"' ]
   # The plugins are placed all the same
   [ -f "$VAULTS/b/.obsidian/plugins/templater-obsidian/main.js" ]
@@ -136,58 +138,58 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
   plugin_at v obsidian-shellcommands 2.0.0
   run ovm init "$VAULTS/v"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"templater-obsidian 0.9.0 is there: left as it is (the pin is 1.0.0"* ]]
-  [[ "$output" == *"placed obsidian-meta-bind-plugin 1.0.0"* ]]
+  row v/templater-obsidian keep done "0.9.0: it is there, left as it is (the pin is 1.0.0"
+  row v/obsidian-meta-bind-plugin create done 1.0.0
   grep -q 0.9.0 "$VAULTS/v/.obsidian/plugins/templater-obsidian/main.js"
   [ "$(cat "$VAULTS/v/.obsidian/plugins/templater-obsidian/data.json")" = '{"mine": true}' ]
 
   local cp="$VAULTS/v/.obsidian/community-plugins.json" before a
   before=$(cat "$cp")
   rm -r "$VAULTS/v/.obsidian/plugins/obsidian-meta-bind-plugin"
-  run ovm update v
+  run ovm upgrade v
   [ "$status" -eq 0 ]
   for a in main.js manifest.json styles.css; do
     cmp "$(served templater-obsidian "$a")" "$VAULTS/v/.obsidian/plugins/templater-obsidian/$a"
   done
-  [[ "$output" == *"updated templater-obsidian 0.9.0 -> 1.0.0"* ]]
+  row v/templater-obsidian update done "0.9.0 -> 1.0.0"
   [[ "$output" == *"Reload app without saving"* ]]
   [ "$(cat "$VAULTS/v/.obsidian/plugins/templater-obsidian/data.json")" = '{"mine": true}' ]
-  [[ "$output" == *"obsidian-shellcommands 2.0.0 is newer than the pin (1.0.0): left as it is"* ]]
+  row v/obsidian-shellcommands keep done "2.0.0: newer than the pin (1.0.0), left as it is"
   grep -q 2.0.0 "$VAULTS/v/.obsidian/plugins/obsidian-shellcommands/main.js"
-  [[ "$output" == *"obsidian-meta-bind-plugin is not in this vault: ovm sync places it"* ]]
+  row v/obsidian-meta-bind-plugin skip done "not in this vault (ovm apply places it)"
   [ ! -e "$VAULTS/v/.obsidian/plugins/obsidian-meta-bind-plugin" ]
   # Nothing else is touched
   [ "$(cat "$cp")" = "$before" ]
   [ ! -e "$VAULTS/v/_templates/note.md" ]
   # At the pin: nothing to do; no vault named: every vault
-  ovm new w --no-plugins >/dev/null
+  ovm create w --no-plugins >/dev/null
   plugin_at w templater-obsidian 0.5.0
-  run ovm update
+  run ovm upgrade
   [ "$status" -eq 0 ]
-  [[ "$output" == *"templater-obsidian 1.0.0 is at the pin"* ]]
-  [[ "$output" == *"updated templater-obsidian 0.5.0 -> 1.0.0"* ]]
+  row v/templater-obsidian keep done "1.0.0: at the pin"
+  row w/templater-obsidian update done "0.5.0 -> 1.0.0"
   # The command line: init has no --update; update needs a vault
   run ovm init --update "$VAULTS/v"
   [ "$status" -eq 64 ]
   mkdir "$VAULTS/plain"
-  run ovm update plain
+  run ovm upgrade plain
   [ "$status" -eq 3 ]
   [ ! -e "$VAULTS/plain/vault.yml" ]
 }
 
 @test "the cache: a second vault downloads nothing, a corrupted file is fetched again, wrong bytes are a checksum mismatch" {
-  ovm new a >/dev/null
+  ovm create a >/dev/null
   [ "$(curl_calls)" -eq 9 ]
   local cache="$XDG_CACHE_HOME/anfs/tools/ovm/plugins"
   [ -f "$cache/templater-obsidian/1.0.0/main.js" ]
   : > "$CURL_LOG"
-  run ovm new b
+  run ovm create b
   [ "$status" -eq 0 ]
   [ "$(curl_calls)" -eq 0 ]
   [ -f "$VAULTS/b/.obsidian/plugins/obsidian-meta-bind-plugin/main.js" ]
 
   printf 'corrupt\n' > "$cache/templater-obsidian/1.0.0/main.js"
-  run ovm new c
+  run ovm create c
   [ "$status" -eq 0 ]
   [ "$(cat "$CURL_LOG")" = "https://github.com/SilentVoid13/Templater/releases/download/1.0.0/main.js" ]
   cmp "$(served templater-obsidian main.js)" "$VAULTS/c/.obsidian/plugins/templater-obsidian/main.js"
@@ -195,9 +197,9 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
 
   rm "$cache/obsidian-shellcommands/1.0.0/main.js"
   printf 'tampered\n' > "$(served obsidian-shellcommands main.js)"
-  run ovm new d
+  run ovm create d
   [ "$status" -eq 69 ]
-  [[ "$output" == *"obsidian-shellcommands not placed: checksum mismatch for obsidian-shellcommands main.js: the pin or the release changed"* ]]
+  row d/obsidian-shellcommands create failed "not placed: checksum mismatch for obsidian-shellcommands main.js: the pin or the release changed"
   local p="$VAULTS/d/.obsidian/plugins/obsidian-shellcommands"
   [ ! -e "$p/main.js" ] && [ ! -e "$p/manifest.json" ] && [ ! -e "$p/styles.css" ]
   [ -f "$p/data.json" ]   # the skeleton's, copied before
@@ -218,7 +220,7 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
     command -v "$t" >/dev/null 2>&1 && ln -s "$(command -v "$t")" "$nb/$t"
   done
   ln -s "$BATS_TEST_TMPDIR/bin/wsm" "$nb/wsm"
-  PATH="$nb" run "$(command -v bash)" "$OVM" new notes
+  PATH="$nb" run "$(command -v bash)" "$OVM" create notes
   [ "$status" -eq 69 ]
   [[ "$output" == *"curl is not installed"* ]]
   [ -f "$VAULTS/notes/vault.yml" ]
@@ -231,7 +233,7 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
 }
 
 @test "--no-plugins: the settings and templates, no plugin, no download" {
-  run ovm new notes --no-plugins
+  run ovm create notes --no-plugins
   [ "$status" -eq 0 ]
   [ -f "$VAULTS/notes/_templates/task-list.md" ]
   [ -z "$(find "$VAULTS/notes" -name main.js)" ]
@@ -244,7 +246,8 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
   mkdir -p "$VAULTS/w/_templates/note.md"
   run ovm init "$VAULTS/w"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"settings and templates: nothing copied: in the way: _templates/note.md (a directory)"* ]]
+  row w/_templates/note.md create refused "in the way: a directory"
+  not grep -q ' create  *done .*settings and templates' <<< "$output"
   [ ! -e "$VAULTS/w/_templates/task-list.md" ]
   [ ! -e "$VAULTS/w/.obsidian/plugins/templater-obsidian/data.json" ]
   [ -f "$VAULTS/w/vault.yml" ]
@@ -276,11 +279,11 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
   [ "$(cat "$VAULTS/apex/.obsidian/plugins/obsidian-shellcommands/data.json")" = '{"settings_version": "0.23.0", "shell_commands": []}' ]
   run ovm init "$VAULTS/apex"
   [[ "$output" == *"ovm's command is not in them"* ]]
-  [[ "$output" == *'New shell command: PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" ANFS_TABLE=aligned ovm vault validate'* ]]
+  [[ "$output" == *'New shell command: PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH" ANFS_TABLE=aligned ovm validate'* ]]
 }
 
 @test "the rendered templates pass validate --strict with init's vault.yml; the skeleton's JSON parses" {
-  ovm new notes >/dev/null
+  ovm create notes >/dev/null
   local v="$VAULTS/notes" t f
   for t in note task-list; do
     sed -e 's/^id: <%.*%>$/id: '"$(printf '%-10s' "${t//-/}" | tr ' ' 2 | cut -c1-10)"'/' \
@@ -293,7 +296,7 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
   vrun --strict
   [ "$status" -eq 0 ]
   [[ "$output" == *"2 document(s)"* ]]
-  run ovm docs notes
+  run ovm doc list notes
   [[ "$output" == *"A note"* && "$output" == *"A task-list"* ]]
   while IFS= read -r f; do yq -p json -o json -e . "$f" >/dev/null; done < <(find "$SHIPPED" -name '*.json')
   # The pieces that make the three work together
@@ -303,17 +306,16 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
   [ "$(yq -p json -r '.excludedFolders[0]' "$SHIPPED/.obsidian/plugins/obsidian-meta-bind-plugin/data.json")" = _templates ]
 }
 
-@test "--json: placed, kept, copied, steps_left; update's per vault" {
-  run ovm new j --json
+@test "--json: placed, kept, copied, steps_left; upgrade's rows" {
+  run ovm create j --json
   [ "$status" -eq 0 ]
-  [ "$(yq -p json -r .result.placed <<< "$output")" = "templater-obsidian obsidian-shellcommands obsidian-meta-bind-plugin" ]
-  [ "$(yq -p json -r .result.kept <<< "$output")" = null ]       # empty is null in an action's result
-  [[ "$(yq -p json -r .result.copied <<< "$output")" == *"_templates/note.md"* ]]
-  [ "$(yq -p json -r .result.steps_left <<< "$output")" = "turn-on-community-plugins templater-trigger-on-new-file" ]
-  [ "$(yq -p json -r .result.status <<< "$output")" = initialized ]
+  [ "$(yq -p json -r 'select(has("result")) | .result.placed' <<< "$output")" = "templater-obsidian obsidian-shellcommands obsidian-meta-bind-plugin" ]
+  [ "$(yq -p json -r 'select(has("result")) | .result.kept' <<< "$output")" = null ]       # empty is null in an action's result
+  [[ "$(yq -p json -r 'select(has("result")) | .result.copied' <<< "$output")" == *"_templates/note.md"* ]]
+  [ "$(yq -p json -r 'select(has("result")) | .result.steps_left' <<< "$output")" = "turn-on-community-plugins templater-trigger-on-new-file" ]
+  [ "$(yq -p json -r 'select(has("result")) | .result.status' <<< "$output")" = initialized ]
   plugin_at j templater-obsidian 0.1.0
-  run ovm update j --json
-  [ "$(yq -p json -r '.[0].updated | join(" ")' <<< "$output")" = templater-obsidian ]
-  [ "$(yq -p json -r '.[0].kept | join(" ")' <<< "$output")" = "obsidian-shellcommands obsidian-meta-bind-plugin" ]
-  [ "$(yq -p json -r '.[0].vault' <<< "$output")" = j ]
+  run ovm upgrade j --json
+  [ "$(jq -r 'select(.change == "update") | .item' <<< "$output")" = j/templater-obsidian ]
+  [ "$(jq -r 'select(.change == "keep") | .item' <<< "$output" | tr '\n' ' ')" = "j/obsidian-shellcommands j/obsidian-meta-bind-plugin " ]
 }

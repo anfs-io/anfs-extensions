@@ -10,7 +10,7 @@ setup() { ovm_setup; }
   mkdir -p vaults/notes
   run ovm init vaults/notes
   [ "$status" -eq 0 ]
-  [[ "${lines[0]}" == "initialized vault notes ("*") at ~/vaults/notes" ]]
+  row notes/vault.yml create done "vault at ~/vaults/notes, its id: "
   run yq -r .id vaults/notes/vault.yml
   [[ "$output" =~ ^[a-z2-7]{10}$ ]]
   local id="$output"
@@ -36,7 +36,7 @@ setup() { ovm_setup; }
   id=$(yq -r .id vault.yml)
   run ovm init
   [ "$status" -eq 0 ]
-  [ "${lines[0]}" = "vault work ($id) at ~/vaults/work is initialized already" ]
+  row work/vault.yml keep done "vault $id at ~/vaults/work, initialized already"
   [ "$(yq -r .id vault.yml)" = "$id" ]
   mkdir ../other
   printf '# mine\nspaces_path: notes\ntags: [a]\n' > ../other/vault.yml
@@ -63,10 +63,11 @@ setup() { ovm_setup; }
   ln -s ../elsewhere/apex vaults/main
   run ovm init elsewhere/apex
   [ "$status" -eq 0 ]
-  [[ "${lines[0]}" == "initialized vault main ("*") at ~/elsewhere/apex" ]]
+  row main/vault.yml create done "vault at ~/elsewhere/apex, its id: "
   [ -f elsewhere/apex/vault.yml ]
   run ovm init vaults/main
-  [[ "${lines[0]}" == "vault main ("*") at ~/elsewhere/apex is initialized already" ]]
+  row main/vault.yml keep done "vault "
+  [[ "$output" == *"at ~/elsewhere/apex, initialized already"* ]]
 }
 
 @test "a vault does not hold another" {
@@ -79,21 +80,21 @@ setup() { ovm_setup; }
 }
 
 @test "new creates NAME in the vaults home (no ~/vaults: XDG data's) and inits it; an existing entry, a path or no name is refused" {
-  run ovm new fresh
+  run ovm create fresh
   [ "$status" -eq 0 ]
-  [[ "${lines[0]}" == "initialized vault fresh ("*") at ~/.local/share/anfs/tools/ovm/vaults/fresh" ]]
+  row fresh/vault.yml create done "vault at ~/.local/share/anfs/tools/ovm/vaults/fresh, its id: "
   [ -f "$XDG_DATA_HOME/anfs/tools/ovm/vaults/fresh/vault.yml" ] && [ ! -e vaults ]
-  run ovm new fresh
+  run ovm create fresh
   [ "$status" -eq 73 ]
   ln -s nowhere "$XDG_DATA_HOME/anfs/tools/ovm/vaults/dangling"
-  run ovm new dangling
+  run ovm create dangling
   [ "$status" -eq 73 ]
-  run ovm new some/path
+  run ovm create some/path
   [ "$status" -eq 64 ]
   [ ! -e "$XDG_DATA_HOME/anfs/tools/ovm/vaults/some" ]
-  run ovm new .hidden
+  run ovm create .hidden
   [ "$status" -eq 64 ]
-  run ovm new
+  run ovm create
   [ "$status" -eq 64 ]
 }
 
@@ -137,7 +138,7 @@ setup() { ovm_setup; }
   echo 'OVM_VAULTS_HOME=~/notes' > .config/anfs/tools/ovm/ovm.local.env
   run ovm path one
   [ "$output" = "$HOME/notes/one" ]
-  run ovm new two
+  run ovm create two
   [ -f notes/two/vault.yml ]
   [ ! -e vaults ]
 }
@@ -152,9 +153,9 @@ setup() { ovm_setup; }
   run ovm ls --stale
   [ "$status" -eq 64 ]
   ovm ls >/dev/null
-  ovm docs >/dev/null
-  (cd vaults/a && ovm path >/dev/null && ovm docs >/dev/null)
-  ovm new b >/dev/null
+  ovm doc list >/dev/null
+  (cd vaults/a && ovm path >/dev/null && ovm doc list >/dev/null)
+  ovm create b >/dev/null
   [ ! -e "$XDG_STATE_HOME/anfs/tools/ovm/vaults" ]
 }
 
@@ -193,7 +194,7 @@ setup() { ovm_setup; }
   ovm init vaults/apex >/dev/null
   doc icloud/apex/a.md aaaaaaaaaa Note
   cd icloud/apex
-  run ovm docs
+  run ovm doc list
   [[ "$output" == "aaaaaaaaaa"$'\t'*$'\t'"apex" ]]
   cd "$HOME/vaults/apex"
   run ovm path
@@ -209,9 +210,9 @@ setup() { ovm_setup; }
   run ovm path
   [ "$status" -eq 1 ]
   [[ "$output" == *"~/loose is not in ~/.local/share/anfs/tools/ovm/vaults: link it there"* ]]
-  run ovm vault validate
+  run ovm validate
   [ "$status" -eq 1 ]
-  run ovm docs
+  run ovm doc list
   [ "$status" -eq 1 ]
 }
 
@@ -261,7 +262,7 @@ YML
   [[ "$output" == ovm\ * ]]
   run ovm help
   # core's sectioned help (units/cli/03): commands by name, one line each
-  [[ "$output" == *"Commands:"* && "$output" == *"  space "* && "$output" == *"  list, ls "* && "$output" == *"  new "* ]]
+  [[ "$output" == *"Commands:"* && "$output" == *"  space "* && "$output" == *"  list, ls "* && "$output" == *"  create, new "* ]]
   [[ "$output" == *"-d, --debug"* && "$output" == *"ovm help vaults"* ]]
   run ovm help vaults
   [[ "$output" == *"~/.config/anfs/tools/ovm/links.yml"* ]]
@@ -295,8 +296,8 @@ YML
   links "# mine\n- vault: a\n  space: product/deep\n  to: [x]\n- vault: b\n  space: home\n  to: x\n"
   run ovm __complete space unlink ""
   [ "$output" = "a/journal"$'\n'"a/product"$'\n'"b/home"$'\n'"a/product/deep" ]
-  # docs' --space is its list flag: it completes as one
-  run ovm __complete docs --spa
+  # doc list's --space is its list flag: it completes as one
+  run ovm __complete doc list --spa
   [[ "$output" == *"--space="* ]]
   run ovm __complete space link "-"
   [[ "$output" == *"--as"$'\t'* ]]

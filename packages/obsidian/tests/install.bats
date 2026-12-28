@@ -21,7 +21,7 @@ hook() {
   run hook post_install
   [ "$status" -eq 0 ]
   [[ "${lines[0]}" == "register: wsm anfs/obsidian ovm space apply --callback" ]]
-  [[ "$output" == *"ovm new <name>"* ]]
+  [[ "$output" == *"ovm create <name>"* ]]
   run hook post_remove
   [ "$status" -eq 0 ]
   [[ "${lines[0]}" == "unregister: wsm anfs/obsidian" ]]

@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
-# -n (--dry-run) on what changes the machine: sync, update, space link, space unlink, space apply.
-# Each prints the plan and changes nothing: no file under HOME is made, changed or removed (the
+# -n (--dry-run) on what changes the machine: apply, upgrade, space link, space unlink, space apply.
+# Each prints the plan (rows of THING CHANGE STATUS DETAIL, STATUS plan) and changes nothing: no file under HOME is made, changed or removed (the
 # vaults, links.yml, the record of links, the plugin cache), and curl downloads nothing.
 # Run: bats packages/obsidian/tests/dry-run.bats
 
@@ -19,42 +19,43 @@ snapshot() {
   done)
 }
 
-@test "sync -n and update -n: the plan per vault (placed, enabled, kept, updated), nothing changed, nothing downloaded" {
-  ovm new a --no-plugins >/dev/null
+@test "apply -n and upgrade -n: the plan per vault (placed, enabled, kept, updated), nothing changed, nothing downloaded" {
+  ovm create a --no-plugins >/dev/null
   plugin_at a templater-obsidian 0.9.0
   : > "$CURL_LOG"
   local before
   before=$(snapshot)
-  run ovm sync -n a
+  run ovm apply -n a
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [ "${lines[0]}" = "Plan for ovm sync a; nothing is changed (-n):" ]
-  [[ "$output" == *"a (~/.local/share/anfs/tools/ovm/vaults/a):"* ]]
-  [[ "$output" == *"keep     templater-obsidian 0.9.0: it is there (the pin is 1.0.0)"* ]]
-  [[ "$output" == *"place    obsidian-shellcommands 1.0.0 in ~/.local/share/anfs/tools/ovm/vaults/a/.obsidian/plugins/obsidian-shellcommands (from github.com/"* ]]
-  [[ "$output" == *"enable   obsidian-shellcommands obsidian-meta-bind-plugin in ~/.local/share/anfs/tools/ovm/vaults/a/.obsidian/community-plugins.json (made)"* ]]
-  [ "${lines[-1]}" = "Nothing is changed (-n)" ]
+  [[ "${lines[0]}" == "THING "*"CHANGE  STATUS   DETAIL" ]]
+  row a/templater-obsidian keep plan "0.9.0: it is there, left as it is (the pin is 1.0.0;"
+  row a/obsidian-shellcommands create plan "1.0.0 from github.com/"
+  row a/.obsidian/community-plugins.json create plan "enables obsidian-shellcommands obsidian-meta-bind-plugin"
+  [[ "${lines[-2]}" == "2 plugin(s) to place, 1 kept, in 1 vault(s); nothing is changed (-n)"* ]]
+  [ "${lines[-1]}" = "next: ovm apply a" ]
   # not the run's own words
-  not grep -q "placed\|If you have not yet" <<< "$output"
+  not grep -q " done \|If you have not yet" <<< "$output"
   [ "$(snapshot)" = "$before" ]
   [ ! -s "$CURL_LOG" ]
 
-  run ovm update --dry-run
+  run ovm upgrade --dry-run
   [ "$status" -eq 0 ]
-  [[ "$output" == *"update   templater-obsidian 0.9.0 -> 1.0.0 in ~/.local/share/anfs/tools/ovm/vaults/a/.obsidian/plugins/templater-obsidian"* ]]
-  [[ "$output" == *"nothing  obsidian-shellcommands: not in this vault (ovm sync places it)"* ]]
+  row a/templater-obsidian update plan "0.9.0 -> 1.0.0 (its files from github.com/"
+  row a/obsidian-shellcommands skip plan "not in this vault (ovm apply places it)"
   not grep -q "Reload app" <<< "$output"
   [ "$(snapshot)" = "$before" ]
   [ ! -s "$CURL_LOG" ]
 
   # --json: JSON lines only
-  run ovm sync -n --json a
+  run ovm apply -n --json a
   [ "$status" -eq 0 ]
   yq -p json -o yaml '.' <<< "$output" >/dev/null
+  [ "$(yq -p json -r 'select(.item == "a/obsidian-shellcommands") | .change + " " + .status' <<< "$output")" = "create plan" ]
   [ "$(snapshot)" = "$before" ]
 }
 
 @test "space link -n, unlink -n, apply -n: the plan (links.yml's entry, the link), nothing changed" {
-  ovm new notes --no-plugins >/dev/null
+  ovm create notes --no-plugins >/dev/null
   mkdir -p "$VAULTS/notes/spaces/product"
   level acme
   level acme/main
@@ -63,14 +64,14 @@ snapshot() {
   before=$(snapshot)
   run ovm space link -n notes/product acme/main
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [ "$output" = "Plan for ovm space link notes/product acme/main; nothing is changed (-n):
-  make     ~/.config/anfs/tools/ovm/links.yml (no links are declared yet)
-  declare  notes/product -> acme/main in ~/.config/anfs/tools/ovm/links.yml
-  link     ~/spaces/acme/main/product -> ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product (nothing is there)
-Nothing is changed (-n)" ]
+  row "notes/product -> acme/main" create plan "declared in ~/.config/anfs/tools/ovm/links.yml (made: no links are declared yet)"
+  row "~/spaces/acme/main/product" create plan "a link to ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product"
+  [[ "${lines[-2]}" == "notes/product -> acme/main: to link; nothing is changed (-n)"* ]]
+  [ "${lines[-1]}" = "next: ovm space link notes/product acme/main" ]
+  [ "${#lines[@]}" -eq 5 ]
   [ "$(snapshot)" = "$before" ]
   run ovm space link -n notes/product acme/main/later
-  [[ "$output" == *"pending  notes/product -> acme/main/later: the wsm space is not installed"* ]]
+  row "notes/product -> acme/main/later" skip plan "pending: the wsm space is not installed"
   [ "$(snapshot)" = "$before" ]
 
   # linked for real; then unlink -n and apply -n change nothing
@@ -78,25 +79,25 @@ Nothing is changed (-n)" ]
   [ -L "$link" ]
   before=$(snapshot)
   run ovm space link -n notes/product acme/main
-  [[ "$output" == *"nothing  notes/product -> acme/main is declared already"*"nothing  ~/spaces/acme/main/product: linked already"* ]]
+  row "notes/product -> acme/main" keep plan "declared already"
+  row "~/spaces/acme/main/product" keep plan "linked already"
   run ovm space unlink -n notes/product
   [ "$status" -eq 0 ]
-  [ "$output" = "Plan for ovm space unlink notes/product; nothing is changed (-n):
-  unlink   ~/spaces/acme/main/product (ovm's link to ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product)
-  undeclare notes/product -> acme/main in ~/.config/anfs/tools/ovm/links.yml
-Nothing is changed (-n)" ]
+  row "~/spaces/acme/main/product" remove plan "ovm's link to ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product"
+  row "notes/product -> acme/main" remove plan "taken out of ~/.config/anfs/tools/ovm/links.yml"
+  [[ "${lines[-2]}" == "notes/product: 1 link(s) to remove; nothing is changed (-n)"* ]]
   [ "$(snapshot)" = "$before" ]
   rm "$link"
   before=$(snapshot)
   run ovm space apply -n
   [ "$status" -eq 0 ]
-  [[ "$output" == *"link     ~/spaces/acme/main/product -> ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product (nothing is there)"* ]]
+  row "~/spaces/acme/main/product" create plan "a link to ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product"
   [ "$(snapshot)" = "$before" ]
   [ ! -e "$link" ]
 }
 
 @test "space remove -n: the plan (every link, every entry, the folder kept), nothing changed; without -y the plan before the question" {
-  ovm new notes --no-plugins >/dev/null
+  ovm create notes --no-plugins >/dev/null
   mkdir -p "$VAULTS/notes/spaces/product"
   level acme
   level acme/main
@@ -106,16 +107,17 @@ Nothing is changed (-n)" ]
   before=$(snapshot)
   run ovm space remove -n notes/product
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [ "$output" = "Plan for ovm space remove notes/product; nothing is changed (-n):
-  unlink   ~/spaces/acme/main/product (ovm's link to ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product)
-  undeclare notes/product -> acme/main in ~/.config/anfs/tools/ovm/links.yml
-  unlink   ~/spaces/acme/product (ovm's link to ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product)
-  undeclare notes/product -> acme in ~/.config/anfs/tools/ovm/links.yml
-  keep     ~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product and its notes
-Nothing is changed (-n)" ]
+  row "~/spaces/acme/main/product" remove plan "ovm's link to"
+  row "notes/product -> acme/main" remove plan "taken out of ~/.config/anfs/tools/ovm/links.yml"
+  row "~/spaces/acme/product" remove plan "ovm's link to"
+  row "notes/product -> acme" remove plan "taken out of ~/.config/anfs/tools/ovm/links.yml"
+  row "~/.local/share/anfs/tools/ovm/vaults/notes/spaces/product" keep plan "the vault space's folder and its notes"
+  [[ "${lines[-2]}" == "notes/product: 2 link(s) to remove; nothing is changed (-n)"* ]]
+  [ "${lines[-1]}" = "next: ovm space remove notes/product" ]
   [ "$(snapshot)" = "$before" ]
   run ovm space rm notes/product </dev/null
   [ "$status" -eq 77 ]
-  [[ "$output" == "ovm space remove notes/product will:"*"unlink   ~/spaces/acme/main/product"* ]]
+  row "~/spaces/acme/main/product" remove plan "ovm's link to"
+  [[ "${lines[-1]}" == "ovm: space remove unlinks notes/product from 2 wsm space(s)"* ]]
   [ "$(snapshot)" = "$before" ]
 }

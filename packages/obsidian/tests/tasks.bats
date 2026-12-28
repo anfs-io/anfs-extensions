@@ -10,10 +10,10 @@ setup() {
   vault notes
 }
 
-# The tasks of <scope...> as JSON, then a jq filter over them: tj <filter> [ovm tasks args...]
+# The tasks of <scope...> as JSON, then a jq filter over them: tj <filter> [ovm task list args...]
 tj() {
   local filter="$1"; shift
-  ovm tasks "$@" --json | jq -c "$filter"
+  ovm task list "$@" --json | jq -c "$filter"
 }
 
 # A file in the test HOME, written as is (no escapes): put <path relative to ~> < content
@@ -29,7 +29,7 @@ put() {
   [ "$status" -eq 0 ]
   [ "$output" = '[["2","dash"],["3","star"],["4","plus"],["5","dot"],["6","paren"],["7","two spaces"],["8","tab"],["10","in callout"],["11","nested quote"]]' ]
   # The table: SPACE FILE LINE TEXT
-  run ovm tasks notes
+  run ovm task list notes
   [ "${lines[0]}" = "-"$'\t'"forms.md"$'\t'"2"$'\t'"dash" ]
 }
 
@@ -161,20 +161,20 @@ EOF
   # A bare name that is a vault is the vault
   run tj 'map(.text)' other
   [ "$output" = '["o root"]' ]
-  run ovm tasks nospace
+  run ovm task list nospace
   [ "$status" -eq 1 ]
   cd "$HOME"
-  run ovm tasks product
+  run ovm task list product
   [ "$status" -eq 1 ]
-  run ovm tasks notes/nope
+  run ovm task list notes/nope
   [ "$status" -eq 1 ]
-  run ovm tasks "$HOME"
+  run ovm task list "$HOME"
   [ "$status" -eq 1 ]
   # No tasks: 0 and an empty list
-  run ovm tasks other/none
+  run ovm task list other/none
   [ "$status" -eq 1 ]
   mkdir -p vaults/other/spaces/none
-  run ovm tasks other/none --json
+  run ovm task list other/none --json
   [ "$status" -eq 0 ]
   [ "$output" = "[]" ]
 }
@@ -200,16 +200,16 @@ EOF
   mkdir -p vaults/notes/spaces/product
   printf -- '- [ ] n product\n' | put vaults/notes/spaces/product/a.md
   links "- vault: notes\n  space: product\n  to: [anfs-dev]\n- vault: gone\n  space: x\n  to: [anfs-dev]\n- vault: notes\n  space: nofolder\n  to: [anfs-dev]\n"
-  run ovm tasks --to nowhere --json
+  run ovm task list --to nowhere --json
   [ "$status" -eq 0 ]
   [[ "$output" == *"no vault space is linked into nowhere"*"ovm space link <vault>/<space> nowhere"* ]]
   [ "${lines[-1]}" = "[]" ]
-  run ovm tasks --to anfs-dev
+  run ovm task list --to anfs-dev
   [ "$status" -eq 0 ]
   [[ "$output" == *"gone/x skipped: no vault gone"* ]]
   [[ "$output" == *"notes/nofolder skipped: no folder"* ]]
   [[ "$output" == *"n product"* ]]
-  run ovm tasks notes --to anfs-dev
+  run ovm task list notes --to anfs-dev
   [ "$status" -eq 64 ]
 }
 
@@ -228,7 +228,7 @@ EOF
   [ "$output" = '[["notes/anfs","i"],["notes/anfs/product","q"],["notes/anfs/product","p"],["notes/ops","o"]]' ]
   # The same as docs' SPACE
   printf -- '---\nid: qqqqqqqqqq\ntype: Note\n---\n- [ ] q\n' | put vaults/notes/spaces/anfs/product/deep/q.md
-  run ovm docs notes --json
+  run ovm doc list notes --json
   [ "$(yq -p json -r '.[] | select(.id == "qqqqqqqqqq") | .space' <<< "$output")" = anfs/product ]
   # --to over nested links: each task once
   run tj 'map(.text)' --to anfs-dev
@@ -242,7 +242,7 @@ EOF
   [ "$output" = '[]' ]
   run tj 'map(.text)' --to anfs-dev --space=notes/anfs
   [ "$output" = '["i"]' ]
-  run ovm tasks --space
+  run ovm task list --space
   [ "$status" -eq 64 ]
   # spaces_path: . : the first folder at the root; a file at the root has none
   yq -i '.spaces_path = "."' vaults/other/vault.yml
@@ -285,7 +285,7 @@ EOF
 
 @test "the contract: pjm's pull normalisation reads back the same values" {
   printf -- '---\nid: ffffffffff\n---\n## Work\n- [ ] ship it #go #x\n  - [ ] sub #go\n' | put vaults/notes/spaces/product/p.md
-  ovm tasks --json > "$BATS_TEST_TMPDIR/src.json"
+  ovm task list --json > "$BATS_TEST_TMPDIR/src.json"
   run jq -c -s --arg tag go -f "$BATS_TEST_DIRNAME/pjm-pull.jq" "$BATS_TEST_TMPDIR/src.json"
   [ "$status" -eq 0 ]
   run jq -c --arg v "$VID" 'map([.vault_id == $v, .vault, .file, .line, .doc, .space, .section, .parent, .tags, .go, .text])' <<< "$output"
@@ -300,18 +300,18 @@ EOF
     printf -- '---\nid: x%09d\n---\n# H\n- [ ] task %d #t\n' "$i" "$i" > "vaults/notes/many/f$i.md"
   done
   start=$EPOCHREALTIME
-  run ovm tasks notes --json
+  run ovm task list notes --json
   end=$EPOCHREALTIME
   [ "$status" -eq 0 ]
   [ "$(jq length <<< "$output")" -eq 500 ]
   awk -v s="$start" -v e="$end" 'BEGIN { exit !(e - s < 2) }'
 }
 
-@test "help lists tasks; it completes vaults and spaces" {
+@test "help lists task list; it completes vaults and spaces" {
   run ovm help
-  [[ "$output" == *"tasks"*"open tasks"* ]]
+  [[ "$output" == *"task "*"Open tasks"* ]]
   mkdir -p vaults/notes/spaces/product
-  run ovm __complete tasks ""
+  run ovm __complete task list ""
   [[ "$output" == *"notes"* ]]
   [[ "$output" == *"notes/product"* ]]
 }

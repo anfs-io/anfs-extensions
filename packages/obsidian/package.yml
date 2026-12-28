@@ -1,6 +1,6 @@
 version: 0.10.1
 author: rjayroach
-description: Obsidian vaults (ovm) and the nvim plugin
+description: "Obsidian vaults (ovm) and the nvim plugin"
 categories: [pde]
 # wsm is what ovm's links point into, and what tells ovm when a space is installed or removed
 depends:
@@ -12,3 +12,10 @@ links: [.local/lib/ovm/]
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: agents-extensions
+  # what ovm keeps: the machine's working data, none from a source (the kinds register, anfs-gptfs
+  # Q8); the first's noun is CLI_NOUN (ovm list is ovm vault list)
+  kinds:
+    - {name: obsidian-vaults, class: state, noun: vault, tool: ovm}     # the entries of the vaults home
+    - {name: vault-spaces, class: state, noun: space, tool: ovm}        # the folders under a vault's spaces_path
+    - {name: vault-docs, class: state, noun: doc, tool: ovm}            # a vault's documents, by frontmatter id
+    - {name: vault-tasks, class: state, noun: task, tool: ovm}          # the open tasks in its documents

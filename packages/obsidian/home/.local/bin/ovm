@@ -20,10 +20,10 @@
 #              ovm when a space is installed or removed (lib/anfs/callbacks.sh; this package's
 #              install.sh registers), without knowing ovm exists.
 #   documents  every document has frontmatter with a stable `id`, so it can be found whatever
-#              its path becomes: `ovm docs`, `ovm path ID`, `ovm show ID`.
+#              its path becomes: `ovm doc list`, `ovm path ID`, `ovm doc show ID`.
 #   validate   documents are checked against the vocabulary in vault.yml (required keys, kinds,
-#              field types, tags), vault-wide and per vault space: `ovm vault validate`, the
-#              validate group's rows (lib/anfs/validate.sh); `ovm mint` gives an id to those
+#              field types, tags), vault-wide and per vault space: `ovm validate`, the
+#              validate group's rows (lib/anfs/validate.sh); `ovm doc mint` gives an id to those
 #              with none (the one write).
 #
 # Every command takes --json. Exit codes follow wsm: 1 not found, 2 ambiguous, 3 not a usable vault,
@@ -94,7 +94,7 @@ EX_USAGE=64 EX_UNAVAIL=69 EX_EXISTS=73 EX_LOCK=75
 
 CLI_TOOL=ovm
 CLI_DESCRIPTION="Obsidian vaults: their spaces, plugins and tasks, linked into wsm spaces"
-CLI_COMMON="list docs tasks sync"
+CLI_COMMON="list doc task apply space"
 CLI_EX_USAGE=$EX_USAGE
 
 # Ids, of vaults and of documents: 10 characters of lowercase base32. Short enough to type and to
@@ -108,63 +108,80 @@ US="$ANFS_US"
 RS=$'\x1e'
 
 CLI_VERSION="$OVM_VERSION"
-cli_cmd init "Make an entry of the vaults home (default .) a vault: vault.yml; in a fresh one (no .obsidian/) our plugin settings and templates; then what sync does" \
-  --opt "--no-plugins: vault.yml, the settings and the templates only (nothing downloaded)" --arg "[dir]"
-cli_cmd new "Create NAME in the vaults home and init it" \
-  --opt "--no-plugins: vault.yml, the settings and the templates only (nothing downloaded)" --arg "name"
-cli_cmd sync "Place the pinned plugins a vault is missing and enable them; nothing there is touched (every vault if none given)
+# The first kind's noun (package.yml meta.kinds): `ovm list` is `ovm vault list`, ovm.vault.list
+CLI_NOUN=vault
+cli_cmd "vault init" "Make an entry of the vaults home (default .) a vault: vault.yml; in a fresh one (no .obsidian/) our plugin settings and templates; then what apply does
 
--n prints the plan (each plugin placed and enabled, or there already) and changes nothing" \
+-n prints the plan (vault.yml, each file copied, each plugin placed) and changes nothing" \
+  --opt "--no-plugins: vault.yml, the settings and the templates only (nothing downloaded)" \
+  --opt "-n --dry-run: Print the plan: vault.yml, the settings and templates, the plugins; change nothing" \
+  --arg "[dir]" --changes
+cli_cmd "vault create" "Create NAME in the vaults home and init it" \
+  --opt "--no-plugins: vault.yml, the settings and the templates only (nothing downloaded)" --arg "name" \
+  --example "ovm create notes"
+cli_cmd "vault apply" "Place the pinned plugins a vault is missing and enable them; nothing there is touched (every vault if none given)
+
+-n prints the plan (each plugin placed and enabled, or kept) and changes nothing" \
   --opt "-n --dry-run: Print the plan: the plugins placed and enabled in each vault; change nothing" \
-  --arg "[vault...]" --changes
-cli_cmd update "Bring the plugins in a vault to the pinned versions; nothing else (every vault if none given)
+  --arg "[vault...]" --changes --example "ovm apply -n  # what every vault is missing"
+cli_cmd "vault upgrade" "Bring the plugins in a vault to the pinned versions; nothing else (every vault if none given)
 
--n prints the plan (each plugin brought to its pin, or left) and changes nothing" \
+-n prints the plan (each plugin brought to its pin, or kept) and changes nothing" \
   --opt "-n --dry-run: Print the plan: the plugins brought to their pins in each vault; change nothing" \
-  --arg "[vault...]" --changes
-cli_cmd list "The entries of the vaults home: the vaults" --alias ls \
+  --arg "[vault...]" --changes --example "ovm upgrade notes -n"
+cli_cmd "vault list" "The entries of the vaults home: the vaults" \
   --table "VAULT:name ID:id STATUS:status PATH:path"
-cli_cmd cd "Change to a vault (default: the one you are in) or a document's directory (requires the ovm shell function)" \
-  --arg "[vault-or-doc]"
-cli_cmd path "Print the path of a vault (default: the one you are in) or of a document" \
-  --opt "--dir: A document's directory, not the file (what ovm cd goes to)" --arg "[vault-or-doc]"
-cli_cmd docs "List documents: id, type, title, space, path (of a vault, a vault space or a DIR)" \
+cli_cmd "vault cd" "Change to a vault (default: the one you are in) or a document's directory (requires the ovm shell function)" \
+  --arg "[vault-or-doc]" --example "ovm cd notes"
+cli_cmd "vault path" "Print the path of a vault (default: the one you are in) or of a document" \
+  --opt "--dir: A document's directory, not the file (what ovm cd goes to)" --arg "[vault-or-doc]" \
+  --example "ovm path notes"
+cli_group doc "A vault's documents: each found by the id in its frontmatter"
+cli_cmd "doc list" "List documents: id, type, title, space, path (of a vault, a vault space or a DIR)" \
   --opt "--to SPEC: The documents of the vault spaces links.yml links into that wsm space" --arg "[vault-or-space]" \
-  --table "DOCUMENT:id TYPE:type TITLE:title SPACE:space PATH:path VAULT:vault"
-cli_cmd tasks "List open tasks (- [ ] lines): space, file, line, text (of a vault, a vault space or a DIR)" \
+  --table "DOCUMENT:id TYPE:type TITLE:title SPACE:space PATH:path VAULT:vault" \
+  --example "ovm doc list notes/anfs"
+cli_cmd "doc show" "Print a document by id" --opt "--body: Leave out the frontmatter" --arg "doc" \
+  --detail text --example "ovm doc show abcd234567"
+cli_cmd "doc mint" "Give the documents with no id one: of the vault you are in, or a PATH in a vault
+
+-n prints the plan (each document that would get one) and changes nothing" \
+  --opt "-n --dry-run: Print the plan: the documents that would get one; change nothing" \
+  --arg "[path...]" --changes --example "ovm doc mint -n  # the documents that would get one" \
+  --example "ovm doc mint ./inbox/new.md"
+cli_group task "Open tasks (- [ ] lines) in a vault's documents"
+cli_cmd "task list" "List open tasks (- [ ] lines): space, file, line, text (of a vault, a vault space or a DIR)" \
   --opt "--to SPEC: The tasks of the vault spaces links.yml links into that wsm space" --arg "[vault-or-space]" \
-  --table "SPACE:space FILE:file LINE:line TEXT:text :vault_id :vault :doc :section :parent :tags[]"
-cli_cmd show "Print a document by id" --opt "--body: Leave out the frontmatter" --arg "doc" \
-  --detail text
+  --table "SPACE:space FILE:file LINE:line TEXT:text :vault_id :vault :doc :section :parent :tags[]" \
+  --example "ovm task list notes/anfs"
 cli_group space "Vault spaces (the folders under a vault's spaces_path) and the wsm spaces links.yml links them into"
-cli_cmd "space list" "The vault spaces (top-level, and linked deeper ones) and where each is linked: the vault you are in, VAULT, or every vault" --alias ls \
+cli_cmd "space list" "The vault spaces (top-level, and linked deeper ones) and where each is linked: the vault you are in, VAULT, or every vault" \
   --arg "[vault]" --table "SPACE:space TO:to AS:as STATUS:status LINK:link VAULT:vault :path"
-cli_cmd "space add" "Make a vault space: its folder (and those above it) under spaces_path" --arg "space"
+cli_cmd "space create" "Make a vault space: its folder (and those above it) under spaces_path" --arg "space" \
+  --example "ovm space create notes/anfs/product"
 cli_cmd "space remove" "Unlink a vault space from every wsm space; its folder and its notes stay
 
 -n prints the plan (each link removed, each entry taken out) and changes nothing; without -y
-the plan comes before the question" --alias rm \
+the plan comes before the question" \
   --opt "-n --dry-run: Print the plan: the links removed and the links.yml entries; change nothing" \
-  --opt "-y --yes: Do not ask before removing the links" --arg "space" --changes
+  --opt "-y --yes: Do not ask before removing the links" --arg "space" --changes \
+  --example "ovm space remove notes/anfs -n"
 cli_cmd "space link" "Link a vault space into a wsm space, and declare it in links.yml
 
 -n prints the plan (the entry links.yml gets, the link made) and changes nothing" \
   --opt "-n --dry-run: Print the plan: the links.yml entry and the link; change nothing" \
-  --opt "--as NAME: The link's name in the wsm space (default: the space's)" --arg "space" --arg "spec" --changes
+  --opt "--as NAME: The link's name in the wsm space (default: the space's)" --arg "space" --arg "spec" --changes \
+  --example "ovm space link notes/anfs anfs/technical"
 cli_cmd "space unlink" "Remove a vault space's links (into SPEC, or every one) and their links.yml entries
 
 -n prints the plan (each link removed, each entry taken out) and changes nothing" \
   --opt "-n --dry-run: Print the plan: the links removed and the links.yml entries; change nothing" \
-  --arg "space" --arg "[spec]" --changes
+  --arg "space" --arg "[spec]" --changes --example "ovm space unlink notes/anfs anfs/technical"
 cli_cmd "space apply" "Make the links links.yml declares that are missing on this machine
 
 -n prints the plan (each link made, or pending, or refused) and changes nothing" \
   --opt "-n --dry-run: Print the plan: the links it would make; change nothing" \
   --opt "--callback NAME: From wsm: space.installed or space.removed, for the spaces that follow" --arg "[spec...]" --changes
-cli_cmd mint "Give the documents with no id one: of the vault you are in, or a PATH in a vault" \
-  --opt "-n --dry-run: Print the documents that would get one; change nothing" \
-  --arg "[path...]" --changes --example "ovm mint -n  # the documents that would get one" \
-  --example "ovm mint ./inbox/new.md"
 # vault validate: the validate group's (cli_standard), its rules cli_validate_vault's
 CLI_VALIDATE_KINDS=vault
 CLI_VALIDATE_HELP[vault]="Documents against the vault's vocabulary (vault.yml)
@@ -173,11 +190,11 @@ Each document of the vault you are in, or of a PATH inside a vault (a
 file, a directory), against vault.yml's vocabulary (required keys,
 kinds, field types, tags), vault-wide and per vault space; and vault.yml
 itself. Every finding is a warn (--strict: exit 1). Only reads: a
-missing id's fix is ovm mint."
+missing id's fix is ovm doc mint."
 CLI_VALIDATE_ARG[vault]="[path...]"
-CLI_VALIDATE_EXAMPLES[vault]="ovm vault validate  # the vault you are in
-ovm vault validate ./adr --json
-ovm vault validate --strict  # exit 1 on any finding"
+CLI_VALIDATE_EXAMPLES[vault]="ovm validate  # the vault you are in
+ovm validate ./adr --json
+ovm validate --strict  # exit 1 on any finding"
 ! declare -F anfs_config_declare >/dev/null || anfs_config_declare
 cli_standard
 
@@ -187,9 +204,9 @@ cli_help_epilogue() {
 }
 
 cli_topic vaults "What a vault, a vault space and a SPEC are"
-cli_topic plugins "The pinned Obsidian plugins: sync, update, init"
+cli_topic plugins "The pinned Obsidian plugins: apply, upgrade, init"
 # (not "tasks": a command of that name wins, and `ovm help tasks` is the command's help)
-cli_topic task-lines "What ovm tasks finds, and its --json"
+cli_topic task-lines "What ovm task list finds, and its --json"
 
 topic_vaults() {
   cat <<TOPIC
@@ -216,8 +233,8 @@ topic_plugins() {
   cat <<TOPIC
 The Obsidian plugins ~/.local/lib/ovm/plugins.yml pins are downloaded once
 into $(_display "$OVM_CACHE_HOME/plugins"), sha256-checked. As psm does it:
-ovm sync places the ones a vault is missing and enables them, never touching a
-plugin, a setting, a template or vault.yml that is there; ovm update brings
+ovm apply places the ones a vault is missing and enables them, never touching a
+plugin, a setting, a template or vault.yml that is there; ovm upgrade brings
 the plugins there to the pins. ovm init copies the settings and templates of
 ~/.local/lib/ovm/vault/ only into a fresh vault (no .obsidian/ yet): one
 deleted later does not come back.
@@ -226,21 +243,21 @@ What no file can do, once per device: turn on community plugins, and
 Templater's "Trigger Templater on new file creation". Shell commands lets a
 note run commands on this computer: read
 .obsidian/plugins/obsidian-shellcommands/data.json before turning plugins on
-in a vault you did not write. After ovm update, quit Obsidian or reload it
+in a vault you did not write. After ovm upgrade, quit Obsidian or reload it
 (Command palette: Reload app without saving).
 TOPIC
 }
 
 topic_task_lines() {
   cat <<TOPIC
-ovm tasks lists the open tasks (a list item whose box is [ ], in a callout
+ovm task list lists the open tasks (a list item whose box is [ ], in a callout
 too) of every .md file the walk meets, index.md and log.md included; --json
 gives each its vault_id, vault, file (from the vault's root), line, doc (the
-frontmatter id), space (<vault>/<path>: the document's space, as ovm docs says
+frontmatter id), space (<vault>/<path>: the document's space, as ovm doc list says
 it), section (the heading above), parent (the enclosing task), tags and text:
 what pjm pulls. Fenced code and the frontmatter are skipped; indented code
 blocks, %% %% and HTML comments and setext headings are not understood. #go
-marks a task for pjm; ovm vault validate always allows the tag go, listed in
+marks a task for pjm; ovm validate always allows the tag go, listed in
 vault.yml or not.
 TOPIC
 }
@@ -270,19 +287,20 @@ _new_id() {
 
 # Lists and --json are anfs's (lib/anfs/table.sh): anfs_row, anfs_table, anfs_result
 
-# What a command says when it is done; quiet with --json, where anfs_result speaks instead
-say() { $OVM_DRY || anfs_json_on || printf '%s\n' "$*"; }
-# -n: the plan, nothing changed. The writers below (the plugins' files, community-plugins.json,
-# links.yml, the links and their record) print a line of the plan instead, and what a run says
-# of itself (say) is not said
-OVM_DRY=false
+# What a command says when it is done, besides its rows: not under -n, nor --json (where
+# anfs_result speaks instead)
+say() { $OVM_DRY || anfs_json_on || anfs_info "$*"; }
+# -n: the plan, nothing changed. Every action's plan and run are rows of THING CHANGE STATUS
+# DETAIL (log.sh's plan shape): the writers below (the plugins' files, community-plugins.json,
+# links.yml, the links and their record) say a row for each thing, STATUS plan under -n (and in
+# the plan a question follows: OVM_ROW plan), done once done, failed or refused when not
+OVM_DRY=false OVM_ROW=-
 declare -A OVM_DRY_GONE=()
-# A line of a plan: printed even under -q (it is what was asked for); a JSON line under --json
-plan() { if anfs_json_lines; then anfs_info "$*"; else printf '%s\n' "$*"; fi; }
-# The plan's first line and its last: <what> for the first; none: the last
-_plan_edge() {
-  if [[ $# -gt 0 ]]; then plan "Plan for ovm $*; nothing is changed (-n):"; else plan "Nothing is changed (-n)"; fi
-}
+# A row: <thing> <change> [detail], its status the plan's or the run's
+_row() { anfs_change "$1" "$2" "$OVM_ROW" "${3:-}"; }
+# A row that could not be done: refused (in the way, the person's) or failed (it went wrong)
+_row_refused() { anfs_change "$1" "$2" refused "${3:-}"; }
+_row_failed() { anfs_change "$1" "$2" failed "${3:-}"; }
 cli_before_command() { ! ${CLI_OPT[dry-run]:-false} || OVM_DRY=true; }
 
 # Every node of a YAML document on stdin (or <file>), one line each: its path (the parts joined
@@ -406,7 +424,7 @@ _linked_spaces() {
 # The vault space of a document, into REPLY: for <rel> (a path relative to the root of the vault
 # at <root>, named <vault>), the deepest vault space links.yml links that holds it; when none
 # does, the first folder under spaces_path; nothing for a file directly in spaces_path or outside
-# it. docs, show and tasks all say it so.
+# it. doc list, doc show and task list all say it so.
 _space_of() {
   local rel="$2" p
   REPLY=""
@@ -514,7 +532,7 @@ _vault_of() {
 
 # The vault you are in, or die
 _here() {
-  _vault_of "$PWD" || fail "$EX_NOTFOUND" "not inside a vault (no $OVM_CONFIG here or above): ovm new NAME, or name one"
+  _vault_of "$PWD" || fail "$EX_NOTFOUND" "not inside a vault (no $OVM_CONFIG here or above): ovm create NAME, or name one"
 }
 
 # The entry <query> names, as V_I (index into E_*): its name, a vault id, or a unique id prefix of
@@ -628,11 +646,11 @@ _lock_release() {
 # where it is missing (lib/anfs/files.sh), so once there it is the person's and a deleted one does
 # not come back. A plugin is its release's files in .obsidian/plugins/<id>/, downloaded once into
 # $OVM_CACHE_HOME/plugins (CACHE: rebuildable) and checked against its pinned sha256s. psm's
-# convention: sync places the missing ones and leaves the rest as they are; update brings the
+# convention: apply places the missing ones and leaves the rest as they are; upgrade brings the
 # ones there to the pin. These are ovm's only network calls.
 
 OVM_SHELLCMD_DATA=.obsidian/plugins/obsidian-shellcommands/data.json
-OVM_SHELLCMD="PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:\$PATH\" ANFS_TABLE=aligned ovm vault validate"
+OVM_SHELLCMD="PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:\$PATH\" ANFS_TABLE=aligned ovm validate"
 
 # The library, into OVM_LIB: ~/.local/lib/ovm, else the package's own beside this script's real
 # path (a checkout). Returns 1 when neither has plugins.yml and vault/.
@@ -766,14 +784,15 @@ _plugin_put() {
 
 # <ids> listed in <root>/.obsidian/community-plugins.json (a JSON array; made as [] when missing):
 # each id appended when it is not there, nothing else changed, the file moved into place whole.
-# Returns 1 when the file is not a JSON array of strings (it is not written).
+# Its row is <vault>/.obsidian/community-plugins.json's. Returns 1 when the file is not a JSON
+# array of strings (it is not written: refused).
 _plugins_enable() {
-  local root="$1"; shift
-  local f="$root/.obsidian/community-plugins.json" id add="" tmp
+  local root="$1" label="$2"; shift 2
+  local f="$root/.obsidian/community-plugins.json" id add="" tmp thing="$label/.obsidian/community-plugins.json"
   [[ $# -gt 0 ]] || return 0
   if [[ -e "$f" ]]; then
     if ! yq -p json -e 'tag == "!!seq" and all_c(tag == "!!str")' "$f" >/dev/null 2>&1; then
-      warn "$(_display "$f") is not a JSON array of plugin ids: not written; add $* to it by hand"
+      _row_refused "$thing" update "not a JSON array of plugin ids: add $* to it by hand"
       return 1
     fi
     for id in "$@"; do grep -q "\"$id\"" "$f" || add+="${add:+ }$id"; done
@@ -782,23 +801,26 @@ _plugins_enable() {
   fi
   [[ -n "$add" ]] || return 0
   if $OVM_DRY; then
-    plan "  enable   $add in $(_display "$f")$([[ -e "$f" ]] || echo " (made)")"
+    _row "$thing" "$([[ -e "$f" ]] && echo update || echo create)" "enables $add"
     return 0
   fi
+  local change=update
+  [[ -e "$f" ]] || change=create
   tmp="$root/.obsidian/.community-plugins.json.ovm.$$"
   if [[ -e "$f" ]]; then
     A="$add" yq -p json -o json -I 2 '. + (strenv(A) | split(" "))' "$f" > "$tmp"
   else
     A="$add" yq -n -o json -I 2 'strenv(A) | split(" ")' > "$tmp"
-  fi && mv -f -- "$tmp" "$f" || { rm -f -- "$tmp"; warn "could not write $(_display "$f")"; return 1; }
-  say "enabled in .obsidian/community-plugins.json: $add"
+  fi && mv -f -- "$tmp" "$f" || { rm -f -- "$tmp"; _row_failed "$thing" "$change" "could not write it"; return 1; }
+  _row "$thing" "$change" "enables $add"
 }
 
-# The skeleton into <root>: copied where missing (WF_COPIED), the rest kept (WF_KEPT). Returns 1
-# when something is in the way (nothing copied, said), 69 when the library is broken.
+# The skeleton into <root>: a row for each file copied where missing (WF_COPIED), one for those
+# kept (WF_KEPT), a refused one for each in the way. Returns 1 when something is in the way
+# (nothing copied), 69 when the library is broken.
 WF_COPIED=() WF_KEPT=0
 _skeleton_apply() {
-  local root="$1" list out rc=0 state f why
+  local root="$1" label="$2" list out rc=0 state f why
   local -a inway=()
   if ! declare -F anfs_files_apply >/dev/null; then
     # shellcheck source=/dev/null
@@ -807,102 +829,108 @@ _skeleton_apply() {
   fi
   list=$(mktemp "${TMPDIR:-/tmp}/ovm-skeleton.XXXXXX")
   (cd "$OVM_LIB/vault" && find . -type f ! -name .DS_Store | sed 's|^\./||' | LC_ALL=C sort) > "$list"
-  out=$(anfs_files_apply "$OVM_LIB/vault" "$root" "$list" 2>&1) || rc=$?
+  if $OVM_DRY; then out=$(anfs_files_plan "$OVM_LIB/vault" "$root" "$list" 2>&1) || rc=$?
+  else out=$(anfs_files_apply "$OVM_LIB/vault" "$root" "$list" 2>&1) || rc=$?
+  fi
   rm -f -- "$list"
   while IFS=$'\t' read -r state f why; do
     case "$state" in
       missing) WF_COPIED+=("$f") ;;
       present|differs) WF_KEPT=$((WF_KEPT + 1)) ;;
-      "in the way") inway+=("$f ($why)") ;;
+      "in the way") inway+=("$f") _row_refused "$label/$f" create "in the way: $why" ;;
     esac
   done <<< "$out"
   if [[ $rc -eq 1 ]]; then
     WF_COPIED=()
-    warn "settings and templates: nothing copied: in the way: ${inway[*]}"
     return 1
   elif [[ $rc -ne 0 ]]; then
     WF_COPIED=()
     warn "settings and templates: nothing copied: ${out//$'\n'/; }"
     return "$EX_UNAVAIL"
   fi
-  for f in "${WF_COPIED[@]}"; do say "copied $f"; done
-  [[ $WF_KEPT -eq 0 ]] || say "kept $WF_KEPT $( ((WF_KEPT == 1)) && echo "file that is" || echo "files that are") yours (settings and templates already there)"
+  for f in "${WF_COPIED[@]}"; do _row "$label/$f" create "settings and templates"; done
+  [[ $WF_KEPT -eq 0 ]] || _row "$label/.obsidian" keep "$WF_KEPT $( ((WF_KEPT == 1)) && echo "file that is" || echo "files that are") yours (settings and templates already there)"
 }
 
 # The plugins into <root>: each pin whose directory has no manifest.json is placed (WF_PLACED),
-# the others left (WF_LEFT), then the placed ones enabled. Returns the worst: 1 in the way, 69 a
-# fetch failed.
+# the others kept (WF_LEFT), then the placed ones enabled; a row each, <vault>/<plugin>. Returns
+# the worst (_worst): 1 something in the way (refused), 69 a fetch failed (failed: a rerun does it).
 WF_PLACED=() WF_LEFT=()
 _plugins_apply() {
-  local root="$1" i id m have rc=0 r
+  local root="$1" label="$2" i id m have rc=0 r
   for i in "${!PIN_ID[@]}"; do
     id="${PIN_ID[$i]}" m="$root/.obsidian/plugins/${PIN_ID[$i]}/manifest.json"
     if [[ -f "$m" ]]; then
       WF_LEFT+=("$id")
       have=$(_plugin_version "$m")
-      ! $OVM_DRY || plan "  keep     $id ${have:-?}: it is there (the pin is ${PIN_VER[$i]})"
-      if [[ "$have" == "${PIN_VER[$i]}" ]]; then say "$id $have is there"
-      else say "$id ${have:-?} is there: left as it is (the pin is ${PIN_VER[$i]}; ovm update brings an older one to it)"
+      if [[ "$have" == "${PIN_VER[$i]}" ]]; then _row "$label/$id" keep "${have:-?}: it is there, at the pin"
+      else _row "$label/$id" keep "${have:-?}: it is there, left as it is (the pin is ${PIN_VER[$i]}; ovm upgrade brings an older one to it)"
       fi
       continue
     fi
     if $OVM_DRY; then
       WF_PLACED+=("$id")
-      plan "  place    $id ${PIN_VER[$i]} in $(_display "$root/.obsidian/plugins/$id") (from github.com/${PIN_REPO[$i]}'s release, each file's sha256 the pin's): it is not there"
+      _row "$label/$id" create "${PIN_VER[$i]} from github.com/${PIN_REPO[$i]}'s release (each file's sha256 the pin's)"
       continue
     fi
     r=0
     _plugin_put "$root" "$i" || r=$?
     if [[ $r -eq 0 ]]; then
       WF_PLACED+=("$id")
-      say "placed $id ${PIN_VER[$i]}"
+      _row "$label/$id" create "${PIN_VER[$i]}"
     else
-      warn "$id not placed: $FETCH_ERR"
-      [[ $r -eq 1 || $rc -eq 1 ]] && rc=1 || rc=$r
+      _plugin_row_bad "$r" "$label/$id" create "not placed: $FETCH_ERR"
+      _worst "$rc" "$r"; rc=$REPLY
     fi
   done
-  if [[ ${#WF_PLACED[@]} -gt 0 ]]; then _plugins_enable "$root" "${WF_PLACED[@]}" || rc=1; fi
+  if [[ ${#WF_PLACED[@]} -gt 0 ]]; then _plugins_enable "$root" "$label" "${WF_PLACED[@]}" || rc=1; fi
   return $rc
 }
 
-# ovm update: each pin whose plugin is in <root> brought to the pin when older (WF_UPDATED);
-# newer or equal left (WF_LEFT); absent named. Only the plugins' files are written.
+# ovm upgrade: each pin whose plugin is in <root> brought to the pin when older (WF_UPDATED);
+# newer or equal kept (WF_LEFT); absent skipped. Only the plugins' files are written. Returns the
+# worst, as _plugins_apply.
 WF_UPDATED=()
 _plugins_update() {
-  local root="$1" i id m have rc=0 r
+  local root="$1" label="$2" i id m have rc=0 r
   for i in "${!PIN_ID[@]}"; do
     id="${PIN_ID[$i]}" m="$root/.obsidian/plugins/${PIN_ID[$i]}/manifest.json"
     if [[ ! -f "$m" ]]; then
-      ! $OVM_DRY || plan "  nothing  $id: not in this vault (ovm sync places it)"
-      say "$id is not in this vault: ovm sync places it"; continue
+      _row "$label/$id" skip "not in this vault (ovm apply places it)"; continue
     fi
     have=$(_plugin_version "$m")
     if [[ "$have" == "${PIN_VER[$i]}" ]]; then
-      ! $OVM_DRY || plan "  keep     $id $have: at the pin"
-      WF_LEFT+=("$id"); say "$id $have is at the pin"
+      WF_LEFT+=("$id"); _row "$label/$id" keep "$have: at the pin"
     elif [[ -n "$have" ]] && _older "${PIN_VER[$i]}" "$have"; then
-      ! $OVM_DRY || plan "  keep     $id $have: newer than the pin (${PIN_VER[$i]})"
-      WF_LEFT+=("$id"); say "$id $have is newer than the pin (${PIN_VER[$i]}): left as it is"
+      WF_LEFT+=("$id"); _row "$label/$id" keep "$have: newer than the pin (${PIN_VER[$i]}), left as it is"
     elif $OVM_DRY; then
       WF_UPDATED+=("$id")
-      plan "  update   $id ${have:-?} -> ${PIN_VER[$i]} in $(_display "$root/.obsidian/plugins/$id") (its files from github.com/${PIN_REPO[$i]}'s release; data.json kept)"
+      _row "$label/$id" update "${have:-?} -> ${PIN_VER[$i]} (its files from github.com/${PIN_REPO[$i]}'s release; data.json kept)"
     else
       r=0
       _plugin_put "$root" "$i" || r=$?
       if [[ $r -eq 0 ]]; then
-        WF_UPDATED+=("$id"); say "updated $id ${have:-?} -> ${PIN_VER[$i]}"
+        WF_UPDATED+=("$id"); _row "$label/$id" update "${have:-?} -> ${PIN_VER[$i]}"
       else
-        warn "$id not updated: $FETCH_ERR"
-        [[ $r -eq 1 || $rc -eq 1 ]] && rc=1 || rc=$r
+        _plugin_row_bad "$r" "$label/$id" update "not updated: $FETCH_ERR"
+        _worst "$rc" "$r"; rc=$REPLY
       fi
     fi
   done
-  [[ ${#WF_UPDATED[@]} -eq 0 ]] || say "quit Obsidian or reload it (Command palette: Reload app without saving) to run the new code"
   return $rc
 }
 
+# A plugin's row that could not be done: <rc> 1 refused (in the way), else failed (a fetch)
+_plugin_row_bad() {
+  local rc="$1"; shift
+  if [[ $rc -eq 1 ]]; then _row_refused "$@"; else _row_failed "$@"; fi
+}
+
+# The worst of two exit codes, into REPLY: 1 (needs the person) over 69 (needs a rerun)
+_worst() { if [[ $1 -eq 0 || $2 -eq 1 ]]; then REPLY=$2; elif [[ $2 -eq 0 || $1 -eq 1 ]]; then REPLY=$1; else REPLY=$2; fi; }
+
 # What no file can do, said when this run placed a plugin or community-plugins.json lists one of
-# the pins (ovm cannot see whether the clicks were made). Into WF_STEPS.
+# the pins (ovm cannot see whether the clicks were made). Into WF_STEPS; said after the rows.
 WF_STEPS=()
 _steps_left() {
   local root="$1" placed="$2" f="$1/.obsidian/community-plugins.json" id ours=false
@@ -933,16 +961,16 @@ _steps_left() {
   say "Shell commands is desktop only: on a phone Obsidian does not load it."
 }
 
-# --- init, new, list ----------------------------------------------------------------------
+# --- init, create, list -------------------------------------------------------------------
 
 cmd_init() {
   local dir="${1:-}" noplug=${CLI_OPT[no-plugins]:-false}
   _require_yq
-  local root parent id file name made=false rc=0 r fresh=false
+  local root parent id file name made=false rc=0 r fresh=false change
   root=$(_canon "${dir:-.}") || fail "$EX_NOTFOUND" "no such directory: ${dir:-.}"
   file="$root/$OVM_CONFIG"
   name=$(_entry_of "$root") ||
-    fail "$EX_NOTFOUND" "$(_display "$root") is not in $(_display "$OVM_VAULTS_HOME"), where vaults are: ovm new NAME, or link it there (ln -s '$root' $(_display "$OVM_VAULTS_HOME")/<name>) and ovm init that"
+    fail "$EX_NOTFOUND" "$(_display "$root") is not in $(_display "$OVM_VAULTS_HOME"), where vaults are: ovm create NAME, or link it there (ln -s '$root' $(_display "$OVM_VAULTS_HOME")/<name>) and ovm init that"
   if [[ "$root" != / && "$root" != "$OVM_HOME" ]] && parent=$(_find_root "$(dirname -- "$root")"); then
     fail "$EX_EXISTS" "$(_display "$root") is inside the vault at $(_display "$parent"); a vault does not hold another"
   fi
@@ -952,20 +980,21 @@ cmd_init() {
   if [[ -f "$file" ]]; then
     yq -e 'tag == "!!map" or tag == "!!null"' "$file" >/dev/null 2>&1 || die "$(_display "$file") is not a YAML mapping"
     id=$(_cfg_id "$root")
+    change=keep
     if [[ -z "$id" ]]; then
       id=$(_new_id)
-      I="$id" yq -i '.id = strenv(I)' "$file"
-      made=true
+      $OVM_DRY || I="$id" yq -i '.id = strenv(I)' "$file"
+      made=true change=update
     fi
   else
     id=$(_new_id)
-    cat > "$file" <<CFG
+    $OVM_DRY || cat > "$file" <<CFG
 # An ovm vault (ovm help). The id is this vault's identity: do not change it. The vault's name is
 # its entry in the vaults home (OVM_VAULTS_HOME).
 id: $id
-spaces_path: spaces              # the folder whose folders are the vault spaces (. the root; ovm space add PATH)
-exclude: [_templates]            # what docs and validate skip: path patterns (.obsidian/, .trash/ always)
-# The vocabulary \`ovm vault validate\` checks documents against; each key may also appear per space
+spaces_path: spaces              # the folder whose folders are the vault spaces (. the root; ovm space create PATH)
+exclude: [_templates]            # what doc list and validate skip: path patterns (.obsidian/, .trash/ always)
+# The vocabulary \`ovm validate\` checks documents against; each key may also appear per space
 required: [type, id]             # keys every document's frontmatter must have
 #kinds:                          # allowed values of type; each may require more keys
 #  note: {}
@@ -977,40 +1006,49 @@ required: [type, id]             # keys every document's frontmatter must have
 #spaces:                         # per vault space, by its path (anfs/product): more vocabulary
 #  product: {tags: [linker]}
 CFG
-    made=true
+    made=true change=create
   fi
-  if $made; then
-    say "initialized vault $name ($id) at $(_display "$root")"
-  else
-    say "vault $name ($id) at $(_display "$root") is initialized already"
-  fi
+  local shown="$id"
+  ! $OVM_DRY || shown="a new id"
+  case "$change" in
+    keep) _row "$name/$OVM_CONFIG" keep "vault $id at $(_display "$root"), initialized already" ;;
+    update) _row "$name/$OVM_CONFIG" update "its id: $shown" ;;
+    create) _row "$name/$OVM_CONFIG" create "vault at $(_display "$root"), its id: $shown" ;;
+  esac
 
-  # The workflow: what can be done is done; init or sync again finishes the rest
+  # The workflow: what can be done is done; init or apply again finishes the rest
   if ! _ovm_lib; then
     warn "ovm's files are missing: ppm install -f anfs/obsidian (vault.yml is written; ovm init again then)"
     rc=$EX_UNAVAIL
   else
     if $fresh; then
       r=0
-      _skeleton_apply "$root" || r=$?
-      [[ $r -eq 0 ]] || rc=$r
+      _skeleton_apply "$root" "$name" || r=$?
+      _worst "$rc" "$r"; rc=$REPLY
     else
-      say "settings and templates: not copied (.obsidian/ is there: what the vault has is yours)"
+      _row "$name/.obsidian" skip "settings and templates not copied: .obsidian/ is there (what the vault has is yours)"
     fi
     if ! $noplug; then
       _pins_load
       r=0
-      _plugins_apply "$root" || r=$?
-      [[ $r -eq 0 || $rc -eq 1 ]] || rc=$r
-      _steps_left "$root" "$([[ ${#WF_PLACED[@]} -gt 0 ]] && echo true || echo false)"
+      _plugins_apply "$root" "$name" || r=$?
+      _worst "$rc" "$r"; rc=$REPLY
+      $OVM_DRY || _steps_left "$root" "$([[ ${#WF_PLACED[@]} -gt 0 ]] && echo true || echo false)"
     fi
   fi
-  anfs_result id "$id" name "$name" path "$root" status "$($made && echo initialized || echo unchanged)" \
-    placed "${WF_PLACED[*]}" kept "${WF_LEFT[*]}" copied "${WF_COPIED[*]}" steps_left "${WF_STEPS[*]}"
+  if ! $OVM_DRY; then
+    anfs_result id "$id" name "$name" path "$root" status "$($made && echo initialized || echo unchanged)" \
+      placed "${WF_PLACED[*]}" kept "${WF_LEFT[*]}" copied "${WF_COPIED[*]}" steps_left "${WF_STEPS[*]}"
+  fi
+  local said="vault $name"
+  if $OVM_DRY; then said+=": ${#WF_PLACED[@]} plugin(s) to place, ${#WF_COPIED[@]} file(s) to copy"
+  else said+=" ($id): ${#WF_PLACED[@]} plugin(s) placed, ${#WF_COPIED[@]} file(s) copied"
+  fi
+  anfs_changes_end "$said" || [[ $rc -ne 0 ]] || rc=1
   return $rc
 }
 
-cmd_new() {
+cmd_create() {
   local name="$1" dir
   [[ -n "$name" && "$name" != */* && "$name" != .* ]] ||
     fail "$EX_USAGE" "a vault's name is an entry of $(_display "$OVM_VAULTS_HOME"), not a path: $name"
@@ -1020,7 +1058,7 @@ cmd_new() {
   cmd_init "$dir"
 }
 
-# The vaults sync and update work on: those named (each must be usable), else every vault in
+# The vaults apply and upgrade work on: those named (each must be usable), else every vault in
 # the vaults home that answers. Into WV_ROOT, WV_NAME, WV_ID.
 WV_ROOT=() WV_NAME=() WV_ID=()
 _work_vaults() {
@@ -1029,7 +1067,7 @@ _work_vaults() {
   if [[ $# -eq 0 ]]; then
     _live_vaults
     WV_ROOT=("${LIVE[@]}") WV_NAME=("${LIVE_NAME[@]}") WV_ID=("${LIVE_ID[@]}")
-    [[ ${#WV_ROOT[@]} -gt 0 ]] || say "no vaults in $(_display "$OVM_VAULTS_HOME") (ovm new NAME)"
+    [[ ${#WV_ROOT[@]} -gt 0 ]] || anfs_info "no vaults in $(_display "$OVM_VAULTS_HOME") (ovm create NAME)"
     return 0
   fi
   for q in "$@"; do
@@ -1038,69 +1076,43 @@ _work_vaults() {
   done
 }
 
-# The worst of two exit codes: 1 (needs the person) over 69 (needs a rerun)
-_worst() { if [[ $1 -eq 0 || $2 -eq 1 ]]; then REPLY=$2; elif [[ $2 -eq 0 || $1 -eq 1 ]]; then REPLY=$1; else REPLY=$2; fi; }
-
-# sync and update, one row per vault for --json: vault id path placed[] updated[] kept[] steps_left[]
-_wf_row() {
-  anfs_json_on || return 0
-  printf '%s\n' "$1$US$2$US$3$US${WF_PLACED[*]}$US${WF_UPDATED[*]}$US${WF_LEFT[*]}$US${WF_STEPS[*]}"
-}
-_wf_table() {
-  anfs_json_on || return 0
-  anfs_table "VAULT ID PATH PLACED UPDATED KEPT STEPS_LEFT" "vault id path placed[] updated[] kept[] steps_left[]"
-}
-
-cmd_sync() {
-  local i rc=0 r rows=""
+# apply and upgrade: <what> (_plugins_apply or _plugins_update) on each vault, a row a plugin,
+# then the summary; apply's steps left (the clicks no file can do) after the rows
+_plugins_each() {
+  local what="$1" i rc=0 r placed=0 updated=0 kept=0
+  local -a stepped=()
+  shift
   _require_yq
   _work_vaults "$@"
-  if $OVM_DRY; then
-    _plan_edge "sync${*:+ $*}"
-    [[ ${#WV_ROOT[@]} -gt 0 ]] || plan "  nothing  no vaults in $(_display "$OVM_VAULTS_HOME")"
-  fi
-  [[ ${#WV_ROOT[@]} -gt 0 ]] || { if $OVM_DRY; then _plan_edge; else printf '' | _wf_table; fi; return 0; }
+  if [[ ${#WV_ROOT[@]} -eq 0 ]]; then anfs_changes_end ""; return 0; fi
   _ovm_lib || fail "$EX_UNAVAIL" "ovm's files are missing: ppm install -f anfs/obsidian"
   _pins_load
   for i in "${!WV_ROOT[@]}"; do
-    WF_PLACED=() WF_LEFT=() WF_UPDATED=() WF_STEPS=()
-    say "${WV_NAME[$i]} ($(_display "${WV_ROOT[$i]}")):"
-    ! $OVM_DRY || plan "${WV_NAME[$i]} ($(_display "${WV_ROOT[$i]}")):"
+    WF_PLACED=() WF_LEFT=() WF_UPDATED=()
     r=0
-    _plugins_apply "${WV_ROOT[$i]}" || r=$?
+    "$what" "${WV_ROOT[$i]}" "${WV_NAME[$i]}" || r=$?
     _worst "$rc" "$r"; rc=$REPLY
-    if [[ ${#WF_PLACED[@]} -gt 0 ]] && ! $OVM_DRY; then _steps_left "${WV_ROOT[$i]}" true; fi
-    rows+="$(_wf_row "${WV_NAME[$i]}" "${WV_ID[$i]}" "${WV_ROOT[$i]}")"$'\n'
+    placed=$((placed + ${#WF_PLACED[@]})) updated=$((updated + ${#WF_UPDATED[@]})) kept=$((kept + ${#WF_LEFT[@]}))
+    [[ ${#WF_PLACED[@]} -eq 0 ]] || stepped+=("$i")
   done
-  if $OVM_DRY; then _plan_edge; return $rc; fi
-  printf '%s' "$rows" | _wf_table
+  if ! $OVM_DRY; then
+    WF_STEPS=()
+    for i in "${stepped[@]}"; do _steps_left "${WV_ROOT[$i]}" true; done
+    (( updated == 0 )) || say "quit Obsidian or reload it (Command palette: Reload app without saving) to run the new code"
+  fi
+  local n=${#WV_ROOT[@]} said
+  if [[ "$what" == _plugins_apply ]]; then
+    if $OVM_DRY; then said="$placed plugin(s) to place, $kept kept"; else said="$placed plugin(s) placed, $kept kept"; fi
+  else
+    if $OVM_DRY; then said="$updated plugin(s) to bring to the pin, $kept kept"; else said="$updated plugin(s) brought to the pin, $kept kept"; fi
+  fi
+  anfs_changes_end "$said, in $n vault(s)" || [[ $rc -ne 0 ]] || rc=1
   return $rc
 }
 
-cmd_update() {
-  local i rc=0 r rows=""
-  _require_yq
-  _work_vaults "$@"
-  if $OVM_DRY; then
-    _plan_edge "update${*:+ $*}"
-    [[ ${#WV_ROOT[@]} -gt 0 ]] || plan "  nothing  no vaults in $(_display "$OVM_VAULTS_HOME")"
-  fi
-  [[ ${#WV_ROOT[@]} -gt 0 ]] || { if $OVM_DRY; then _plan_edge; else printf '' | _wf_table; fi; return 0; }
-  _ovm_lib || fail "$EX_UNAVAIL" "ovm's files are missing: ppm install -f anfs/obsidian"
-  _pins_load
-  for i in "${!WV_ROOT[@]}"; do
-    WF_PLACED=() WF_LEFT=() WF_UPDATED=() WF_STEPS=()
-    say "${WV_NAME[$i]} ($(_display "${WV_ROOT[$i]}")):"
-    ! $OVM_DRY || plan "${WV_NAME[$i]} ($(_display "${WV_ROOT[$i]}")):"
-    r=0
-    _plugins_update "${WV_ROOT[$i]}" || r=$?
-    _worst "$rc" "$r"; rc=$REPLY
-    rows+="$(_wf_row "${WV_NAME[$i]}" "${WV_ID[$i]}" "${WV_ROOT[$i]}")"$'\n'
-  done
-  if $OVM_DRY; then _plan_edge; return $rc; fi
-  printf '%s' "$rows" | _wf_table
-  return $rc
-}
+cmd_apply() { _plugins_each _plugins_apply "$@"; }
+
+cmd_upgrade() { _plugins_each _plugins_update "$@"; }
 
 cmd_list() {
   local i
@@ -1145,7 +1157,7 @@ END { if (open) row("open") }
 # names (.obsidian, .trash, .git) and node_modules are always skipped; each of vault.yml's
 # exclude: patterns is matched against the path relative to the root of every directory and file
 # met, as [[ $rel == $pat ]] would (find's -path: * crosses /), and a matching directory is pruned.
-# What docs, show, path, validate (and tasks) all go through.
+# What doc list, doc show, path, validate (and task list) all go through.
 _walk() {
   local root="$1" dir="$2" rel p
   local -a args=()
@@ -1233,7 +1245,7 @@ cmd_path() {
   fail "$EX_NOTFOUND" "no vault or document matching '$1'"
 }
 
-# The scope of docs and tasks, into S_ROOT, S_DIR and S_NAME (parallel): the vault spaces links.yml
+# The scope of doc list and task list, into S_ROOT, S_DIR and S_NAME (parallel): the vault spaces links.yml
 # links into <to> (what is not here is warned about and skipped); else <arg>: a DIR (in its
 # vault), a vault, <vault>/<space>, or a name that is no vault while you stand in one (a space of
 # that vault); else the vault you are in; else every vault. Which of their rows: the list flags
@@ -1315,7 +1327,7 @@ _scope() {
   done
 }
 
-cmd_docs() {
+cmd_doc_list() {
   local to="${CLI_OPT[to]:-}" v
   _require_yq
   _scope "${1:-}" "${to%/}"
@@ -1332,10 +1344,10 @@ cmd_docs() {
   done | anfs_table
 }
 
-cmd_show() {
+cmd_doc_show() {
   local want="$1" body=${CLI_OPT[body]:-false}
   _require_yq
-  _doc_find "$want" || anfs_fail_next "$EX_NOTFOUND" "ovm docs" "no document with the id '$want' in any vault"
+  _doc_find "$want" || anfs_fail_next "$EX_NOTFOUND" "ovm doc list" "no document with the id '$want' in any vault"
   if ! anfs_json_on; then
     if $body; then _doc_body "$D_PATH"; else cat -- "$D_PATH"; fi
     return 0
@@ -1355,13 +1367,13 @@ cmd_show() {
       "id": strenv(ID), "vault": strenv(VAULT), "vault_id": strenv(VID), "path": strenv(P),
       "space": strenv(SPACE), "frontmatter": load(strenv(FM)), "body": load_str(strenv(BODY))
     } | (select(.space == "") | .space) = null' ||
-    die "the frontmatter of $(_display "$D_PATH") does not parse (ovm vault validate)"
+    die "the frontmatter of $(_display "$D_PATH") does not parse (ovm validate)"
 }
 
 # --- Tasks --------------------------------------------------------------------------------
 #
 # A task is an open `- [ ]` line of any .md file the walk meets (index.md and log.md too). What
-# `ovm tasks --json` prints is user/pjm's source contract: exactly these ten keys, no more
+# `ovm task list --json` prints is user/pjm's source contract: exactly these ten keys, no more
 # (cmd_pull in pjm reads them; a new key is agreed with pjm first).
 
 # One row per open task of the files named, in their order: a sort key (vault, file, line), then
@@ -1459,7 +1471,7 @@ END { endfile() }
 '
 
 # The rows of TASKS_AWK for every file under <dir> of the vault at <root>: <root> <dir> <name> <id>.
-# The space of each file is _space_of's, as docs says it (once per file), as <vault>/<path>.
+# The space of each file is _space_of's, as doc list says it (once per file), as <vault>/<path>.
 _tasks_scan() {
   local root="$1" name="$3" line key rest rel last="" sp=""
   _vault_cfg "$root"
@@ -1478,7 +1490,7 @@ _tasks_scan() {
     done
 }
 
-cmd_tasks() {
+cmd_task_list() {
   local v to="${CLI_OPT[to]:-}"
   _require_yq
   _scope "${1:-}" "${to%/}"
@@ -1591,11 +1603,8 @@ _links_writable() {
 # Add <to> to the entry of <vault>, <space> and <as> (empty: the default) in <file>, or a new entry
 _links_add() {
   local f="$1" n
-  if $OVM_DRY; then
-    [[ -e "$f" ]] || plan "  make     $(_display "$f") (no links are declared yet)"
-    plan "  declare  $2/$3 -> $4${5:+ as $5} in $(_display "$f")"
-    return 0
-  fi
+  _row "$2/$3 -> $4" create "declared in $(_display "$f")${5:+ as $5}$([[ -e "$f" ]] || echo " (made: no links are declared yet)")"
+  ! $OVM_DRY || return 0
   if [[ ! -e "$f" ]]; then
     mkdir -p -- "${f%/*}" || die "cannot create ${f%/*}"
     cat > "$f" <<'EOF'
@@ -1627,13 +1636,11 @@ _links_del() {
   local f
   for f in "$OVM_LINKS_YML" "$OVM_LINKS_LOCAL"; do
     [[ -f "$f" && ! -L "$f" ]] || continue
-    if $OVM_DRY; then
-      # shellcheck disable=SC2016
-      V="$1" S="$2" T="$3" yq -e '[.[] | select(tag == "!!map" and .vault == strenv(V) and .space == strenv(S) and
-        ([.to] | flatten | any_c(. == strenv(T))))] | length > 0' "$f" >/dev/null 2>&1 &&
-        plan "  undeclare $1/$2 -> $3 in $(_display "$f")"
-      continue
-    fi
+    # shellcheck disable=SC2016
+    V="$1" S="$2" T="$3" yq -e '[.[] | select(tag == "!!map" and .vault == strenv(V) and .space == strenv(S) and
+      ([.to] | flatten | any_c(. == strenv(T))))] | length > 0' "$f" >/dev/null 2>&1 || continue
+    _row "$1/$2 -> $3" remove "taken out of $(_display "$f")"
+    ! $OVM_DRY || continue
     # shellcheck disable=SC2016
     V="$1" S="$2" T="$3" yq -i '
       del(.[] | select(tag == "!!map" and .vault == strenv(V) and .space == strenv(S) and (.to | tag) == "!!str" and .to == strenv(T))) |
@@ -1743,31 +1750,36 @@ _points_at() {
 # A symlink in a cloned repo would show up there as an untracked file
 _in_git() { [[ "$(git -C "$1" rev-parse --is-inside-work-tree 2>/dev/null)" == true ]]; }
 
-# Bring one link into being. Returns 1 when it could not be (and says why).
+# Bring one link into being: a row, the link's path (its label -> the wsm space when it has
+# none). Returns 1 when it could not be (refused, and why). Counted in LM_MADE (made or to make).
 # Usage: _link_make <root> <vault id> <folder> <wsm space> <as> <label: vault/space>
+LM_MADE=0
 _link_make() {
-  local root="$1" vid="$2" src="$3" tgt="$4" as="$5" label="$6"
+  local root="$1" vid="$2" src="$3" tgt="$4" as="$5" label="$6" thing
   _link_state "$root" "$src" "$tgt" "$as"
+  thing="$label -> $tgt"
+  [[ -z "$LS_PATH" ]] || thing=$(_display "$LS_PATH")
   case "$LS_STATE" in
     ok)
-      ! $OVM_DRY || plan "  nothing  $(_display "$LS_PATH"): linked already"
+      _row "$thing" keep "linked already, to $(_display "$LS_DEST")"
       _rec_set "$LS_PATH" "$vid" "$LS_DEST" "$tgt"
       ;;
     missing)
       if _in_git "${LS_PATH%/*}"; then
-        warn "not linking $label: $(_display "${LS_PATH%/*}") is inside a git repository, where the link would be an untracked file"
+        _row_refused "$thing" create "$(_display "${LS_PATH%/*}") is inside a git repository, where the link would be an untracked file"
         return 1
       fi
-      if $OVM_DRY; then plan "  link     $(_display "$LS_PATH") -> $(_display "$LS_DEST") (nothing is there)"; return 0; fi
-      anfs_link_one "$LS_DEST" "$LS_PATH" || { warn "cannot link $(_display "$LS_PATH")"; return 1; }
-      _rec_set "$LS_PATH" "$vid" "$LS_DEST" "$tgt"
-      say "linked $(_display "$LS_PATH") -> $(_display "$LS_DEST")"
+      if ! $OVM_DRY; then
+        anfs_link_one "$LS_DEST" "$LS_PATH" || { _row_failed "$thing" create "cannot link it to $(_display "$LS_DEST")"; return 1; }
+        _rec_set "$LS_PATH" "$vid" "$LS_DEST" "$tgt"
+      fi
+      _row "$thing" create "a link to $(_display "$LS_DEST")"
+      LM_MADE=$((LM_MADE + 1))
       ;;
-    pending)  say "pending $label -> $tgt: the wsm space is not installed (wsm install $tgt)"
-              ! $OVM_DRY || plan "  pending  $label -> $tgt: the wsm space is not installed (wsm install $tgt makes the link)" ;;
-    unknown)  warn "$label: no wsm space '$tgt' (wsm ls)"; return 1 ;;
-    "no folder"|dangling) warn "$label: no such folder in the vault: $(_display "$LS_DEST")"; return 1 ;;
-    conflict) warn "$label: $(_display "$LS_PATH") exists and is not this link; move it away, or pick another name with --as"; return 1 ;;
+    pending)  _row "$thing" skip "pending: the wsm space is not installed (wsm install $tgt makes the link)" ;;
+    unknown)  _row_refused "$thing" create "no wsm space '$tgt' (wsm ls)"; return 1 ;;
+    "no folder"|dangling) _row_refused "$thing" create "no such folder in the vault: $(_display "$LS_DEST")"; return 1 ;;
+    conflict) _row_refused "$thing" create "it exists and is not this link; move it away, or pick another name with --as"; return 1 ;;
   esac
 }
 
@@ -1777,12 +1789,13 @@ _link_drop() {
   if [[ -L "$path" ]] && { _points_at "$path" "$dest" || [[ "$(anfs_link_src_state "$path" "$dest")" == "missing src" ]]; }; then
     if $OVM_DRY; then
       # the run takes it once (it is gone the second time): the plan names it once
-      [[ -n "${OVM_DRY_GONE[$path]:-}" ]] || plan "  unlink   $(_display "$path") (ovm's link to $(_display "$dest"))"
+      [[ -n "${OVM_DRY_GONE[$path]:-}" ]] || _row "$(_display "$path")" remove "ovm's link to $(_display "$dest")"
       OVM_DRY_GONE[$path]=1
       return 0
     fi
-    rm -f -- "$path"
-    say "unlinked $(_display "$path")"
+    if rm -f -- "$path"; then _row "$(_display "$path")" remove "ovm's link to $(_display "$dest")"
+    else _row_failed "$(_display "$path")" remove "could not remove it"
+    fi
   fi
   _rec_set "$path"
 }
@@ -1824,7 +1837,7 @@ _space_arg() {
     fail "$EX_NOTFOUND" "no vault '$SP_VAULT' in $(_display "$OVM_VAULTS_HOME") (ovm list)"
   fi
   if [[ "$need" == folder && ! -d "$SP_DIR" ]]; then
-    fail "$EX_NOTFOUND" "no folder $(_display "$SP_DIR"): ovm space add $SP_VAULT/$SP_SPACE"
+    fail "$EX_NOTFOUND" "no folder $(_display "$SP_DIR"): ovm space create $SP_VAULT/$SP_SPACE"
   fi
   return 0
 }
@@ -1916,7 +1929,7 @@ cmd_space_list() {
   return 0
 }
 
-cmd_space_add() {
+cmd_space_create() {
   _require_yq
   _pairs_load
   _space_arg "$1" vault
@@ -1961,7 +1974,6 @@ cmd_space_link() {
       ;;
   esac
 
-  ! $OVM_DRY || _plan_edge "space link $label $to${CLI_OPT[as]:+ --as ${CLI_OPT[as]}}"
   # One link per vault space and wsm space: again with another name renames it
   if ! $declared || [[ "$old" != "$name" ]]; then
     _links_writable
@@ -1970,19 +1982,29 @@ cmd_space_link() {
     ! $declared || _links_del "$SP_VAULT" "$SP_SPACE" "$to"
     _links_add "$LW" "$SP_VAULT" "$SP_SPACE" "$to" "$as"
     if $declared && [[ -n "${WSM_DIR[$to]:-}" ]]; then _link_drop "${WSM_DIR[$to]}/$old" "$LS_DEST"; fi
-  elif $OVM_DRY; then
-    plan "  nothing  $label -> $to is declared already"
+  else
+    _row "$label -> $to" keep "declared already"
   fi
   local rc=0
   _link_make "$SP_ROOT" "$SP_VID" "$SP_REL" "$to" "$name" "$label" || rc=1
-  if $OVM_DRY; then _plan_edge; return "$rc"; fi
-  anfs_result space "$SP_SPACE" to "$to" as "$name" status "$LS_STATE" link "$LS_PATH" vault "$SP_VAULT" path "$LS_DEST"
+  $OVM_DRY || anfs_result space "$SP_SPACE" to "$to" as "$name" status "$LS_STATE" link "$LS_PATH" vault "$SP_VAULT" path "$LS_DEST"
+  anfs_changes_end "$label -> $to: $(_link_said)" "$($OVM_DRY || echo "ovm space unlink $label $to")" || rc=1
   return "$rc"
 }
 
+# What a link's state is, said in a summary
+_link_said() {
+  case "$LS_STATE" in
+    missing) if $OVM_DRY; then echo "to link"; else echo linked; fi ;;
+    ok) echo "linked already" ;;
+    pending) echo "pending (the wsm space is not installed)" ;;
+    *) echo "$LS_STATE" ;;
+  esac
+}
+
 # Unlink the vault space in SP_* from <to> (every wsm space when empty): the links ovm made, and
-# the pairs in the files ovm writes. A pair a shipped file declares is left, and named. Prints
-# nothing to count; returns 1 when nothing matched or a pair is shipped.
+# the pairs in the files ovm writes, a row each. A pair a shipped file declares is left: a
+# refused row. Returns 1 when nothing matched or a pair is shipped.
 _space_unlink() {
   local to="$1" i j n=0 label="$SP_VAULT/$SP_SPACE" key
   local -a shipped=()
@@ -2005,10 +2027,9 @@ _space_unlink() {
       [[ -z "${WSM_DIR[${K_TO[$i]}]:-}" ]] || _link_drop "${WSM_DIR[${K_TO[$i]}]}/${K_AS[$i]}" "$SP_DIR"
     fi
     _links_del "$SP_VAULT" "$SP_SPACE" "${K_TO[$i]}"
-    say "removed $label -> ${K_TO[$i]} from links.yml"
   done
   for i in "${shipped[@]}"; do
-    warn "$label -> ${i%%"$US"*} is declared in $(_display "${i#*"$US"}"), which is shipped (a link): edit it there"
+    _row_refused "$label -> ${i%%"$US"*}" remove "declared in $(_display "${i#*"$US"}"), which is shipped (a link): edit it there"
   done
   UNLINKED=$n
   [[ ${#shipped[@]} -eq 0 ]] || return 1
@@ -2021,10 +2042,9 @@ cmd_space_unlink() {
   _require_yq
   _pairs_load
   _space_arg "$1"
-  ! $OVM_DRY || _plan_edge "space unlink $SP_VAULT/$SP_SPACE${to:+ $to}"
   _space_unlink "$to" || rc=$?
-  if $OVM_DRY; then _plan_edge; return "$rc"; fi
-  anfs_result space "$SP_SPACE" vault "$SP_VAULT" removed "$UNLINKED"
+  $OVM_DRY || anfs_result space "$SP_SPACE" vault "$SP_VAULT" removed "$UNLINKED"
+  anfs_changes_end "$SP_VAULT/$SP_SPACE: $UNLINKED link(s) $($OVM_DRY && echo "to remove" || echo removed)" || [[ $rc -ne 0 ]] || rc=1
   return "$rc"
 }
 
@@ -2037,21 +2057,19 @@ cmd_space_remove() {
     [[ "${K_VAULT[$i]}" == "$SP_VAULT" && "${K_SPACE[$i]}" == "$SP_SPACE" ]] && n=$((n + 1))
   done
   [[ $n -gt 0 ]] || fail "$EX_NOTFOUND" "$SP_VAULT/$SP_SPACE is not linked anywhere: nothing to remove (its folder is yours: rm it yourself)"
-  # the plan: -n's, and before the question (the writers print it: OVM_DRY)
-  if $OVM_DRY || ! ${CLI_OPT[yes]:-false}; then
-    local was=$OVM_DRY
-    if $was; then _plan_edge "space remove $SP_VAULT/$SP_SPACE"; else plan "ovm space remove $SP_VAULT/$SP_SPACE will:"; fi
-    OVM_DRY=true OVM_DRY_GONE=()
-    _space_unlink "" || rc=$?
-    [[ -z "$SP_DIR" || ! -d "$SP_DIR" ]] || plan "  keep     $(_display "$SP_DIR") and its notes"
-    OVM_DRY=$was OVM_DRY_GONE=()
-    if $was; then _plan_edge; return "$rc"; fi
-    rc=0
-  fi
-  anfs_confirm "space remove unlinks $SP_VAULT/$SP_SPACE from $n wsm space(s) and takes it out of links.yml; its folder stays" "Unlink it?"
+  # the plan: -n's, and before the question, with -y too (the writers say its rows: OVM_DRY)
+  local was=$OVM_DRY
+  OVM_DRY=true OVM_DRY_GONE=() OVM_ROW=plan
   _space_unlink "" || rc=$?
-  [[ -z "$SP_DIR" || ! -d "$SP_DIR" ]] || say "left $(_display "$SP_DIR") and its notes"
+  [[ -z "$SP_DIR" || ! -d "$SP_DIR" ]] || _row "$(_display "$SP_DIR")" keep "the vault space's folder and its notes"
+  OVM_DRY=$was OVM_DRY_GONE=() OVM_ROW=-
+  anfs_changes_plan "$SP_VAULT/$SP_SPACE: $UNLINKED link(s) to remove" \
+    "space remove unlinks $SP_VAULT/$SP_SPACE from $n wsm space(s) and takes it out of links.yml; its folder stays" "Unlink it?"
+  rc=0
+  _space_unlink "" || rc=$?
+  [[ -z "$SP_DIR" || ! -d "$SP_DIR" ]] || _row "$(_display "$SP_DIR")" keep "the vault space's folder and its notes"
   anfs_result space "$SP_SPACE" vault "$SP_VAULT" removed "$UNLINKED"
+  anfs_changes_end "$SP_VAULT/$SP_SPACE: $UNLINKED link(s) removed" || [[ $rc -ne 0 ]] || rc=1
   return "$rc"
 }
 
@@ -2064,7 +2082,7 @@ cmd_space_apply() {
     _pairs_load
     _wsm_load
     _live_vaults
-    ! $OVM_DRY || _plan_edge "space apply${*:+ $*}"
+    LM_MADE=0
     for i in "${!K_VAULT[@]}"; do
       [[ ${#want[@]} -eq 0 || -n "${want[${K_TO[$i]}]:-}" ]] || continue
       # Only what can be here: the vault in the vaults home, its folder there (space list shows the rest)
@@ -2076,13 +2094,13 @@ cmd_space_apply() {
       _link_make "${LIVE[$v]}" "${LIVE_ID[$v]}" "$VC_PFX${K_SPACE[$i]}" "${K_TO[$i]}" "${K_AS[$i]}" \
         "${K_VAULT[$i]}/${K_SPACE[$i]}" || rc=1
     done
-    [[ ${#K_VAULT[@]} -gt 0 ]] || say "no links in $(_display "$OVM_LINKS_YML") (ovm space link <vault>/<space> <spec>)"
-    if $OVM_DRY; then
-      [[ $made -gt 0 ]] || plan "  nothing  no link links.yml declares can be made here"
-      _plan_edge
-      return "$rc"
+    [[ ${#K_VAULT[@]} -gt 0 ]] || anfs_info "no links in $(_display "$OVM_LINKS_YML") (ovm space link <vault>/<space> <spec>)"
+    $OVM_DRY || anfs_result applied "$made" ok "$([[ $rc -eq 0 ]] && echo true || echo false)"
+    if (( made )); then
+      anfs_changes_end "$LM_MADE link(s) $($OVM_DRY && echo "to make" || echo made), of the $made links.yml declares here" || rc=1
+    else
+      anfs_changes_end "" || rc=1
     fi
-    anfs_result applied "$made" ok "$([[ $rc -eq 0 ]] && echo true || echo false)"
     return "$rc"
   fi
 
@@ -2198,7 +2216,7 @@ _vocab_load() {
         fi
         V_SPACE[$sc]=1
         [[ -n "$VC_SPACES" && -d "$root/$VC_PFX$sc" ]] ||
-          V_FINDINGS+=("spaces.$sc: no folder ${VC_PFX:-./}$sc (ovm space add $sc)")
+          V_FINDINGS+=("spaces.$sc: no folder ${VC_PFX:-./}$sc (ovm space create $sc)")
         continue
       fi
       rest=("${P[@]:2}")
@@ -2263,7 +2281,7 @@ _type_ok() {
   esac
 }
 
-# Whether the tag <t> is allowed in vault space <sc>: built in (go: what ovm tasks and pjm give a
+# Whether the tag <t> is allowed in vault space <sc>: built in (go: what ovm task list and pjm give a
 # meaning), listed, or a listed ancestor (a allows a/b)
 OVM_BUILTIN_TAGS=" go "
 _tag_ok() {
@@ -2287,7 +2305,7 @@ _ovm_scope() {
     _vault_of "$( [[ -d "$OV_SCOPE" ]] && echo "$OV_SCOPE" || dirname -- "$OV_SCOPE")" ||
       { OV_ERR="$(_display "$OV_SCOPE") is not inside a vault"; return 1; }
   else
-    _vault_of "$PWD" || { OV_ERR="not inside a vault (no $OVM_CONFIG here or above): ovm new NAME, or name a path"; return 1; }
+    _vault_of "$PWD" || { OV_ERR="not inside a vault (no $OVM_CONFIG here or above): ovm create NAME, or name a path"; return 1; }
     OV_SCOPE="$VA_ROOT"
   fi
   OV_ROOT="$VA_ROOT"
@@ -2303,7 +2321,7 @@ _ovm_scope_docs() {
 # THING is the document's path in its vault (vault.yml for the vocabulary's own); every finding a
 # warn, as before the group (exit 1 only with --strict); one ok row a scope with the documents read.
 # RULES: vault.yml, frontmatter (none, not closed, not YAML), required, kind, kind.required, field,
-# tag, id.duplicate; documents (the count). Read-only: a missing id's fix is `ovm mint <file>`.
+# tag, id.duplicate; documents (the count). Read-only: a missing id's fix is `ovm doc mint <file>`.
 cli_validate_vault() {
   _require_yq
   (( $# )) || set -- ""
@@ -2403,7 +2421,7 @@ _ovm_validate() {
       asked[$key]=1
       [[ -n "${has[$key]:-}" ]] && continue
       if [[ "$key" == id ]]; then
-        anfs_finding "$rel" required warn "missing required key: $key" file="$f" field="$key" fix="ovm mint $(printf '%q' "$f")"
+        anfs_finding "$rel" required warn "missing required key: $key" file="$f" field="$key" fix="ovm doc mint $(printf '%q' "$f")"
       else
         anfs_finding "$rel" required warn "missing required key: $key" file="$f" field="$key"
       fi
@@ -2473,10 +2491,10 @@ _ovm_validate() {
   fi
 }
 
-# mint [path...]: put an id into each document of the scope whose frontmatter has none (a document
+# doc mint [path...]: put an id into each document of the scope whose frontmatter has none (a document
 # with no frontmatter, or one that does not parse, is left: validate says so). The ids are new to
-# the whole vault; one there is never changed. -n: the documents that would get one; -v: each.
-cmd_mint() {
+# the whole vault; one there is never changed. A row each; -n: the documents that would get one.
+cmd_doc_mint() {
   _require_yq
   (( $# )) || set -- ""
   local p f rel new dump dry=${CLI_OPT[dry-run]:-false} n=0
@@ -2501,16 +2519,17 @@ cmd_mint() {
     done
     for f in "${todo[@]}"; do
       rel="${f#"$root"/}"
-      if $dry; then anfs_item "$rel" "would mint" "an id"; n=$((n + 1)); continue; fi
+      if $dry; then _row "$rel" update "its id: a new one"; n=$((n + 1)); continue; fi
       new=$(_new_id)
       while [[ -n "${count[$new]:-}" ]]; do new=$(_new_id); done
       _doc_set_id "$f" "$new"
       count[$new]=1 n=$((n + 1))
-      ! anfs_verbose || anfs_item "$rel" minted "$new"
+      _row "$rel" update "its id: $new"
     done
   done
-  ! $dry || (( n )) || anfs_info "No document is missing an id"
-  return 0
+  if (( n )); then anfs_changes_end "$n document(s) $($dry && echo "to give an id" || echo "given an id")"
+  else anfs_changes_end "No document is missing an id"
+  fi
 }
 
 # Whether <file>'s frontmatter is closed (a second --- line)

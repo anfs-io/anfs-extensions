@@ -57,32 +57,32 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
 @test "space add makes the folder, is fine with one that is there, and never writes vault.yml" {
   cp vaults/notes/vault.yml "$BATS_TEST_TMPDIR/before"
   cd vaults/notes
-  run ovm space add journal
+  run ovm space create journal
   [ "$status" -eq 0 ]
   [ -d spaces/journal ]
-  run ovm space add notes/journal
+  run ovm space create notes/journal
   [ "$status" -eq 0 ]
   [[ "$output" == *"already a space"* ]]
   cmp vault.yml "$BATS_TEST_TMPDIR/before"
   # A path: the folders above it made too; the first part is always the vault
-  run ovm space add notes/area/deep/er
+  run ovm space create notes/area/deep/er
   [ "$status" -eq 0 ]
   [ -d spaces/area/deep/er ]
-  run ovm space add a/b/c
+  run ovm space create a/b/c
   [ "$status" -eq 1 ]
   [[ "$output" == *"no vault 'a'"* ]]
-  run ovm space add .hidden
+  run ovm space create .hidden
   [ "$status" -eq 64 ]
   for bad in notes/../x notes/a/.b notes/a//b; do
-    run ovm space add "$bad"
+    run ovm space create "$bad"
     [ "$status" -eq 64 ]
   done
   [ ! -e ../x ]
   cd "$HOME"
-  run ovm space add journal
+  run ovm space create journal
   [ "$status" -eq 64 ]
   [[ "$output" == *"name the vault: <vault>/journal"* ]]
-  run ovm space add nope/journal
+  run ovm space create nope/journal
   [ "$status" -eq 1 ]
   [ ! -e "$LINKS" ]
 }
@@ -90,7 +90,7 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
 @test "space link declares the pair in links.yml and makes a relative link in the wsm space" {
   run ovm space link notes/product acme/main/tech
   [ "$status" -eq 0 ]
-  [[ "$output" == *"linked ~/spaces/acme/main/tech/product -> ~/vaults/notes/spaces/product"* ]]
+  row "~/spaces/acme/main/tech/product" create done "a link to ~/vaults/notes/spaces/product"
   points "$LINK" "$PRODUCT"
   [ "$(declared)" = "notes/product>acme/main/tech" ]
   # links.yml holds no path
@@ -152,7 +152,7 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
   [[ "$output" == *"no wsm space 'acme/nope'"* ]]
   run ovm space link notes/nope acme/main/tech
   [ "$status" -eq 1 ]
-  [[ "$output" == *"no folder ~/vaults/notes/spaces/nope: ovm space add notes/nope"* ]]
+  [[ "$output" == *"no folder ~/vaults/notes/spaces/nope: ovm space create notes/nope"* ]]
   mkdir -p "$LINK"
   run ovm space link notes/product acme/main/tech
   [ "$status" -eq 73 ]
@@ -186,13 +186,14 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
   ln -s "$PRODUCT" "$LINK"
   run ovm space link notes/product acme/main/tech
   [ "$status" -eq 0 ]
-  [[ "$output" != *"linked"* ]]
+  row "~/spaces/acme/main/tech/product" keep done "linked already"
+  not grep -q ' create  *done .*a link to' <<< "$output"
   [ "$(readlink "$LINK")" = "$PRODUCT" ]
   run ovm space list notes
   [[ "$output" == "infra"*$'\n'"product"$'\t'"acme/main/tech"$'\t'"product"$'\t'"ok"* ]]
   run ovm space link notes/product acme/main/later
   [ "$status" -eq 0 ]
-  [[ "$output" == *"pending notes/product -> acme/main/later"* ]]
+  row "notes/product -> acme/main/later" skip done "pending: the wsm space is not installed"
   unlevel acme/main/later
   level acme/main/later
   run ovm space apply --callback space.installed acme/main/later
@@ -264,12 +265,12 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
     [ "$status" -eq 64 ]
     run ovm space list
     [ "$status" -eq 64 ]
-    run ovm space add notes/x
+    run ovm space create notes/x
     [ "$status" -eq 64 ]
-    run ovm docs --to acme
+    run ovm doc list --to acme
     [ "$status" -eq 64 ]
     # Elsewhere a document's space is only the first folder: said, not refused
-    run ovm docs notes
+    run ovm doc list notes
     [ "$status" -eq 0 ]
   done
   links "- vault: notes\n  space: product\n  to: [acme]\n  source: x\n"
@@ -348,7 +349,7 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
   run ovm space list
   [ "$status" -eq 0 ]
   [ "$output" = "journal"$'\t'"-"$'\t'"-"$'\t'"unlinked"$'\t'"-"$'\t'"notes"$'\n'"spaces"$'\t'"-"$'\t'"-"$'\t'"unlinked"$'\t'"-"$'\t'"notes" ]
-  run ovm space add work
+  run ovm space create work
   [ "$status" -eq 0 ]
   [ -d work ]
   run ovm space link notes/spaces/product acme/main/tech
@@ -357,7 +358,7 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
   run ovm space list --json
   run yq -p json -r '.[] | select(.space == "spaces/product") | .status + " " + .path' <<< "$output"
   [ "$output" = "ok $PRODUCT" ]
-  run ovm vault validate
+  run ovm validate
   [[ "$output" != *"spaces_path"* ]]
 }
 
@@ -418,8 +419,8 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
   [ "$status" -eq 1 ]
   points "$LINK" "$PRODUCT"
   points "$HOME/spaces/acme/x" "$HOME/vaults/other/spaces/x"
-  [[ "$output" == *"notes/infra: ~/spaces/acme/main/infra exists and is not this link"* ]]
-  [[ "$output" == *"pending notes/product -> acme/main/later"* ]]
+  row "~/spaces/acme/main/infra" create refused "it exists and is not this link"
+  row "notes/product -> acme/main/later" skip done "pending: the wsm space is not installed"
   rmdir "$HOME/spaces/acme/main/infra"
   run ovm space apply acme/main
   [ "$status" -eq 0 ]
@@ -485,7 +486,7 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
   run ovm space list notes
   [ "$status" -eq 0 ]
   [[ "$output" == *"product"$'\t'"-"$'\t'"-"$'\t'"unlinked"* ]]
-  run ovm docs notes
+  run ovm doc list notes
   [ "$status" -eq 0 ]
 }
 

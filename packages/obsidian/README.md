@@ -30,21 +30,21 @@ target is gone is `unreachable` in `ovm list`, as is a vault that does not answe
 (`ovm config set OVM_VAULTS_HOME=~/notes`).
 
 ```bash
-ovm new <name> [--no-plugins]         # create <name> in the vaults home and init it
+ovm create <name> [--no-plugins]      # create <name> in the vaults home and init it
 ovm init [dir] [--no-plugins]         # make an entry of the vaults home a vault: vault.yml, a new id; in a
-                                      # fresh vault our plugin settings and templates; then sync
-ovm sync [vault...]                   # place the pinned plugins that are missing, enable them
-ovm update [vault...]                 # bring the plugins there to the pinned versions
+                                      # fresh vault our plugin settings and templates; then apply
+ovm apply [vault...]                  # place the pinned plugins that are missing, enable them
+ovm upgrade [vault...]                # bring the plugins there to the pinned versions
 ovm list                              # VAULT ID STATUS (ok, unreachable, not a vault) PATH
 ovm path [--dir] [vault-or-doc]       # a vault's path, or a document's by id (--dir: its directory)
 ovm cd [vault-or-doc]                 # go there: a vault, or a document's directory
-ovm docs [vault | vault/space | DIR]  # documents by their frontmatter id
+ovm doc list [vault | vault/space | DIR]  # documents by their frontmatter id
                                       # --to <wsm space>: the vault spaces linked into it
                                       # --type=ADR, --space='anfs*': the list flags
-ovm tasks [vault | vault/space | DIR] # open `- [ ]` tasks: SPACE FILE LINE TEXT; --to as docs
-ovm show <id>
-ovm vault validate [path...]          # documents against the vault's vocabulary (--strict: exit 1)
-ovm mint [-n] [path...]               # give the documents with no id one (validate only reads)
+ovm task list [vault | vault/space | DIR] # open `- [ ]` tasks: SPACE FILE LINE TEXT; --to as doc list
+ovm doc show <id>
+ovm validate [path...]                # documents against the vault's vocabulary (--strict: exit 1)
+ovm doc mint [-n] [path...]           # give the documents with no id one (validate only reads)
 ```
 
 `ovm cd` is a shell function (`~/.config/sh/20-tools/ovm.sh`, bash and zsh) through core's `_anfs_cd`,
@@ -53,11 +53,11 @@ no argument the vault you are in (outside one it fails and you stay put). It com
 
 ### A workflow-ready vault
 
-`ovm init` (and so `ovm new`) does more than write `vault.yml`. The commands follow psm's
-convention: `sync` installs what is declared and missing, `update` refreshes what is there; with no
+`ovm init` (and so `ovm create`) does more than write `vault.yml`. The commands follow psm's
+convention: `apply` installs what is declared and missing, `upgrade` refreshes what is there; with no
 vault named, both work on every vault in the vaults home. Never over anything that is there:
 
-- **The plugins** (`ovm sync`, and `init` does it too), at the versions `~/.local/lib/ovm/plugins.yml` pins: Templater
+- **The plugins** (`ovm apply`, and `init` does it too), at the versions `~/.local/lib/ovm/plugins.yml` pins: Templater
   (`templater-obsidian`), Shell commands (`obsidian-shellcommands`) and Meta Bind
   (`obsidian-meta-bind-plugin`). Each is its release's `main.js`, `manifest.json` and `styles.css`
   in `.obsidian/plugins/<id>/`, downloaded once from GitHub into `~/.cache/anfs/tools/ovm/plugins/<id>/<version>/`
@@ -71,23 +71,28 @@ vault named, both work on every vault in the vaults home. Never over anything th
   into a fresh vault (no `.obsidian/` yet), so they are yours from then on, and one you delete
   does not come back: Templater's `data.json` (templates in `_templates/`,
   `_templates/note.md` for every new note), Shell commands' (one command, `ovm-validate`: `ovm
-  vault validate` in the vault's directory, its rows not ok and their counts in a notification), Meta Bind's (it skips
+  validate` in the vault's directory, its rows not ok and their counts in a notification), Meta Bind's (it skips
   `_templates/`), and `_templates/note.md` and `_templates/task-list.md` (a note with an id minted by
   Templater, `type: note` and its title; the task list adds a Meta Bind button that runs Shell
-  commands' `ovm vault validate`, and a `## Tasks` list).
+  commands' `ovm validate`, and a `## Tasks` list).
 - **What no file can do**, said at the end, once per device and vault: open the vault in Obsidian and
   turn on community plugins (Obsidian keeps that switch outside the vault, so a vault with plugins
   opens in restricted mode until you click), and turn on Templater's "Trigger Templater on new file
   creation" (since Templater 2.24 that switch is per device too).
 
-`ovm update` brings each plugin that is in the vault and older than its pin to the pin's
+`ovm upgrade` brings each plugin that is in the vault and older than its pin to the pin's
 files (its `data.json` stays), leaves a newer one (you updated it in Obsidian) and names one that
 is not there; it touches nothing else. Obsidian loads plugin code at start: quit it, or reload it
-(Command palette: "Reload app without saving"), after `ovm update`. `init --no-plugins` writes `vault.yml`
+(Command palette: "Reload app without saving"), after `ovm upgrade`. `init --no-plugins` writes `vault.yml`
 and the settings and templates and downloads nothing (a plain-markdown vault, a machine offline).
 
+What they do is said as rows of THING CHANGE STATUS DETAIL (core's plan shape), the same rows under
+`-n` (STATUS `plan`, nothing changed) as in the run (`done`, or `failed` and `refused` for what could
+not be), then a summary; `init`, `apply`, `upgrade`, `doc mint` and the `space` commands that link
+take `-n`.
+
 Exit codes: 0 when everything is done or was; 69 when a download failed or ovm's files are missing
-(`ppm install -f anfs/obsidian`): what could be done was, and `ovm sync` finishes it; 1 when
+(`ppm install -f anfs/obsidian`): what could be done was, and `ovm apply` finishes it; 1 when
 something is in the way (a directory where a template goes: nothing of the skeleton is copied).
 
 **Bumping a pin**: change `version` in `plugins.yml`, run `packages/obsidian/tests/pins --print`
@@ -96,7 +101,7 @@ them in, run it again without `--print`.
 
 **Shell commands runs commands on this computer**, and Meta Bind buttons can run them from inside
 a note. A vault that syncs (iCloud, git) carries its plugin settings: whoever can write to the
-vault can add a command that runs when you click. ovm ships one command (`ovm vault validate`). Before
+vault can add a command that runs when you click. ovm ships one command (`ovm validate`). Before
 turning on community plugins in a vault you did not write, read
 `.obsidian/plugins/obsidian-shellcommands/data.json`. Shell commands is desktop only: on a phone
 Obsidian does not load it. A vault whose Shell commands `data.json` is its own keeps it: init does
@@ -111,7 +116,7 @@ never rewrites one beyond minting a missing id.
 ```yaml
 id: fl24qptnnh                   # the vault's identity: do not change it
 spaces_path: spaces              # the folder whose folders are the vault spaces (default spaces; . the root)
-exclude: [_templates, "*/drafts"] # what docs and validate skip (.obsidian/, .trash/ always)
+exclude: [_templates, "*/drafts"] # what doc list and validate skip (.obsidian/, .trash/ always)
 required: [type, id]             # keys every document's frontmatter must have (default [type, id])
 kinds:                           # allowed values of `type`; each may require more keys
   note: {}
@@ -131,19 +136,19 @@ spaces:                          # per vault space (by its path): more of the sa
 - For a document under vault space S (the deepest `spaces:` entry holding it: `anfs/product`
   before `anfs`), `required` and `tags` are the vault's and S's together; `kinds` and `fields`
   are the vault's with S's entries replacing those of the same name.
-- `ovm vault validate` reports, per document (a row each, the validate group's THING RULE STATUS
+- `ovm validate` reports, per document (a row each, the validate group's THING RULE STATUS
   DETAIL, every finding a `warn`: exit 1 only with `--strict`; `--json` adds the file, the field
   and the fix): no or unclosed frontmatter, YAML that does not parse, a
   missing required key, a `type` that is not one of `kinds` (when there are any) or lacks what
   its kind requires, a field whose value is not of its type (`string`: any single value; `number`;
   `bool`; `date`, `YYYY-MM-DD`; `datetime`, ISO 8601 with a time; `list`; or one of a list of
   values), a tag in `tags:` or inline (`#tag`, outside code) that is not listed and has no listed
-  ancestor (when any tag is listed; `go` is built in, always allowed, since `ovm tasks` and pjm
+  ancestor (when any tag is listed; `go` is built in, always allowed, since `ovm task list` and pjm
   give `#go` a meaning), and a duplicate id. And on
   `vault.yml` itself: an unknown key (the old `links:`, `profile:` and `items:` say what replaced
   them), a `spaces:` entry with no folder, an unknown field type, a `spaces_path` that is absolute,
   hidden or leaves the vault.
-- `ovm mint [-n] [path...]` gives each document whose frontmatter has no id a new one, unique in
+- `ovm doc mint [-n] [path...]` gives each document whose frontmatter has no id a new one, unique in
   the vault, as its frontmatter's last line (the other lines as they were; an id there is never
   changed). A document with no frontmatter, or one that does not parse, is left: validate says
   so. `-n`: the documents it would; `-v`: each, with its id. It was `ovm validate --fix`: validate
@@ -155,7 +160,7 @@ A vault space is any folder under `spaces_path`, named by its path there: `<vaul
 (`apex/anfs/product`: the first part is always the vault), or `<space>` in the vault you are in.
 `spaces_path: .` makes the folders at the vault's root the spaces. A space may hold another
 (`anfs` and `anfs/product`), and both may be linked, into one wsm space too under different names.
-A document's space (`ovm docs`' SPACE, `ovm tasks`' `space`) is the deepest vault space
+A document's space (`ovm doc list`'s SPACE, `ovm task list`'s `space`) is the deepest vault space
 links.yml links that holds it, else the first folder under `spaces_path`; a file directly in
 `spaces_path` has none. Which vault spaces show up in which wsm spaces is neither the vault's business
 nor wsm's: it is yours, in `~/.config/anfs/tools/ovm/links.yml`. Your repository's layer of this package can
@@ -174,7 +179,7 @@ ovm reads each wsm space's directory from `wsm ls --json` and puts a relative sy
 `unlink` and `remove` are what write the files: `links.yml` when it is a file of its own (or
 missing), `links.local.yml` when `links.yml` is a link (shipped), and they say so. A pair only the
 shipped file declares is edited there. A file that does not read (an entry without `to`, an
-unknown key) stops every `ovm space` command and `docs --to` with 64, naming the entry; elsewhere
+unknown key) stops every `ovm space` command and `doc list --to` with 64, naming the entry; elsewhere
 it is warned about and a document's space is then its first folder.
 
 ```bash
@@ -182,7 +187,7 @@ ovm space list [vault]                # the top-level spaces and the linked deep
                                       # SPACE TO AS STATUS LINK VAULT; the problems:
                                       # --status='missing,conflict,unknown,no folder,
                                       #   dangling,no vault,orphan'
-ovm space add <space>                 # make the folder, and those above it (never writes vault.yml)
+ovm space create <space>                 # make the folder, and those above it (never writes vault.yml)
 ovm space link <space> <wsm-space> [--as NAME]
 ovm space unlink <space> [<wsm-space>]
 ovm space remove <space>              # unlink it everywhere; the folder and its notes stay
@@ -201,16 +206,16 @@ wsm tells ovm when a space is installed or removed: this package's `install.sh` 
 
 ### Tasks
 
-`ovm tasks` lists the open tasks (`- [ ]`, `* [ ]`, `+ [ ]`, `1. [ ]`, `1) [ ]`, nested, in a
-callout) of every `.md` file the walk meets (the same walk as `docs`: hidden folders,
+`ovm task list` lists the open tasks (`- [ ]`, `* [ ]`, `+ [ ]`, `1. [ ]`, `1) [ ]`, nested, in a
+callout) of every `.md` file the walk meets (the same walk as `doc list`: hidden folders,
 `node_modules` and `exclude:` skipped; `index.md` and `log.md` are read). Done tasks (`[x]`) and
-any other box (`[-]`, `[/]`) are not listed. The scope is `docs`': the vault you are in, every
+any other box (`[-]`, `[/]`) are not listed. The scope is `doc list`'s: the vault you are in, every
 vault, `<vault>`, `<vault>/<space>` (or `<space>` in the vault you are in), a DIR, or `--to
 <wsm space>` (every vault space `links.yml` links into it, across vaults; the wsm space need not
 be installed). Which of its tasks: the list flags (`--space='apex/anfs*'`, `--file='spaces/x/*'`,
 `--tags=go`).
 
-`--json` is what `user/pjm` pulls (`ovm tasks --json`, with the scope its config names), with
+`--json` is what `user/pjm` pulls (`ovm task list --json`, with the scope its config names), with
 exactly these keys, sorted by vault, file and line:
 
 | Key | Value |

@@ -14,7 +14,7 @@ setup() {
 
 @test "docs lists id, type, title, space and path for the vault you are in" {
   cd vaults/notes
-  run ovm docs
+  run ovm doc list
   [ "$status" -eq 0 ]
   [ "${#lines[@]}" -eq 3 ]
   [ "${lines[0]}" = "cccccccccc"$'\t'"ADR"$'\t'"Why: a decision"$'\t'"-"$'\t'"~/vaults/notes/adr/why.md"$'\t'"notes" ]
@@ -24,21 +24,21 @@ setup() {
 @test "docs: a DIR narrows it, --type filters, and outside a vault it is every vault" {
   vault other
   doc vaults/other/x.md dddddddddd Note
-  run ovm docs ./vaults/notes/prd
+  run ovm doc list ./vaults/notes/prd
   [ "${#lines[@]}" -eq 2 ]
-  run ovm docs "$HOME/vaults/notes/prd"
+  run ovm doc list "$HOME/vaults/notes/prd"
   [ "${#lines[@]}" -eq 2 ]
-  run ovm docs other
+  run ovm doc list other
   [ "$output" = "dddddddddd"$'\t'"Note"$'\t'"A title"$'\t'"-"$'\t'"~/vaults/other/x.md"$'\t'"other" ]
-  run ovm docs nope
+  run ovm doc list nope
   [ "$status" -eq 1 ]
-  run ovm docs --type ADR
+  run ovm doc list --type ADR
   [ "${#lines[@]}" -eq 1 ]
   [[ "$output" == cccccccccc* ]]
-  run ovm docs
+  run ovm doc list
   [ "${#lines[@]}" -eq 4 ]
   [[ "$output" == *"dddddddddd"*"other" ]]
-  run ovm docs "$HOME"
+  run ovm doc list "$HOME"
   [ "$status" -eq 1 ]
 }
 
@@ -47,18 +47,18 @@ setup() {
   doc vaults/notes/node_modules/pkg/readme.md ffffffffff Note
   doc vaults/notes/index.md gggggggggg Note
   doc vaults/notes/prd/log.md hhhhhhhhhh Note
-  run ovm docs notes
+  run ovm doc list notes
   [ "${#lines[@]}" -eq 3 ]
 }
 
 @test "a document with frontmatter and no id is listed with an empty id; one with none is not" {
   file vaults/notes/draft.md "---\ntype: Note\ntitle: Draft\n---\ntext\n"
   file vaults/notes/plain.md "# Just markdown\n"
-  run ovm docs notes --json
+  run ovm doc list notes --json
   [ "$status" -eq 0 ]
   run yq -p json -r '.[] | select(.title == "Draft") | .id' <<< "$output"
   [ "$output" = "null" ]
-  run ovm docs notes
+  run ovm doc list notes
   [ "${#lines[@]}" -eq 4 ]
   [[ "$output" != *"plain.md"* ]]
 }
@@ -71,22 +71,22 @@ setup() {
   # A file directly under spaces/ is in no space
   doc vaults/notes/spaces/top.md gggggggggg Note
   cd vaults/notes
-  run ovm docs --type Note
+  run ovm doc list --type Note
   [ "${#lines[@]}" -eq 4 ]
   [[ "${lines[0]}" == "ffffffffff"$'\t'*$'\t'"ops"$'\t'* ]]
   [[ "${lines[1]}" == "dddddddddd"$'\t'*$'\t'"product"$'\t'* ]]
   [[ "${lines[2]}" == "eeeeeeeeee"$'\t'*$'\t'"product"$'\t'* ]]
   [[ "${lines[3]}" == "gggggggggg"$'\t'*$'\t'"-"$'\t'* ]]
   cd "$HOME"
-  run ovm docs notes/product
+  run ovm doc list notes/product
   [ "${#lines[@]}" -eq 2 ]
-  run ovm docs notes/nope
+  run ovm doc list notes/nope
   [ "$status" -eq 1 ]
   # A custom spaces_path
   yq -i '.spaces_path = "areas"' vaults/notes/vault.yml
   mkdir -p vaults/notes/areas/home
   doc vaults/notes/areas/home/h.md hhhhhhhhhh Note
-  run ovm docs notes --type Note
+  run ovm doc list notes --type Note
   [[ "$output" == *"hhhhhhhhhh"*$'\t'"home"$'\t'* ]]
   [[ "$output" == *"dddddddddd"*$'\t'"-"$'\t'* ]]
 }
@@ -99,18 +99,18 @@ setup() {
   doc vaults/other/spaces/misc/c.md ffffffffff Note
   links "- vault: notes\n  space: product\n  to: [anfs-dev]\n- vault: other\n  space: product\n  to: anfs-dev\n  as: other\n- vault: other\n  space: misc\n  to: [lgat]\n"
   cd vaults/notes
-  run ovm docs --to anfs-dev
+  run ovm doc list --to anfs-dev
   [ "$status" -eq 0 ]
   [ "${#lines[@]}" -eq 2 ]
   [[ "${lines[0]}" == "dddddddddd"$'\t'*$'\t'"product"$'\t'*$'\t'"notes" ]]
   [[ "${lines[1]}" == "eeeeeeeeee"$'\t'*$'\t'"product"$'\t'*$'\t'"other" ]]
-  run ovm docs --to lgat/
+  run ovm doc list --to lgat/
   [ "${#lines[@]}" -eq 1 ]
-  run ovm docs --to nowhere
+  run ovm doc list --to nowhere
   [ "$status" -eq 0 ]
   [ "$output" = "ovm: no vault space is linked into nowhere (~/.config/anfs/tools/ovm/links.yml): ovm space link <vault>/<space> nowhere" ] || [[ "$output" == *"no vault space is linked into nowhere"* && "${#lines[@]}" -eq 1 ]]
   # A place and --to together is a usage error
-  run ovm docs notes --to anfs-dev
+  run ovm doc list notes --to anfs-dev
   [ "$status" -eq 64 ]
 }
 
@@ -124,7 +124,7 @@ setup() {
   doc vaults/notes/spaces/ops/o.md oooooooooo Note
   doc vaults/other/spaces/anfs/x.md xxxxxxxxxx Note
   # space <id>: what docs says of it
-  sp() { ovm docs --json "$@" | yq -p json -r '.[] | .id + " " + (.space // "-")' | sort | tr '\n' ' '; }
+  sp() { ovm doc list --json "$@" | yq -p json -r '.[] | .id + " " + (.space // "-")' | sort | tr '\n' ' '; }
   # Nothing linked: the first folder under spaces/
   [ "$(sp notes --type Note)" = "iiiiiiiiii anfs kkkkkkkkkk anfs oooooooooo ops pppppppppp anfs qqqqqqqqqq anfs " ]
   # anfs/product linked (anywhere): it and what is below it
@@ -133,7 +133,7 @@ setup() {
   # The deepest linked wins; another vault's links are not this one's
   links "- vault: notes\n  space: anfs/product\n  to: [nowhere]\n- vault: notes\n  space: anfs/product/deep\n  to: x\n- vault: other\n  space: anfs/inbox\n  to: x\n"
   [ "$(sp notes --type Note)" = "iiiiiiiiii anfs kkkkkkkkkk anfs oooooooooo ops pppppppppp anfs/product qqqqqqqqqq anfs/product/deep " ]
-  run ovm show qqqqqqqqqq --json
+  run ovm doc show qqqqqqqqqq --json
   run yq -p json -r .space <<< "$output"
   [ "$output" = "anfs/product/deep" ]
   # --space= is the list flag: a space and what is below it is <path>,<path>/*
@@ -146,7 +146,7 @@ setup() {
   [ "$(sp --space ops)" = "oooooooooo ops " ]
   [ "$(sp ./spaces/anfs/product/deep --space=anfs,'anfs/*')" = "qqqqqqqqqq anfs/product/deep " ]
   [ "$(sp ./spaces/ops --space=anfs,'anfs/*')" = "" ]
-  run ovm docs --bogus=x
+  run ovm doc list --bogus=x
   [ "$status" -eq 64 ]
   # A vault space by its path as the argument
   [ "$(sp notes/anfs/product)" = "pppppppppp anfs/product qqqqqqqqqq anfs/product/deep " ]
@@ -160,13 +160,13 @@ setup() {
   yq -i '.spaces_path = "."' vaults/notes/vault.yml
   doc vaults/notes/top.md tttttttttt Note
   cd vaults/notes
-  run ovm docs
+  run ovm doc list
   [[ "$output" == *"aaaaaaaaaa"$'\t'"PRD"$'\t'"The first"$'\t'"prd"$'\t'* ]]
   [[ "$output" == *"tttttttttt"$'\t'"Note"$'\t'"A title"$'\t'"-"$'\t'* ]]
-  run ovm docs --space adr
+  run ovm doc list --space adr
   [ "${#lines[@]}" -eq 1 ]
   [[ "$output" == "cccccccccc"* ]]
-  run ovm docs notes/prd
+  run ovm doc list notes/prd
   [ "${#lines[@]}" -eq 2 ]
   # The vocabulary of a space at the root
   yq -i '.spaces.prd.required = ["owner"]' vault.yml
@@ -196,16 +196,16 @@ setup() {
   doc vaults/notes/adr/x.excalidraw.md llllllllll Note
   doc vaults/notes/.trash/gone.md mmmmmmmmmm Note
   # The template excludes _templates
-  run ovm docs notes
+  run ovm doc list notes
   [ "${#lines[@]}" -eq 6 ]
   [[ "$output" != *iiiiiiiiii* && "$output" != *mmmmmmmmmm* ]]
   yq -i '.exclude = ["_templates/", "*/drafts", "*.excalidraw.md"]' vaults/notes/vault.yml
-  run ovm docs notes
+  run ovm doc list notes
   [ "${#lines[@]}" -eq 3 ]
   [[ "$output" != *jjjjjjjjjj* && "$output" != *kkkkkkkkkk* && "$output" != *llllllllll* ]]
   # No exclude at all: hidden directories are still skipped (init's two templates are documents then)
   yq -i 'del(.exclude)' vaults/notes/vault.yml
-  run ovm docs notes
+  run ovm doc list notes
   [ "${#lines[@]}" -eq 9 ]
   [[ "$output" != *mmmmmmmmmm* ]]
   # validate and path go through the same walk
@@ -219,7 +219,7 @@ setup() {
 
 @test "quoted titles lose their quotes, and CRLF files read the same" {
   file vaults/notes/q.md "---\r\nid: \"iiiiiiiiii\"\r\ntype: 'Note'\r\ntitle: \"Quoted: yes\"\r\n---\r\nbody\r\n"
-  run ovm docs notes --type Note
+  run ovm doc list notes --type Note
   [ "$output" = "iiiiiiiiii"$'\t'"Note"$'\t'"Quoted: yes"$'\t'"-"$'\t'"~/vaults/notes/q.md"$'\t'"notes" ]
 }
 
@@ -230,21 +230,21 @@ setup() {
   mv vaults/notes/prd/two.md "vaults/notes/archive/renamed two.md"
   run ovm path bbbbbbbbbb
   [ "$output" = "$HOME/vaults/notes/archive/renamed two.md" ]
-  run ovm show bbbbbbbbbb
+  run ovm doc show bbbbbbbbbb
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "---" ]
   [[ "$output" == *"# Body of bbbbbbbbbb"* ]]
-  run ovm show bbbbbbbbbb --body
+  run ovm doc show bbbbbbbbbb --body
   [[ "$output" != *"type: PRD"* ]]
   [[ "$output" == *"# Body of bbbbbbbbbb"* ]]
 }
 
 @test "show: an unknown id exits 1; an id in two documents exits 2 and names both" {
-  run ovm show zzzzzzzzzz
+  run ovm doc show zzzzzzzzzz
   [ "$status" -eq 1 ]
   vault other
   doc vaults/other/copy.md aaaaaaaaaa PRD
-  run ovm show aaaaaaaaaa
+  run ovm doc show aaaaaaaaaa
   [ "$status" -eq 2 ]
   [[ "$output" == *"vaults/notes/prd/one.md"* && "$output" == *"vaults/other/copy.md"* ]]
 }
@@ -259,7 +259,7 @@ setup() {
   mkdir -p vaults/notes/spaces/product
   mv vaults/notes/prd/one.md vaults/notes/spaces/product/one.md
   file vaults/notes/spaces/product/one.md "---\nid: aaaaaaaaaa\ntype: PRD\ntags: [a, b]\n---\nLine \"one\"\n\ttabbed\n"
-  run ovm show aaaaaaaaaa --json
+  run ovm doc show aaaaaaaaaa --json
   [ "$status" -eq 0 ]
   local json="$output"
   run yq -p json -r '[.id, .vault, .vault_id, .path, .space, .frontmatter.tags[1]] | join("|")' <<< "$json"
@@ -267,7 +267,7 @@ setup() {
   run yq -p json -r '.body' <<< "$json"
   [ "${lines[0]}" = 'Line "one"' ]
   [ "${lines[1]}" = $'\ttabbed' ]
-  run ovm show cccccccccc --json
+  run ovm doc show cccccccccc --json
   run yq -p json -r '.space' <<< "$output"
   [ "$output" = "null" ]
 }
@@ -400,7 +400,7 @@ setup() {
   [[ "$output" != *"tag 'go' "* ]]
   [[ "$output" == *"a.md: tag 'go/x' is not in the vocabulary"* ]]
   [[ "$output" == *"1 finding(s)"* ]]
-  ovm help task-lines | grep -q "ovm vault validate always allows the tag go"
+  ovm help task-lines | grep -q "ovm validate always allows the tag go"
 }
 
 @test "validate: vault.yml's own findings, the old keys with what replaced them" {
@@ -441,19 +441,21 @@ setup() {
   file vaults/notes/plain.md "no frontmatter\n"
   cd vaults/notes
   # validate writes nothing: a missing id's fix is mint; --fix is gone
-  run ovm vault validate --json
-  [ "$(yq -p json -r '.[] | select(.thing == "new.md" and .field == "id") | .fix' <<< "$output")" = "ovm mint $HOME/vaults/notes/new.md" ]
+  run ovm validate --json
+  [ "$(yq -p json -r '.[] | select(.thing == "new.md" and .field == "id") | .fix' <<< "$output")" = "ovm doc mint $HOME/vaults/notes/new.md" ]
   [ "$(sed -n 2p new.md)" = "type: Note" ]
   run ovm validate --fix
   [ "$status" -eq 64 ]
-  run ovm mint -n
+  run ovm doc mint -n
   [ "$status" -eq 0 ]
-  [[ "$output" == *"new.md"*"would mint"* && "$output" == *"blank.md"*"would mint"* ]]
+  row new.md update plan "its id: a new one"
+  row blank.md update plan "its id: a new one"
   [[ "$output" != *plain.md* ]]
   [ "$(sed -n 2p new.md)" = "type: Note" ]
-  run ovm mint
+  run ovm doc mint
   [ "$status" -eq 0 ]
-  [ -z "$output" ]
+  row new.md update done "its id: "
+  [[ "${lines[-1]}" == "2 document(s) given an id"* ]]
   vrun
   [[ "$output" == *"plain.md: no frontmatter"* ]]
   [[ "$output" != *"missing required key"* ]]
@@ -469,15 +471,17 @@ setup() {
   [[ "${lines[1]}" =~ ^id:\ [a-z2-7]{10}$ ]]
   [ "${lines[2]}" = "type: Note" ]
   [ "$(cat plain.md)" = "no frontmatter" ]
-  # Minted once: the id is never changed after; -v says each one minted; a PATH narrows it
+  # Minted once: the id is never changed after; a PATH narrows it
   local id
   id=$(sed -n 4p new.md)
-  ovm mint >/dev/null
+  run ovm doc mint
   [ "$(sed -n 4p new.md)" = "$id" ]
+  [[ "${lines[-1]}" == "No document is missing an id"* ]] || { echo "$output"; return 1; }
   file vaults/notes/adr/more.md "---\ntype: ADR\n---\n"
   file vaults/notes/other.md "---\ntype: Note\n---\n"
-  run ovm mint -v adr
-  [[ "$output" == *"adr/more.md"*minted* && "$output" != *other.md* ]]
+  run ovm doc mint adr
+  row adr/more.md update done "its id: "
+  [[ "$output" != *other.md* ]]
   [[ "$(sed -n 3p adr/more.md)" =~ ^id:\ [a-z2-7]{10}$ ]]
   [ "$(sed -n 3p other.md)" = "---" ]
 }
@@ -486,19 +490,19 @@ setup() {
   file vaults/notes/plain.md "text\n"
   vrun vaults/notes/plain.md
   [ "$output" = "plain.md: no frontmatter"$'\n'"1 document(s), 1 finding(s)" ]
-  run ovm vault validate vaults/notes --json
+  run ovm validate vaults/notes --json
   [ "$status" -eq 0 ]
   run yq -p json -r '.[] | select(.status != "ok") | .thing + ": " + .rule + " " + .status + " " + .detail + " " + .file' <<< "$output"
   [ "$output" = "plain.md: frontmatter warn no frontmatter $HOME/vaults/notes/plain.md" ]
   rm vaults/notes/plain.md
-  run ovm vault validate vaults/notes --json
+  run ovm validate vaults/notes --json
   [ "$(yq -p json -r '[.[] | select(.status != "ok")] | length' <<< "$output")" = 0 ]
   [ "$(yq -p json -r '.[] | select(.rule == "documents") | .detail' <<< "$output")" = "3 document(s) read" ]
   # on a terminal (aligned): the rows not ok, the counts and the first fix
   file vaults/notes/noid.md "---\ntype: Note\n---\n"
-  ANFS_TABLE=aligned run ovm vault validate vaults/notes
+  ANFS_TABLE=aligned run ovm validate vaults/notes
   [[ "${lines[0]}" == THING*RULE*STATUS*DETAIL ]]
   [[ "${lines[1]}" == noid.md*required*warn*"missing required key: id" ]]
-  [[ "$output" == *"ovm vault validate: 2 ok, 1 warn"* ]]
-  [ "${lines[-1]}" = "next: ovm mint $HOME/vaults/notes/noid.md" ]
+  [[ "$output" == *"ovm validate: 2 ok, 1 warn"* ]]
+  [ "${lines[-1]}" = "next: ovm doc mint $HOME/vaults/notes/noid.md" ]
 }
