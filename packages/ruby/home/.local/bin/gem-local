@@ -43,15 +43,18 @@ source "$ANFS_LIB_DIR/table.sh"
 CLI_TOOL=gem-local
 
 cli_cmd build "Link every gem found in the configured repos and bundle them (rebuilds from scratch)"
-cli_cmd list "The linked gems, and the repo dir each links to" --alias ls \
+cli_cmd list "The linked gems, and the repo dir each links to" \
   --table "GEM:gem STATUS:status DIR:dir"
 cli_cmd path "Print the gems dir, or a gem's repo dir" --arg "[gem]"
 cli_cmd cd "Change to the gems dir, or a gem's repo dir (requires ~/.config/sh/20-tools/ruby.sh)" --arg "[gem]"
 cli_group source "The repos gems are looked for in"
-cli_cmd "source list" "The configured repos, and whether each is there" --alias ls \
+cli_cmd "source list" "The configured repos, and whether each is there" \
   --table "REPO:path STATUS:status"
-cli_cmd "source add" "Add a repo to the config ('.' adds the current dir)" --arg "dir"
-cli_cmd "source remove" "Remove a repo from the config" --alias rm --arg "dir"
+cli_cmd "source create" "Add a repo to the config ('.' adds the current dir)" --arg "dir" \
+  --example "gem-local source new ~/code/gems"
+cli_cmd "source remove" "Remove a repo from the config" --arg "dir" --changes \
+  --opt "-n --dry-run: Print the plan: the repo the config would lose; change nothing" \
+  --example "gem-local source rm ~/code/gems"
 cli_standard
 
 cli_help_epilogue() {
@@ -68,8 +71,8 @@ line; blank lines and # comments are ignored, a leading ~ is expanded
   - writes a Gemfile of path gems, runs bundle install and puts binstubs for
     gems with an exe/ dir in $RUBY_LOCAL_GEMS_HOME/bin
 
-~/.config/sh/00-env/ruby.sh adds $RUBY_LOCAL_GEMS_HOME/bin to $PATH and each gem's lib dir to
-$RUBYLIB when the shell starts, so open a new shell after a build.
+~/.config/sh/00-env/ruby.sh adds $RUBY_LOCAL_GEMS_HOME/bin to $PATH and each
+gem's lib dir to $RUBYLIB when the shell starts: open a new shell after a build.
 EOF
 }
 
@@ -119,12 +122,13 @@ _scan_for_gems() {
       link="$RUBY_LOCAL_GEMS_HOME/$name"
 
       if [[ -L "$link" ]]; then
-        [[ "$(readlink "$link")" == "$gemdir" ]] || warn "skipping $gemdir: $name is already linked to $(readlink "$link")"
+        [[ "$(readlink "$link")" == "$gemdir" ]] ||
+          anfs_change "$name" skip done "$(anfs_display "$gemdir"): already linked to $(anfs_display "$(readlink "$link")")"
         continue
       fi
 
       ln -s "$gemdir" "$link"
-      anfs_info "Linked $name"
+      anfs_change "$name" create done "$(anfs_display "$gemdir")"
     # A repo's own gems: never a dependency's gemspec under vendor/ (bundle --deployment),
     # node_modules/ or .git/
     done < <(find -L "$src" \( -name vendor -o -name node_modules -o -name .git \) -prune -o \
@@ -134,7 +138,6 @@ _scan_for_gems() {
 
 _write_gemfile() {
   local link
-  anfs_info "Generating Gemfile..."
   {
     printf 'source "https://rubygems.org"\n\n'
     for link in "$RUBY_LOCAL_GEMS_HOME"/*; do
@@ -142,10 +145,10 @@ _write_gemfile() {
       echo "gem \"$(basename "$link")\", path: \"$link/\""
     done
   } > "$RUBY_LOCAL_GEMS_HOME/Gemfile"
+  anfs_change "$(anfs_display "$RUBY_LOCAL_GEMS_HOME/Gemfile")" create done "a path gem each"
 }
 
 _bundle() {
-  anfs_info "Running bundle install..."
   (
     cd "$RUBY_LOCAL_GEMS_HOME"
     bundle install --quiet
@@ -171,9 +174,15 @@ cmd_build() {
 
   rm -rf "$RUBY_LOCAL_GEMS_HOME"
   mkdir -p "$RUBY_LOCAL_GEMS_HOME"
+  anfs_item_width "$(anfs_display "$RUBY_LOCAL_GEMS_HOME/Gemfile")"
   _scan_for_gems
   _write_gemfile
-  _bundle
+  if anfs_run "bundle install" -- _bundle; then
+    anfs_change "bundle install" run done "and the binstubs in $(anfs_display "$RUBY_LOCAL_GEMS_HOME/bin")"
+  else
+    anfs_change "bundle install" run failed "${ANFS_RUN_TAIL##*$'\n'}"
+  fi
+  anfs_changes_end "Built $(anfs_display "$RUBY_LOCAL_GEMS_HOME")" "open a new shell: its PATH and RUBYLIB"
 }
 
 cmd_list() {
@@ -216,19 +225,22 @@ cmd_source_list() {
   done < <(_config_entries)
   printf '%s' "$rows" | anfs_table
 
-  [[ -n "$rows" ]] || anfs_json_on || warn "no repos configured; add one with: gem-local source add <dir>"
+  [[ -n "$rows" ]] || anfs_json_on || warn "no repos configured; add one with: gem-local source create <dir>"
 }
 
-cmd_source_add() {
-  local path entry existing
+cmd_source_create() {
+  local path entry existing config
   path="$(cd -P "$1" 2>/dev/null && pwd -P)" || die "not a directory: $1"
   # Written the way the config prefers: ~ instead of $HOME
   entry="$(anfs_display "$path")"
+  config="$(anfs_display "$RUBY_LOCAL_GEMS_CONFIG")"
+  anfs_item_width "$entry"
 
   while IFS= read -r existing; do
     if [[ "$(_expand "$existing")" == "$path" ]]; then
-      anfs_info "Already configured: $existing"
-      return 0
+      anfs_change "$existing" keep done "already configured in $config"
+      anfs_changes_end "Nothing to do"
+      return
     fi
   done < <(_config_entries)
 
@@ -236,20 +248,32 @@ cmd_source_add() {
   # Append on a line of its own even if the file doesn't end in a newline
   [[ -s "$RUBY_LOCAL_GEMS_CONFIG" && -n "$(tail -c1 "$RUBY_LOCAL_GEMS_CONFIG")" ]] && echo >> "$RUBY_LOCAL_GEMS_CONFIG"
   echo "$entry" >> "$RUBY_LOCAL_GEMS_CONFIG"
-  anfs_info "Added $entry to $(anfs_display "$RUBY_LOCAL_GEMS_CONFIG")"
+  anfs_change "$entry" create done "in $config"
 
   [[ -n "$(find -L "$path" -name "*.gemspec" -print -quit)" ]] || warn "no *.gemspec found under $entry"
-  anfs_info "Run: gem-local build"
+  anfs_changes_end "Added $entry" "gem-local build"
 }
 
 cmd_source_remove() {
   [[ -f "$RUBY_LOCAL_GEMS_CONFIG" ]] || die "config file $RUBY_LOCAL_GEMS_CONFIG not found"
 
-  # Unlike add, a repo whose dir is gone must still be removable, so an
+  # Unlike create, a repo whose dir is gone must still be removable, so an
   # unresolvable path falls back to the argument as written
-  local path entry line cmp tmp found=false
+  local path entry line cmp tmp found=false config
   path="$(cd -P "$1" 2>/dev/null && pwd -P)" || { path="$(_expand "$1")"; path="${path%/}"; }
   entry="$(anfs_display "$path")"
+  config="$(anfs_display "$RUBY_LOCAL_GEMS_CONFIG")"
+  anfs_item_width "$entry"
+
+  # the plan: the configured line it would take out (-n stops after it)
+  while IFS= read -r line; do
+    cmp="$(_expand "$line")"
+    [[ "${cmp%/}" == "$path" || "$line" == "$1" ]] || continue
+    found=true
+    anfs_change "$line" remove plan "from $config"
+  done < <(_config_entries)
+  $found || { anfs_changes_end "Nothing to do: $entry is not configured"; return; }
+  anfs_changes_plan "Would remove 1"
 
   tmp="$RUBY_LOCAL_GEMS_CONFIG.tmp.$$"
   : > "$tmp"
@@ -257,24 +281,17 @@ cmd_source_remove() {
     if [[ ! "$line" =~ ^[[:space:]]*# ]] && [[ -n "${line// }" ]]; then
       cmp="$(_expand "$line")"
       if [[ "${cmp%/}" == "$path" || "$line" == "$1" ]]; then
-        found=true
+        anfs_change "$line" remove done "from $config"
         continue
       fi
     fi
     printf '%s\n' "$line" >> "$tmp"
   done < "$RUBY_LOCAL_GEMS_CONFIG"
 
-  if ! $found; then
-    rm -f "$tmp"
-    warn "not configured: $entry"
-    return 0
-  fi
-
   # Write back through the original file so its mode and ownership survive
   cat "$tmp" > "$RUBY_LOCAL_GEMS_CONFIG"
   rm -f "$tmp"
-  anfs_info "Removed $entry from $(anfs_display "$RUBY_LOCAL_GEMS_CONFIG")"
-  anfs_info "Run: gem-local build"
+  anfs_changes_end "Removed $entry" "gem-local build"
 }
 
 # What cli.sh asks for on a tab press (complete_<kind>): one candidate per line, quickly

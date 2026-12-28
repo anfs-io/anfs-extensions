@@ -31,7 +31,10 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"Commands:"*"  source "* ]]
   run "$GL" source -h
-  [[ "$output" == *"list"*"add"*"remove"* ]]
+  [[ "$output" == *"list"*"create"*"remove"* ]]
+  # source add is source create (typed source new)
+  run "$GL" source add repo
+  [ "$status" -eq 64 ]
   run "$GL" bogus
   [ "$status" -eq 64 ]
 }
@@ -43,12 +46,16 @@ setup() {
   [[ "$output" == *"usage: gem-local list"* ]]
 }
 
-@test "source add writes the path with ~, once" {
-  run "$GL" source add repo
+@test "source create writes the path with ~, once" {
+  run env -u ANFS_TABLE "$GL" source create repo
   [ "$status" -eq 0 ]
   [ "$(cat "$CONFIG")" = "~/repo" ]
-  run "$GL" source add "$HOME/repo"
-  [[ "$output" == *"Already configured"* ]]
+  [[ "${lines[1]}" =~ ^~/repo\ +create\ +done\ +"in ~/.config/ruby/local-gems"$ ]]
+  [ "${lines[-1]}" = "next: gem-local build" ]
+  run "$GL" source new "$HOME/repo"
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ "~/repo"\ +keep\ +done\ +"already configured" ]]
+  [[ "$output" == *"Nothing to do"* ]]
   [ "$(wc -l < "$CONFIG" | tr -d ' ')" = 1 ]
 }
 
@@ -63,11 +70,20 @@ setup() {
   [ "$output" = "~/gone"$'\t'"missing" ]
 }
 
-@test "source remove takes rm, and a dir that is gone" {
+@test "source remove takes rm, and a dir that is gone; -n the plan, nothing changed" {
   mkdir -p "${CONFIG%/*}"
   printf '%s\n' "# mine" "~/repo" "~/gone" > "$CONFIG"
+  run "$GL" source rm -n "~/gone"
+  [ "$status" -eq 0 ]
+  [[ "$output" =~ "~/gone"\ +remove\ +plan\ +"from ~/.config/ruby/local-gems" ]]
+  [[ "$output" == *"Would remove 1; nothing is changed (-n)"* ]]
+  [ "$(wc -l < "$CONFIG" | tr -d ' ')" = 3 ]
   run "$GL" source rm "~/gone"
   [ "$status" -eq 0 ]
+  [[ "$output" =~ "~/gone"\ +remove\ +done ]]
+  run "$GL" source rm "~/nowhere"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Nothing to do: ~/nowhere is not configured"* ]]
   run "$GL" source remove repo
   [ "$status" -eq 0 ]
   [ "$(cat "$CONFIG")" = "# mine" ]
@@ -108,9 +124,11 @@ setup() {
   printf '#!/bin/sh\nexit 0\n' > "$HOME/fake/bundle"; chmod +x "$HOME/fake/bundle"
   run env PATH="$HOME/fake:$PATH" bash -c 'command -v bundle'
   [ "$output" = "$HOME/fake/bundle" ]
-  "$GL" source add "$HOME/repo"
+  "$GL" source create "$HOME/repo"
   run env PATH="$HOME/fake:$PATH" "$GL" build
   [ "$status" -eq 0 ]
+  [[ "$output" =~ alpha\ +create\ +done\ +~/repo/alpha ]]
+  [[ "$output" =~ "bundle install"\ +run\ +done ]]
   [ -L "$GEMS/alpha" ]
   [ ! -L "$GEMS/ast-2.4.3" ]
   [ ! -L "$GEMS/x" ]

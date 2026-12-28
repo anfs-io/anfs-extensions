@@ -41,3 +41,7 @@ meta:
   # core's `anfs migrate` (anfs-384f5): gem-local's repos and links follow the directories the
   # tools moved (ppm.d/ruby/migrate: its one linked directory, live)
   migrate: {order: 85, run: ["~/.local/lib/ppm.d/ruby/migrate"]}
+  # gem-local's kinds (core's kinds register): the repos its config lists, the machine's
+  # (~/.config/ruby/local-gems), named by gem-local source list|create|remove
+  kinds:
+    - {name: gem-sources, class: state, noun: source, tool: gem-local}
