@@ -16,7 +16,7 @@ set -euo pipefail
 # <prefix>/bin/anfs, its links followed until one has it (core AGENTS.md, "Where the library is")
 _anfs_lib=${ANFS_LIB:-}
 if [ -z "$_anfs_lib" ] && _anfs_lib=$(command -v anfs); then
-  while [ ! -d "${_anfs_lib%/*/*}/lib/anfs" ] && [ -L "$_anfs_lib" ]; do
+  while [ ! -f "${_anfs_lib%/*/*}/lib/anfs/paths.sh" ] && [ -L "$_anfs_lib" ]; do
     _anfs_l=$(readlink "$_anfs_lib"); case $_anfs_l in /*) _anfs_lib=$_anfs_l ;; *) _anfs_lib=${_anfs_lib%/*}/$_anfs_l ;; esac
   done
   _anfs_lib=${_anfs_lib%/*/*}/lib/anfs
@@ -267,7 +267,15 @@ _mx_where() {
 
 # --- choosing spaces ---------------------------------------------------------------------------
 
-# The installed spaces named (arguments, --name, --root), into MX_PICK (wsm's order, once each);
+# The space <value> names (a path or a space id: core's resolver, lib/anfs/scope.sh), its path
+# into REPLY; 1 when none
+_mx_named() {
+  declare -F anfs_space_named >/dev/null || source "$_ANFS_LIB_DIR/scope.sh"
+  anfs_space_named "$1" || return 1
+  REPLY="$_ANFS_ACTIVE_SPACE"
+}
+
+# The installed spaces named (arguments: a path, <org>/, a space id; --name, --root), into MX_PICK (wsm's order, once each);
 # MX_NAMED (space -> 1) those named one by one, installed or not (a caller says which are not)
 _mx_select() {
   local a s org hit
@@ -289,6 +297,10 @@ _mx_select() {
     elif [[ -n "${MX_STATE[$a]+x}" ]]; then
       MX_NAMED[$a]=1
       ! _mx_installed "$a" || want[$a]=1
+    elif _mx_named "$a" && [[ -n "${MX_STATE[$REPLY]+x}" ]]; then
+      # a space id (or a path the resolver knows): core's anfs_space_named (scope.sh)
+      MX_NAMED[$REPLY]=1
+      ! _mx_installed "$REPLY" || want[$REPLY]=1
     else
       for s in "${MX_SPACES[@]}"; do
         [[ "$s" != "$a"/* ]] || anfs_die_next "$CLI_TOOL ${CLI_COMMAND#session } $a/" "'$a' is an organisation without a top space; $a/ is its every space"

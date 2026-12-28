@@ -217,6 +217,16 @@ windows() { awk -F'\t' '{ print $1 ":" $3 " " $4 " " $5 }' "$T/tmux/windows" 2>/
   [ ! -e "$T/tmux.log" ] || ! grep -q '^new-' "$T/tmux.log"
 }
 
+@test "selection: a space id names its space (core's resolver, anfs-0zvi6)" {
+  mkdir -p "$XDG_DATA_HOME/anfs/organizations/lgat/spaces/next"
+  printf 'id: lgatnext01\n' > "$XDG_DATA_HOME/anfs/organizations/lgat/spaces/next/space.yml"
+  run mx session create lgatnext01 -n
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [[ "$output" == *"lgat/next"*create*plan* ]]
+  run mx session create nopenope01 -n
+  [ "$status" -eq 1 ]
+}
+
 @test "-n: the plan, nothing made" {
   run mx session create lgat/ -n
   [ "$status" -eq 0 ]
