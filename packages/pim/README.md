@@ -16,12 +16,12 @@ Writing a blueprint: the `pim-blueprints` skill (anfs/extensions' skills/).
 
 | Command | Does |
 | --- | --- |
-| `pim blueprint list\|show` | the blueprints, each with its implementations; one's contract |
-| `pim blueprint validate [<blueprint>\|<dir>...]` | each implementation against its contract (read by `tofu show -json -module`: static, no init, no network; the pinned OpenTofu only when installed, else a skip row), in the validate group's rows (THING RULE STATUS DETAIL), exit 1 on a fail, `--strict` on a warn; `--staged` the blueprints git's index changes (the pre-commit hook's) |
+| `pim list\|show\|path\|cd` | the blueprints (pim's first kind: `pim blueprint list` is the same), each with its implementations; one's contract; its directory |
+| `pim validate [<blueprint>\|<dir>...]` | each implementation against its contract (read by `tofu show -json -module`: static, no init, no network; the pinned OpenTofu only when installed, else a skip row), in the validate group's rows (THING RULE STATUS DETAIL), exit 1 on a fail, `--strict` on a warn; `--staged` the blueprints git's index changes (the pre-commit hook's) |
 | `pim target list\|show` | the targets; credentials by name only |
 | `pim deployment list\|show` | the deployments in the spaces' repositories; STATUS `validated`, `waiting`, `planned`, `applied`, `failed` |
-| `pim plan [<deployment>...]` | dependencies first: root module and `terraform.tfvars.json`, `tofu init`, `tofu validate`, then `tofu plan -out` when the target's credentials resolve. A deployment whose reference has no outputs yet waits (no placeholder). Exit 75 when one stopped or waits |
-| `pim apply [-y] [<deployment>...]` | the saved plan as it is; refused when the blueprint or a reference's outputs moved since |
+| `pim deployment apply -n [<deployment>...]` | the plan, dependencies first: root module and `terraform.tfvars.json`, `tofu init`, `tofu validate`, then `tofu plan -out` when the target's credentials resolve; nothing applied. One whose target's credentials do not resolve is refused (stopped before planning), one whose reference has no outputs yet too (waiting; no placeholder): exit 1 |
+| `pim deployment apply [-y] [<deployment>...]` | the saved plans as they are, the plan of it first (rows of THING CHANGE STATUS DETAIL), then the question; refused when there is no saved plan, or the blueprint or a reference's outputs moved since |
 
 ## Where things are
 
@@ -36,7 +36,7 @@ Writing a blueprint: the `pim-blueprints` skill (anfs/extensions' skills/).
 **Credentials** are the target's: references, resolved by `PIM_RESOLVER` (a command given one
 reference, printing its value) for the one tofu process, exported in its subshell alone and
 masked in its log. Empty, the default, is fnox's, which cannot resolve one reference for one
-process yet: `pim plan` then writes and validates, and says it stopped before planning.
+process yet: `pim deployment apply -n` then writes and validates, and says it stopped before planning.
 
 ## The resource standard
 

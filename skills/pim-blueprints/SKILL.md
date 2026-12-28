@@ -1,6 +1,6 @@
 ---
 name: pim-blueprints
-description: "Create or edit pim blueprints — a blueprint's contract (blueprints/<name>/blueprint.yml: description, categories, inputs, outputs) and its implementations (one OpenTofu folder per provider beside it), the source's blueprints/categories.yml, and the targets and deployments that use them. Use when the user wants infrastructure made outside this machine by OpenTofu as a reusable recipe (a DNS zone or record, a static site, later VMs and clouds), a new provider for an existing blueprint, a deployment's inputs wired to another's outputs, or to make `pim blueprint validate` pass."
+description: "Create or edit pim blueprints — a blueprint's contract (blueprints/<name>/blueprint.yml: description, categories, inputs, outputs) and its implementations (one OpenTofu folder per provider beside it), the source's blueprints/categories.yml, and the targets and deployments that use them. Use when the user wants infrastructure made outside this machine by OpenTofu as a reusable recipe (a DNS zone or record, a static site, later VMs and clouds), a new provider for an existing blueprint, a deployment's inputs wired to another's outputs, or to make `pim validate` pass."
 ---
 
 # pim blueprints
@@ -93,9 +93,9 @@ output "url" { value = "https://${var.hostname}" }
 ### Validate it
 
 ```
-pim blueprint validate <org>/<name>   # every implementation against the contract
-pim blueprint validate ./blueprints/x # one in a checkout, by its directory
-pim blueprint validate                # every blueprint
+pim validate <org>/<name>   # every implementation against the contract
+pim validate ./blueprints/x # one in a checkout, by its directory
+pim validate                # every blueprint
 ```
 
 It reads each folder with `tofu show -json -module=<dir>` (no init, no network) and fails on: an
@@ -137,6 +137,7 @@ A value that is exactly `<deployment>.<output>` (a deployment of the same space,
 output. Until it is applied the referring deployment is `waiting` (its root module written and
 validated, nothing planned). Two providers in one site are two deployments wired this way.
 
-Then: `pim plan <deployment>...` (root module and `terraform.tfvars.json` in
-`~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/`, init, validate, `plan -out` once the target's
-credentials resolve) and `pim apply <deployment>...` (the saved plan, as it is).
+Then: `pim deployment apply -n <deployment>...`, the plan (root module and
+`terraform.tfvars.json` in `~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/`, init,
+validate, `plan -out` once the target's credentials resolve; nothing applied), and `pim
+deployment apply <deployment>...` (the saved plan, as it is).

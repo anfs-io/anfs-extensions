@@ -16,7 +16,10 @@ meta:
     # 0.51.0-dev.7: blueprints/ and targets/ are catalog kinds (anfs_kind_marker)
     min: 0.51.0-dev.7
   # The kinds pim owns (core's kinds register, lib/anfs/kinds): blueprints/<name>/blueprint.yml,
-  # what is made outside this machine (OpenTofu); targets/<name>/target.yml, a place to make it
+  # what is made outside this machine (OpenTofu); targets/<name>/target.yml, a place to make it;
+  # deployments, its state: each deployment's plan, state and runs (deployments/<name>.yml in a
+  # space's repository is the space's, read in place)
   kinds:
     - {name: blueprints, noun: blueprint, summary: "Infrastructure: blueprints and targets"}
     - {name: targets, noun: target}
+    - {name: deployments, class: state, noun: deployment}

@@ -4,11 +4,11 @@
 #
 #   catalog.sh      the two kinds pim applies, blueprints/ and targets/, through core's catalog
 #   hcl.sh          what an implementation's OpenTofu says: providers, variables, outputs
-#   validate.sh     pim blueprint validate: each implementation against its contract
+#   validate.sh     pim validate: each implementation against its contract
 #   deployments.sh  the deployments, deployments/<name>.yml in the spaces' repositories (wsm)
 #   credentials.sh  a target's credentials, resolved for the one tofu process (the seam)
 #   tofu.sh         OpenTofu, pinned, through mise; a deployment's run folder and its log
-#   plan.sh         pim plan and pim apply: the order, the root module, the tfvars, the record
+#   plan.sh         pim deployment apply (-n: the plan): the order, the root module, the tfvars, the record
 #
 # Functions only, prefixed pim_ (public) and _pim_ (internal); the bash floor (5.2).
 

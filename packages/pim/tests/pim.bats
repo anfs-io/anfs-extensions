@@ -2,8 +2,8 @@
 bats_require_minimum_version 1.5.0
 # pim, run as a person runs it, in a temp HOME with every XDG directory inside it: the catalog's
 # blueprints and targets (this source's blueprints/, the fixtures' lgat and lab organisations),
-# the deployments in the spaces' repositories (a fake wsm), blueprint validate, plan (OpenTofu for
-# real: init and validate reach the OpenTofu registry) and apply (the lab's blueprints, on
+# the deployments in the spaces' repositories (a fake wsm), blueprint validate, deployment apply -n
+# (the plan; OpenTofu for real: init and validate reach the OpenTofu registry) and apply (the lab's blueprints, on
 # OpenTofu's built-in provider: no account, no network). Credentials: a fake resolver's made-up
 # values for test:// references; never a real secret, never a password manager.
 #
@@ -138,12 +138,17 @@ PROVIDERS='terraform {
   (( ${#lines[@]} <= 80 ))
   (( $(widest) <= 80 ))
   [ "$bare" != "$short" ] && [ "$short" != "$output" ]
-  run "$TOOL" plan --help
+  run "$TOOL" deployment apply --help
   [ "$status" -eq 0 ]
   (( ${#lines[@]} <= 60 ))
   run "$TOOL" frobnicate
   [ "$status" -eq 64 ]
   [ "${lines[-1]}" = "next: pim -h" ]
+  # plan and apply are deployment apply -n and deployment apply
+  run "$TOOL" plan
+  [ "$status" -eq 64 ]
+  run "$TOOL" apply -n
+  [ "$status" -eq 64 ]
 }
 
 @test "settings: PIM_RESOLVER is declared, empty by default" {
@@ -155,20 +160,21 @@ PROVIDERS='terraform {
 # --- blueprints ------------------------------------------------------------------------------------
 
 @test "blueprint list: each blueprint and its implementations; filtered by provider and category" {
-  run "$TOOL" blueprint list
+  run "$TOOL" list
+  [ "$output" = "$("$TOOL" blueprint list)" ]  # the first kind, its noun implicit
   [ "$status" -eq 0 ]
   [[ "$output" == *$'anfs/dns-record\tcloudflare\tdns\t'* ]]
   [[ "$output" == *$'anfs/dns-zone\tcloudflare\tdns\t'* ]]
   [[ "$output" == *$'anfs/static-site\tcloudflare digitalocean\tweb\t'* ]]
   [[ "$output" == *$'lab/origin\tterraform\ttest\t'* ]]
-  run "$TOOL" blueprint list --provider=digitalocean
+  run "$TOOL" list --provider=digitalocean
   [ "$output" = $'anfs/static-site\tcloudflare digitalocean\tweb\tA static site: a directory of built files served at a hostname over HTTPS' ]
-  run "$TOOL" blueprint list --category=dns --columns=blueprint
+  run "$TOOL" list --category=dns --columns=blueprint
   [ "$output" = $'anfs/dns-record\nanfs/dns-zone' ]
-  run "$TOOL" blueprint list --json
+  run "$TOOL" list --json
   [ "$(yq -p json -r '.[] | select(.blueprint == "anfs/static-site") | .provider | join(",")' <<< "$output")" = cloudflare,digitalocean ]
   [ "$(yq -p json -r '.[] | select(.blueprint == "anfs/static-site") | .source' <<< "$output")" = anfs/extensions ]
-  ANFS_TABLE=aligned ANFS_TABLE_WIDTH=80 run "$TOOL" blueprint list
+  ANFS_TABLE=aligned ANFS_TABLE_WIDTH=80 run "$TOOL" list
   [[ "${lines[0]}" == BLUEPRINT*PROVIDERS*CATEGORIES*DESCRIPTION ]]
   (( $(widest) <= 80 ))
 }
@@ -183,29 +189,29 @@ output "url" { value = var.hostname }
 EOF
   # anfs, the toolkit's own organisation, is the last: bad's static-site wins the bare name;
   # anfs's is shadowed, and still anfs/static-site
-  run "$TOOL" blueprint list --json
+  run "$TOOL" list --json
   [ "$(yq -p json -r '.[] | select(.blueprint == "bad/static-site") | .shadowed' <<< "$output")" = false ]
   [ "$(yq -p json -r '.[] | select(.blueprint == "anfs/static-site") | .shadowed' <<< "$output")" = true ]
-  run "$TOOL" blueprint show static-site --json
+  run "$TOOL" show static-site --json
   [ "$(yq -p json -r '.blueprint' <<< "$output")" = bad/static-site ]
-  run "$TOOL" blueprint show anfs/static-site --json
+  run "$TOOL" show anfs/static-site --json
   [ "$(yq -p json -r '.description' <<< "$output")" = "A static site: a directory of built files served at a hostname over HTTPS" ]
 }
 
 @test "blueprint show: the contract (inputs, outputs) and the implementations" {
-  run "$TOOL" blueprint show anfs/static-site --json
+  run "$TOOL" show anfs/static-site --json
   [ "$status" -eq 0 ]
   [ "$(yq -p json -r '.provider | join(",")' <<< "$output")" = cloudflare,digitalocean ]
   [ "$(yq -p json -r '[.input[] | .name + ":" + (.required | tostring) + ":" + (.path | tostring)] | join(" ")' <<< "$output")" = "hostname:true:false assets:true:true" ]
   [ "$(yq -p json -r '[.output[].name] | join(" ")' <<< "$output")" = "url origin" ]
-  run "$TOOL" blueprint show anfs/nothing
+  run "$TOOL" show anfs/nothing
   [ "$status" -eq 1 ]
   [ "${lines[0]}" = "pim: blueprint 'anfs/nothing' not found" ]
 }
 
 @test "blueprint validate: the shipped blueprints pass (warnings for extras with no default), in the group's rows" {
   needs_tofu
-  run "$TOOL" blueprint validate anfs/dns-zone anfs/dns-record anfs/static-site
+  run "$TOOL" validate anfs/dns-zone anfs/dns-record anfs/static-site
   [ "$status" -eq 0 ]
   [[ "$output" != *$'\tfail\t'* ]]
   [[ "$output" == *$'anfs/static-site\tcontract\tok\tcontract: 2 inputs, 2 outputs; categories on the list'* ]]
@@ -213,14 +219,14 @@ EOF
   [[ "$output" == *$'anfs/static-site/digitalocean\textras\twarn\tproviders digitalocean; extras with no default: repository'* ]]
   [[ "$output" == *$'anfs/dns-record/cloudflare\timplementation\tok\tproviders cloudflare; every input and output, 1 extras'* ]]
   # the group's: --strict makes a warn fail; every blueprint (the default subject), --json's fields
-  run "$TOOL" blueprint validate --strict anfs/static-site
+  run "$TOOL" validate --strict anfs/static-site
   [ "$status" -eq 1 ]
-  run "$TOOL" blueprint validate --json
+  run "$TOOL" validate --json
   [ "$status" -eq 0 ]
   [ "$(yq -p json -r '[.[] | select(.status == "fail")] | length' <<< "$output")" = 0 ]
   [[ "$(yq -p json -r '.[] | select(.thing == "anfs/static-site/cloudflare") | .file' <<< "$output")" == */blueprints/static-site/cloudflare ]]
   # a checkout's blueprint, by its directory
-  run "$TOOL" blueprint validate "$SRC/blueprints/dns-zone"
+  run "$TOOL" validate "$SRC/blueprints/dns-zone"
   [ "$status" -eq 0 ]
   [[ "$output" == *"$SRC/blueprints/dns-zone"$'\tcontract\tok\t'* ]]
   # the old command is gone
@@ -231,7 +237,7 @@ EOF
 @test "blueprint validate is static: no OpenTofu here is a skip row (never fetched), the contract still read" {
   printf '#!/bin/sh\nexit 1\n' > "$T/bin/mise"
   chmod +x "$T/bin/mise"
-  PIM_TOFU= run "$TOOL" blueprint validate anfs/static-site --json
+  PIM_TOFU= run "$TOOL" validate anfs/static-site --json
   [ "$status" -eq 0 ]
   [ "$(yq -p json -r '.[] | select(.thing == "anfs/static-site") | .status' <<< "$output")" = ok ]
   [ "$(yq -p json -r '.[] | select(.thing == "anfs/static-site/cloudflare") | .rule + " " + .status + " " + .fix' <<< "$output")" = "hcl skip mise install opentofu@1.13.9" ]
@@ -245,7 +251,7 @@ $PROVIDERS
 variable "ttl" { type = number }
 output "other" { value = 1 }
 EOF
-  run "$TOOL" blueprint validate bad/site
+  run "$TOOL" validate bad/site
   [ "$status" -eq 1 ]
   [[ "$output" == *$'bad/site\tcontract\tok\t'* ]]
   [[ "$output" == *$'bad/site/cloudflare\tinput\tfail\t'"no variable for input 'hostname'"* ]]
@@ -263,7 +269,7 @@ $PROVIDERS
 variable "token" { type = string }
 output "id" { value = 1 }
 EOF
-  run "$TOOL" blueprint validate bad/secret
+  run "$TOOL" validate bad/secret
   [ "$status" -eq 1 ]
   [[ "$output" == *"input 'token' is sensitive in the contract: its variable needs sensitive = true"* ]]
 }
@@ -276,7 +282,7 @@ categories: [wbe, nothing]
 outputs:
   id: {}
 EOF
-  run "$TOOL" blueprint validate bad/typo
+  run "$TOOL" validate bad/typo
   [ "$status" -eq 1 ]
   [[ "$output" == *"category 'wbe' is not on the list (did you mean web?)"* ]]
   [[ "$output" == *"category 'nothing' is not on the list"* ]]
@@ -292,7 +298,7 @@ EOF
   impl bare broken <<'EOF'
 variable "x" {
 EOF
-  run "$TOOL" blueprint validate bad/bare
+  run "$TOOL" validate bad/bare
   [ "$status" -eq 1 ]
   [[ "$output" == *$'bad/bare/plain\tproviders\tfail\tno required_providers: an implementation names its providers'* ]]
   [[ "$output" == *$'bad/bare/broken\thcl\tfail\tError: Unclosed configuration block'* ]]
@@ -302,7 +308,7 @@ provides: static-site
 outputs:
   id: {}
 EOF
-  run "$TOOL" blueprint validate bad/keys
+  run "$TOOL" validate bad/keys
   [ "$status" -eq 1 ]
   [[ "$output" == *"blueprint.yml: not a key pim reads: provides"* ]]
 }
@@ -340,15 +346,17 @@ EOF
   [[ "$output" == *"deployment 'www' is more than one: lab/test/www, lgat/next/www"* ]]
 }
 
-# --- plan ------------------------------------------------------------------------------------------
+# --- the plan (apply -n) ------------------------------------------------------------------------------------------
 
-@test "plan, no credentials: the worked example's root modules and tfvars, site before www, validated, stopped before planning" {
+@test "apply -n, no credentials: the worked example's root modules and tfvars, site before www, refused: stopped before planning, waiting" {
   needs_tofu
-  run --separate-stderr "$TOOL" plan lgat/next/www lgat/next/site
-  [ "$status" -eq 75 ]
+  run --separate-stderr "$TOOL" deployment apply -n lgat/next/www lgat/next/site
+  [ "$status" -eq 1 ]
   # dependency order: site (www refers to site.origin) first
-  [[ "${lines[0]}" == "  lgat/next/site  validated  digitalocean: root module and tfvars written, tofu init and validate passed; stopped before planning: DIGITALOCEAN_TOKEN did not resolve"* ]]
-  [[ "${lines[1]}" == "  lgat/next/www   waiting    cloudflare: root module and tfvars written, tofu init and validate passed; waiting for lgat/next/site.origin (apply it, then pim plan lgat/next/www)" ]]
+  [ "${lines[0]}" = "THING           CHANGE  STATUS   DETAIL" ]
+  [[ "${lines[1]}" == "lgat/next/site  create  refused  digitalocean: root module and tfvars written, tofu init and validate passed; stopped before planning: DIGITALOCEAN_TOKEN did not resolve"* ]]
+  [[ "${lines[2]}" == "lgat/next/www   create  refused  cloudflare: root module and tfvars written, tofu init and validate passed; waiting for lgat/next/site.origin (apply it, then pim deployment apply -n lgat/next/www)" ]]
+  [ "${lines[3]}" = "Planned 0, stopped before planning 1, waiting 1, failed 0; nothing is changed (-n)" ]
   [[ "$stderr" == *"stopped before planning 1: their targets' credentials did not resolve"* ]]
   [[ "$stderr" == *"1 waiting: a deployment they refer to has no outputs yet"* ]]
   local site="$STATE/lgat/next/site" www="$STATE/lgat/next/www"
@@ -379,50 +387,50 @@ EOF
   [ "$(stat -f %Lp "$site" 2>/dev/null || stat -c %a "$site")" = 700 ]
 }
 
-@test "plan, credentials resolved (the fake resolver): saved plans; no value of theirs in any file" {
+@test "apply -n, credentials resolved (the fake resolver): saved plans; no value of theirs in any file" {
   needs_tofu
   export PIM_RESOLVER="$FX/fake-resolver"
-  run "$TOOL" plan lgat/next/site lgat/next/www
-  [ "$status" -eq 75 ]
-  [[ "${lines[0]}" == "  lgat/next/site  planned    digitalocean: saved plan" ]]
-  [[ "${lines[1]}" == "  lgat/next/www   waiting    cloudflare: "*"waiting for lgat/next/site.origin"* ]]
+  run --separate-stderr "$TOOL" deployment apply -n lgat/next/site lgat/next/www
+  [ "$status" -eq 1 ]
+  [[ "${lines[1]}" == "lgat/next/site  create  plan     digitalocean: saved plan" ]]
+  [[ "${lines[2]}" == "lgat/next/www   create  refused  cloudflare: "*"waiting for lgat/next/site.origin"* ]]
   [ -f "$STATE/lgat/next/site/plan.tfplan" ]
   run grep -rl -e 'fake-testlgat' "$STATE" "$T/repo"
   [ "$status" -eq 1 ]
   # www waits: there is no plan to apply
-  run "$TOOL" apply -y lgat/next/www
+  run "$TOOL" deployment apply -y lgat/next/www
   [ "$status" -eq 1 ]
-  [[ "$output" == *"lgat/next/www"*refused*"no saved plan (waiting): pim plan lgat/next/www"* ]]
+  [[ "$output" == *"lgat/next/www"*refused*"no saved plan (waiting): pim deployment apply -n lgat/next/www"* ]]
 }
 
-@test "plan: the implementation the target picks, implementation: over it, and what is refused" {
+@test "apply -n: the implementation the target picks, implementation: over it, and what is refused" {
   needs_tofu
   # a target whose provider no implementation has
   mkdir -p "$T/lab/targets/aws"
   printf 'provider: aws\n' > "$T/lab/targets/aws/target.yml"
   printf 'blueprint: anfs/static-site\ntarget: lab/aws\ninputs: {hostname: x, assets: .}\n' > "$T/lab-repo/deployments/nowhere.yml"
-  run "$TOOL" plan nowhere
+  run "$TOOL" deployment apply -n nowhere
   [ "$status" -eq 1 ]
   [[ "$output" == *"anfs/static-site has no implementation for aws (it has: cloudflare, digitalocean)"* ]]
   # an input that is no variable of the implementation
   printf 'blueprint: lab/pointer\ntarget: lab/here\ninputs: {to: x, from: y}\n' > "$T/lab-repo/deployments/extra.yml"
-  run "$TOOL" plan extra
+  run "$TOOL" deployment apply -n extra
   [ "$status" -eq 1 ]
   [[ "$output" == *"input 'from' is not a variable of lab/pointer's terraform implementation"* ]]
   # a required variable with no value
   printf 'blueprint: lab/pointer\ntarget: lab/here\n' > "$T/lab-repo/deployments/empty.yml"
-  run "$TOOL" plan empty
+  run "$TOOL" deployment apply -n empty
   [ "$status" -eq 1 ]
   [[ "$output" == *"input 'to' has no value"* ]]
   # implementation: names a folder the provider would not
   printf 'blueprint: lab/pointer\ntarget: lab/here\nimplementation: elsewhere\ninputs: {to: x}\n' > "$T/lab-repo/deployments/named.yml"
-  run "$TOOL" plan named
+  run "$TOOL" deployment apply -n named
   [ "$status" -eq 1 ]
   [[ "$output" == *"lab/pointer has no implementation for elsewhere (it has: terraform)"* ]]
   # a cycle of references
   printf 'blueprint: lab/pointer\ntarget: lab/here\ninputs: {to: b.points_to}\n' > "$T/lab-repo/deployments/a.yml"
   printf 'blueprint: lab/pointer\ntarget: lab/here\ninputs: {to: a.points_to}\n' > "$T/lab-repo/deployments/b.yml"
-  run "$TOOL" plan a
+  run "$TOOL" deployment apply -n a
   [ "$status" -eq 1 ]
   [[ "$output" == *"a cycle of references through lab/test/a"* ]]
 }
@@ -432,101 +440,119 @@ EOF
 @test "apply: the saved plan, in order; a reference's outputs reach the next plan; a sensitive input never in a file" {
   needs_tofu
   export PIM_RESOLVER="$FX/fake-resolver"
-  run "$TOOL" plan lab/test/origin lab/test/pointer
-  [ "$status" -eq 75 ]
-  [[ "$output" == *"lab/test/pointer  waiting"* ]]
+  run "$TOOL" deployment apply -n lab/test/origin lab/test/pointer
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lab/test/pointer  create  refused  "*"waiting for lab/test/origin.host"* ]]
+  # the plan's --json: JSON Lines, a row each, then the summary and the next
+  run --separate-stderr "$TOOL" deployment apply -n --json lab/test/origin
+  [ "$status" -eq 0 ]
+  [ "$(head -1 <<< "$output" | yq -p json -r '.item + " " + .change + " " + .status')" = "lab/test/origin create plan" ]
+  [ "$(yq -p json -r 'select(has("next")) | .next' <<< "$output")" = "pim deployment apply lab/test/origin" ]
   # the sensitive input: TF_VAR_secret for the tofu process, never in the tfvars
   [ "$(yq -p json -r 'has("secret")' "$STATE/lab/test/origin/terraform.tfvars.json")" = false ]
   grep -A1 '^variable "secret" {$' "$STATE/lab/test/origin/main.tf" | grep -q 'sensitive = true'
-  # no terminal and no -y: refused
-  run "$TOOL" apply lab/test/origin
-  [ "$status" -eq 64 ]
-  run "$TOOL" apply -y lab/test/origin lab/test/pointer
+  # no terminal and no -y: the plan, then refused (77, needs a terminal)
+  run "$TOOL" deployment apply lab/test/origin
+  [ "$status" -eq 77 ]
+  run --separate-stderr "$TOOL" deployment apply -y lab/test/origin lab/test/pointer
   [ "$status" -eq 1 ]
-  [[ "${lines[0]}" == "  lab/test/origin   applied    terraform; outputs: host" ]]
-  [[ "${lines[1]}" == "  lab/test/pointer  refused    no saved plan (waiting): pim plan lab/test/pointer" ]]
+  # the plan's rows, then the run's: the same rows, their statuses done or refused
+  [[ "${lines[1]}" == "lab/test/origin   create  plan     its saved plan (terraform on lab/here"* ]]
+  [ "${lines[3]}" = "THING             CHANGE  STATUS   DETAIL" ]
+  [[ "${lines[4]}" == "lab/test/origin   create  done     terraform; outputs: host" ]]
+  [[ "${lines[5]}" == "lab/test/pointer  create  refused  no saved plan (waiting): pim deployment apply -n lab/test/pointer" ]]
+  [[ "${lines[6]}" == "Applied 1, refused 1, failed 0"* ]]
   [ "$(yq -p json -r '.host.value' "$STATE/lab/test/origin/outputs.json")" = alpha.example.test ]
   [ ! -e "$STATE/lab/test/origin/plan.tfplan" ]
-  # planned again: the output is the input
-  run "$TOOL" plan lab/test/pointer
+  # planned again: the output is the input; applied once, origin's CHANGE is update
+  run "$TOOL" deployment apply -n lab/test/pointer
   [ "$status" -eq 0 ]
   [ "$(yq -p json -r '.to' "$STATE/lab/test/pointer/terraform.tfvars.json")" = alpha.example.test ]
-  run "$TOOL" apply -y
+  run "$TOOL" deployment apply -y
   [ "$status" -eq 0 ]
-  [[ "$output" == *"lab/test/pointer  applied    terraform; outputs: points_to"* ]]
+  [[ "$output" == *"lab/test/pointer  create  done     terraform; outputs: points_to"* ]]
   [ "$(yq -p json -r '.points_to.value' "$STATE/lab/test/pointer/outputs.json")" = alpha.example.test ]
+  run "$TOOL" deployment apply -n lab/test/origin
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lab/test/origin  update  plan     terraform: saved plan"* ]]
   run "$TOOL" deployment list --columns=deployment,status --status=applied
-  [ "$output" = $'lab/test/origin\tapplied\nlab/test/pointer\tapplied' ]
+  [ "$output" = $'lab/test/pointer\tapplied' ]
   run grep -rl -e 'fake-testlab' "$STATE" "$T/lab-repo"
   # the state and the saved plan hold a sensitive input's value (state encryption, anfs-2ee4):
   # nothing else does
-  [[ -z "$(printf '%s\n' "$output" | grep -v -e '/terraform.tfstate' || true)" ]]
+  [[ -z "$(printf '%s\n' "$output" | grep -v -e '/terraform.tfstate' -e '/plan.tfplan' || true)" ]]
 }
 
 @test "apply refuses a plan whose blueprint moved since, or whose reference was applied again" {
   needs_tofu
   export PIM_RESOLVER="$FX/fake-resolver"
-  "$TOOL" plan lab/test/origin >/dev/null
+  "$TOOL" deployment apply -n lab/test/origin >/dev/null
   echo '# a change' >> "$T/lab/blueprints/origin/terraform/main.tf"
-  run "$TOOL" apply -y lab/test/origin
+  run "$TOOL" deployment apply -y lab/test/origin
   [ "$status" -eq 1 ]
-  [[ "$output" == *"lab/origin moved since the plan"*"pim plan lab/test/origin"* ]]
-  "$TOOL" plan lab/test/origin >/dev/null
-  "$TOOL" apply -y lab/test/origin >/dev/null
-  "$TOOL" plan lab/test/pointer >/dev/null
+  [[ "$output" == *"lab/origin moved since the plan"*"pim deployment apply -n lab/test/origin"* ]]
+  "$TOOL" deployment apply -n lab/test/origin >/dev/null
+  "$TOOL" deployment apply -y lab/test/origin >/dev/null
+  "$TOOL" deployment apply -n lab/test/pointer >/dev/null
   # origin applied again with another output: pointer's plan is stale
   yq -i '.inputs.name = "beta"' "$T/lab-repo/deployments/origin.yml"
-  "$TOOL" plan lab/test/origin >/dev/null
-  "$TOOL" apply -y lab/test/origin >/dev/null
-  run "$TOOL" apply -y lab/test/pointer
+  "$TOOL" deployment apply -n lab/test/origin >/dev/null
+  "$TOOL" deployment apply -y lab/test/origin >/dev/null
+  run "$TOOL" deployment apply -y lab/test/pointer
   [ "$status" -eq 1 ]
-  [[ "$output" == *"lab/test/origin was applied again since the plan: pim plan lab/test/pointer"* ]]
+  [[ "$output" == *"lab/test/origin was applied again since the plan: pim deployment apply -n lab/test/pointer"* ]]
 }
 
-@test "apply: no saved plan is refused; a held run lock is 75" {
-  run "$TOOL" apply -y lab/test/origin
+@test "apply: no saved plan is refused, none at all is nothing to do; a held run lock is 75" {
+  run "$TOOL" deployment apply -y lab/test/origin
   [ "$status" -eq 1 ]
-  [[ "$output" == *"no saved plan (never planned): pim plan lab/test/origin"* ]]
+  [[ "$output" == *"no saved plan (never planned): pim deployment apply -n lab/test/origin"* ]]
+  run "$TOOL" deployment apply -y
+  [ "$status" -eq 0 ]
+  [[ "${lines[0]}" == "Nothing to do"* ]]
+  [ "${lines[1]}" = "next: pim deployment apply -n" ]
   mkdir -p "$STATE/run.lock"
   sleep 600 </dev/null >/dev/null 2>&1 &
   local pid=$!
   echo "$pid" > "$STATE/run.lock/pid"
-  run timeout 60 "$TOOL" plan lab/test/origin
+  run timeout 60 "$TOOL" deployment apply -n lab/test/origin
   kill "$pid" 2>/dev/null || true
   [ "$status" -eq 75 ]
   [[ "$output" == *"another pim run holds the lock"* ]]
 }
 
-@test "apply -n: the plan (each saved plan applied, or refused and why), nothing changed, no tofu run; without -y the plan before the question" {
+@test "apply's plan (each saved plan applied, or refused and why) before the question: nothing changed, no tofu run; no terminal, no -y: 77" {
   needs_tofu
   export PIM_RESOLVER="$FX/fake-resolver"
-  run "$TOOL" plan lab/test/origin lab/test/pointer
-  [ "$status" -eq 75 ]
-  # tofu recorded from here: -n runs none
+  run "$TOOL" deployment apply -n lab/test/origin lab/test/pointer
+  [ "$status" -eq 1 ]
+  # tofu recorded from here: the plan runs none; every file's sum (bats's own stderr files aside)
+  snap() { (cd "$T" && find . \( -path ./tofu.calls -o -name 'separate-stderr-*' \) -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum); }
   local calls="$T/tofu.calls" real="$PIM_TOFU" before
   printf '#!/usr/bin/env bash\necho "tofu $*" >> %q\nexec %q "$@"\n' "$calls" "$real" > "$T/tofu"
   chmod +x "$T/tofu"
   export PIM_TOFU="$T/tofu"
   : > "$calls"
-  before=$(cd "$T" && find . -path ./tofu.calls -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum)
-  run "$TOOL" apply -n lab/test/origin lab/test/pointer
-  [ "$status" -eq 1 ]
-  [ "${lines[0]}" = "Plan for pim apply lab/test/origin lab/test/pointer; nothing is changed (-n):" ]
-  [[ "${lines[1]}" == "  apply    lab/test/origin: its saved plan (terraform on lab/here, tofu apply plan.tfplan), then its outputs recorded"* ]]
-  [ "${lines[2]}" = "  refuse   lab/test/pointer: no saved plan (waiting): pim plan lab/test/pointer" ]
-  [ "${lines[3]}" = "Nothing is changed (-n)" ]
+  before=$(snap)
+  run --separate-stderr "$TOOL" deployment apply lab/test/origin lab/test/pointer
+  [ "$status" -eq 77 ]
+  [ "${lines[0]}" = "THING             CHANGE  STATUS   DETAIL" ]
+  [[ "${lines[1]}" == "lab/test/origin   create  plan     its saved plan (terraform on lab/here, tofu apply plan.tfplan), then its outputs recorded"* ]]
+  [ "${lines[2]}" = "lab/test/pointer  create  refused  no saved plan (waiting): pim deployment apply -n lab/test/pointer" ]
+  [ "${#lines[@]}" -eq 3 ]
+  [[ "$stderr" == *"pim deployment apply changes infrastructure; pass -y to confirm without a terminal"* ]]
   [ ! -s "$calls" ]
-  [ "$(cd "$T" && find . -path ./tofu.calls -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum)" = "$before" ]
-  # every deployment with a plan
-  run "$TOOL" apply --dry-run
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"Plan for pim apply lab/test/origin; nothing is changed (-n):"* ]]
-  # no -y, no terminal: the plan, then the refusal (64)
-  run "$TOOL" apply lab/test/origin
-  [ "$status" -eq 64 ]
-  [[ "$output" == "pim apply lab/test/origin will:"*"apply    lab/test/origin"* ]]
+  [ "$(snap)" = "$before" ]
+  # none named: every deployment with a plan
+  run --separate-stderr "$TOOL" deployment apply
+  [ "$status" -eq 77 ]
+  [ "${#lines[@]}" -eq 2 ]
+  [[ "${lines[1]}" == "lab/test/origin  create  plan "* ]]
+  # --json without -y asks nobody: 77
+  run --separate-stderr "$TOOL" deployment apply --json lab/test/origin
+  [ "$status" -eq 77 ]
   [ ! -s "$calls" ]
-  [ "$(cd "$T" && find . -path ./tofu.calls -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum)" = "$before" ]
+  [ "$(snap)" = "$before" ]
 }
 
 # --- the implementations ---------------------------------------------------------------------------
@@ -567,14 +593,15 @@ EOF
   run "$TOOL" target path lgat/cloudflare
   [ "$status" -eq 0 ]
   [ -f "$output/target.yml" ]
-  run "$TOOL" blueprint path anfs/nothing
+  run "$TOOL" path anfs/nothing
   [ "$status" -eq 1 ]
   # the shell function: _anfs_cd (anfs/core's sh/10-lib/anfs.sh) asks pim <group> path
   local sh="$ANFS_LIB/../../../packages/core/home/.config/sh/10-lib/anfs.sh"
   [[ -f "$sh" ]] || sh="$(dirname "$ANFS_LIB")/../../packages/core/home/.config/sh/10-lib/anfs.sh"
   [[ -f "$sh" ]] || skip "anfs/core's shell library is not beside $ANFS_LIB"
-  run bash -c "anfs_complete() { :; }; PATH='$PKG/home/.local/bin':\$PATH; . '$sh'; . '$PKG/home/.config/sh/20-tools/pim.sh'; pim blueprint cd anfs/dns-zone && pwd -P; pim target cd lgat/cloudflare && test -f target.yml && echo target-ok"
+  run bash -c "anfs_complete() { :; }; PATH='$PKG/home/.local/bin':\$PATH; . '$sh'; . '$PKG/home/.config/sh/20-tools/pim.sh'; pim blueprint cd anfs/dns-zone && pwd -P; pim cd anfs/dns-zone && pwd -P; pim target cd lgat/cloudflare && test -f target.yml && echo target-ok"
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "$(cd -P "$SRC/blueprints/dns-zone" && pwd -P)" ]
-  [ "${lines[1]}" = target-ok ]
+  [ "${lines[1]}" = "${lines[0]}" ]
+  [ "${lines[2]}" = target-ok ]
 }

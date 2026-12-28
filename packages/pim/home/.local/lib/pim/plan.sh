@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# pim plan and pim apply (anfs-mnbg): a deployment is its blueprint's implementation, picked by
-# its target's provider (implementation: overrides), applied with its inputs as the tfvars.
+# pim deployment apply -n (the plan) and pim deployment apply (anfs-mnbg): a deployment is its
+# blueprint's implementation, picked by its target's provider (implementation: overrides), applied
+# with its inputs as the tfvars.
 #
 # Each deployment has a folder of its own, its state and its runs
 # (~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/, the folder rule):
@@ -22,7 +23,7 @@
 #                                (a cycle, a reference to nothing)
 #   pim_plan_one <address>       plan one: PIM_RESULT (planned; validated: no credentials; waiting:
 #                                a reference's deployment has no outputs yet; failed), PIM_DETAIL
-#   pim_apply_ready <address>    whether its saved plan may be applied (apply -n), nothing changed
+#   pim_apply_ready <address>    whether its saved plan may be applied (the run's plan), nothing changed
 #   pim_apply_one <address>      apply its saved plan: PIM_RESULT (applied, refused, failed), PIM_DETAIL
 #   pim_root_module              the root module, on stdout (pim_plan_one's variables)
 
@@ -86,7 +87,7 @@ _pim_hcl_value() {
 
 pim_root_module() {
   local name src ver k v out sens
-  printf '# Written by pim plan for %s: not edited by hand (the next plan writes it again).\n' "$PIM_D_ADDR"
+  printf '# Written by pim deployment apply -n for %s: not edited by hand (the next plan writes it again).\n' "$PIM_D_ADDR"
   printf '# blueprint %s (%s, commit %s), implementation %s; target %s\n\n' \
     "$_PIM_B_ID" "$_PIM_B_SRC" "${_PIM_B_REF:-none}" "$_PIM_IMPL" "$PIM_T_ID"
   printf 'terraform {\n  required_providers {\n'
@@ -252,7 +253,7 @@ pim_plan_one() {
   if [[ ${#pending[@]} -gt 0 ]]; then
     _pim_status "$st" waiting
     PIM_RESULT=waiting
-    PIM_DETAIL="$impl: root module and tfvars written, tofu init and validate passed; waiting for ${pending[*]} (apply it, then pim plan $addr)"
+    PIM_DETAIL="$impl: root module and tfvars written, tofu init and validate passed; waiting for ${pending[*]} (apply it, then pim deployment apply -n $addr)"
     return 0
   fi
 
@@ -303,7 +304,7 @@ _pim_record() {
   local st="$1" status="$2" fp="$3" pending="$4" r
   shift 4
   {
-    printf '# pim'"'"'s record of %s'"'"'s last plan (pim plan writes it; pim apply reads it)\n' "$PIM_D_ADDR"
+    printf '# pim'"'"'s record of %s'"'"'s last plan (pim deployment apply -n writes it; pim deployment apply reads it)\n' "$PIM_D_ADDR"
     printf 'deployment: %s\nstatus: %s\nfile: %s\n' "$PIM_D_ADDR" "$status" "$PIM_D_FILE"
     printf 'blueprint: %s\nsource: %s\ncommit: %s\nfingerprint: %s\n' "$_PIM_B_ID" "$_PIM_B_SRC" "${_PIM_B_REF:-null}" "$fp"
     printf 'implementation: %s\ntarget: %s\nplanned_at: %s\n' "$_PIM_IMPL" "$PIM_T_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -322,7 +323,7 @@ _pim_status() { S="$2" yq -i '.status = strenv(S)' "$1/record.yml"; }
 
 # Whether <address>'s saved plan may be applied, nothing changed: its plan there, its blueprint
 # and its references' outputs as they were planned, its target found (PIM_T_*). 1: PIM_RESULT
-# refused or failed, PIM_DETAIL why. pim apply -n's check, and pim_apply_one's first part
+# refused or failed, PIM_DETAIL why. pim deployment apply's plan, and pim_apply_one's first part
 pim_apply_ready() {
   local addr="$1" st status rec fp now key from ofp
   PIM_RESULT="" PIM_DETAIL=""
@@ -330,7 +331,7 @@ pim_apply_ready() {
   st="$PIM_D_STATE" rec="$st/record.yml"
   pim_status "$st"; status="$REPLY"
   if [[ "$status" != planned || ! -f "$st/plan.tfplan" ]]; then
-    PIM_RESULT=refused PIM_DETAIL="no saved plan (${status:-never planned}): pim plan $addr"
+    PIM_RESULT=refused PIM_DETAIL="no saved plan (${status:-never planned}): pim deployment apply -n $addr"
     return 1
   fi
   # the blueprint as it was planned
@@ -339,14 +340,14 @@ pim_apply_ready() {
   fp=$(yq -r '.fingerprint' "$rec")
   if [[ "$REPLY" != "$fp" ]]; then
     now=$(anfs_res_ref "$PIM_DIR")
-    PIM_RESULT=refused PIM_DETAIL="$PIM_ID moved since the plan (commit $(yq -r '.commit' "$rec") then, ${now:-none} now, or its files changed): pim plan $addr"
+    PIM_RESULT=refused PIM_DETAIL="$PIM_ID moved since the plan (commit $(yq -r '.commit' "$rec") then, ${now:-none} now, or its files changed): pim deployment apply -n $addr"
     return 1
   fi
   # the references' outputs as they were planned
   while IFS=$'\t' read -r key from ofp; do
     [[ -n "$key" ]] || continue
     anfs_sha256 "$PIM_STATE_HOME/${from%.*}/outputs.json" 2>/dev/null || REPLY=""
-    [[ "$REPLY" == "$ofp" ]] || { PIM_RESULT=refused PIM_DETAIL="${from%.*} was applied again since the plan: pim plan $addr"; return 1; }
+    [[ "$REPLY" == "$ofp" ]] || { PIM_RESULT=refused PIM_DETAIL="${from%.*} was applied again since the plan: pim deployment apply -n $addr"; return 1; }
   done < <(yq -r '.references // [] | .[] | .input + "	" + .from + "	" + (.outputs // "" | tostring)' "$rec")
   pim_target "$(yq -r '.target' "$rec")" || _pim_fail "$PIM_ERR" || return 1
 }

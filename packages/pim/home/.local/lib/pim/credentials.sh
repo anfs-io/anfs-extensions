@@ -8,7 +8,7 @@
 # The resolver is PIM_RESOLVER: a command given one reference as its argument, printing the value
 # on stdout, exit 0; anything else is "did not resolve". Empty (the default): fnox's, which cannot
 # resolve one reference for one process yet (fnox and vsm's part, anfs-mnbg), so nothing resolves
-# and pim plan stops before planning, saying so. The tests' resolver is a fake.
+# and pim deployment apply -n stops before planning, saying so. The tests' resolver is a fake.
 #
 #   pim_resolve <NAME> <ref>...   each pair resolved into PIM_ENV (NAME=value entries, an array);
 #                                 1 when any did not, with PIM_UNRESOLVED (the names) and PIM_WHY
