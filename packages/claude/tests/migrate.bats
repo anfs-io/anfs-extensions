@@ -167,3 +167,103 @@ claude_json() {
   [ -d "$T/cc/projects/$(key "$NEW/technical")" ]
   jq -e --arg n "$NEW/technical" '.projects | has($n)' "$T/cc/.claude.json"
 }
+
+# The move done (what the steps before claude's do in a run): the old place's technical at the new
+lift() { mv "$OLD/technical" "$NEW/technical"; }
+
+@test "a folder that is a link, its own folder's directory gone: that folder renamed to the link's new key, the link dropped" {
+  local lk tk nk
+  lk=$(key "$OLD/technical") tk=$(key "$HOME/spaces/dev") nk=$(key "$NEW/technical")
+  mkdir -p "$HOME/.claude/projects/$tk/memory"
+  printf '{"cwd":"%s"}\n' "$HOME/spaces/dev" > "$HOME/.claude/projects/$tk/s.jsonl"
+  echo dev-memory > "$HOME/.claude/projects/$tk/memory/MEMORY.md"
+  ln -s -- "$tk" "$HOME/.claude/projects/$lk"
+  run "$STEP" -n </dev/null
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"projects/$lk"*"rename"*"a link: projects/$tk"*"-> projects/$nk"*"the link dropped"* ]] || { echo "$output"; false; }
+  [ -L "$HOME/.claude/projects/$lk" ] && [ -d "$HOME/.claude/projects/$tk" ] && [ ! -e "$HOME/.claude/projects/$nk" ]
+  lift
+  run "$STEP" </dev/null
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"renamed"*"the link dropped"* ]] || { echo "$output"; false; }
+  [ ! -e "$HOME/.claude/projects/$lk" ] && [ ! -L "$HOME/.claude/projects/$lk" ] && [ ! -e "$HOME/.claude/projects/$tk" ]
+  [ -d "$HOME/.claude/projects/$nk" ] && [ ! -L "$HOME/.claude/projects/$nk" ]
+  [ "$(cat "$HOME/.claude/projects/$nk/memory/MEMORY.md")" = dev-memory ]
+  run "$STEP" </dev/null
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "a link whose new key is there already: the folder it names merged into it, the link dropped" {
+  local lk tk nk
+  lk=$(key "$OLD/technical") tk=$(key "$HOME/spaces/dev") nk=$(key "$NEW/technical")
+  mkdir -p "$HOME/.claude/projects/$tk/memory"
+  printf '{"cwd":"%s"}\n' "$OLD/technical" > "$HOME/.claude/projects/$tk/a.jsonl"
+  echo dev-memory > "$HOME/.claude/projects/$tk/memory/MEMORY.md"
+  ln -s "$HOME/.claude/projects/$tk" "$HOME/.claude/projects/$lk"
+  lift
+  project "$NEW/technical" new-memory
+  run "$STEP" </dev/null
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"merged"*"a link: projects/$tk"*"projects/$nk, there already"* ]] || { echo "$output"; false; }
+  [ ! -L "$HOME/.claude/projects/$lk" ] && [ ! -e "$HOME/.claude/projects/$tk" ]
+  [ -f "$HOME/.claude/projects/$nk/a.jsonl" ] && [ -f "$HOME/.claude/projects/$nk/s1.jsonl" ]
+  [ "$(cat "$HOME/.claude/projects/$nk/memory/MEMORY.md")" = new-memory ]
+  [ "$(cat "$HOME/.claude/projects/$nk/memory/MEMORY.md.from-$tk")" = dev-memory ]
+}
+
+@test "a link to a folder whose own directory is there, or moved: the link renamed, naming that folder (by its new name)" {
+  local lk tk nk
+  # its own directory there: the folder stays, the link takes the new key
+  lk=$(key "$OLD/technical") tk=$(key "$HOME/live") nk=$(key "$NEW/technical")
+  mkdir -p "$HOME/live" "$HOME/.claude/projects/$tk"
+  printf '{"cwd":"%s"}\n' "$HOME/live" > "$HOME/.claude/projects/$tk/s.jsonl"
+  ln -s -- "$tk" "$HOME/.claude/projects/$lk"
+  # its own directory moved too: the link names the folder's new name
+  local l2 t2 n2 t2n
+  mkdir -p "$OLD/other" "$OLD/docs"
+  l2=$(key "$OLD/docs") t2=$(key "$OLD/other") n2=$(key "$NEW/docs") t2n=$(key "$NEW/other")
+  mkdir -p "$HOME/.claude/projects/$t2"
+  printf '{"cwd":"%s"}\n' "$OLD/other" > "$HOME/.claude/projects/$t2/s.jsonl"
+  ln -s -- "$t2" "$HOME/.claude/projects/$l2"
+  run "$STEP" -n </dev/null
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"projects/$lk"*"rename"*"a link -> projects/$nk, naming $tk"* ]] || { echo "$output"; false; }
+  [[ "$output" == *"projects/$l2"*"rename"*"a link -> projects/$n2, naming $t2n"* ]] || { echo "$output"; false; }
+  [[ "$output" == *"projects/$t2"*"rename"*"-> projects/$t2n"* ]] || { echo "$output"; false; }
+  mv "$OLD/technical" "$OLD/other" "$OLD/docs" "$NEW/"
+  run "$STEP" </dev/null
+  [ "$status" -eq 0 ]
+  [ ! -L "$HOME/.claude/projects/$lk" ] && [ ! -L "$HOME/.claude/projects/$l2" ]
+  [ "$(readlink "$HOME/.claude/projects/$nk")" = "$tk" ] && [ -f "$HOME/.claude/projects/$nk/s.jsonl" ]
+  [ "$(readlink "$HOME/.claude/projects/$n2")" = "$t2n" ] && [ -f "$HOME/.claude/projects/$n2/s.jsonl" ]
+  [ -d "$HOME/.claude/projects/$t2n" ] && [ ! -e "$HOME/.claude/projects/$t2" ]
+  run "$STEP" </dev/null
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "by name: a long session's first lines elsewhere, a directory five deep and one reached by a space's link found" {
+  local k1 k2 i
+  mkdir -p "$NEW/technical/kernel/packages/core/tests" "$T/src/kernel"
+  ln -s "$T/src/kernel" "$NEW/technical/kernel2"
+  k1=$(key "$OLD/technical/kernel/packages/core/tests") k2=$(key "$OLD/technical/kernel2")
+  mkdir -p "$HOME/.claude/projects/$k1" "$HOME/.claude/projects/$k2"
+  for i in $(seq 1 30); do printf '{"cwd":"%s"}\n' "$HOME/elsewhere"; done > "$HOME/.claude/projects/$k1/s.jsonl"
+  printf '{"cwd":"%s"}\n' "$OLD/technical/kernel/packages/core/tests" >> "$HOME/.claude/projects/$k1/s.jsonl"
+  printf '{"cwd":"%s"}\n' "$T/src/kernel" > "$HOME/.claude/projects/$k2/s.jsonl"
+  rmdir "$OLD/technical"
+  run "$STEP" </dev/null
+  [ "$status" -eq 0 ]
+  [ -f "$HOME/.claude/projects/$(key "$NEW/technical/kernel/packages/core/tests")/s.jsonl" ] || { echo "$output"; false; }
+  [ -f "$HOME/.claude/projects/$(key "$NEW/technical/kernel2")/s.jsonl" ] || { echo "$output"; false; }
+  [ ! -e "$HOME/.claude/projects/$k1" ] && [ ! -e "$HOME/.claude/projects/$k2" ]
+}
+
+@test "by name: a key two moved directories share is no one's: left" {
+  mkdir -p "$NEW/a-b" "$NEW/a.b"
+  local k; k=$(key "$OLD/a-b")
+  mkdir -p "$HOME/.claude/projects/$k"
+  printf '{"cwd":"%s"}\n' "$HOME/elsewhere" > "$HOME/.claude/projects/$k/s.jsonl"
+  run "$STEP" </dev/null
+  [ "$status" -eq 0 ]
+  [ -d "$HOME/.claude/projects/$k" ]
+}

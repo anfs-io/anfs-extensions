@@ -15,7 +15,13 @@
 #                        under a moved place whose key it is, found on disk: never guessed from the
 #                        name; a moved one renamed to the new path's key;
 #                        into a folder there already, merged: what both have is kept, the moved
-#                        one's under <name>.from-<old key> (said)
+#                        one's under <name>.from-<old key> (said);
+#                        a folder that is a link (a person's: a new path's key naming an older
+#                        folder) is followed, its directory read from the folder it names: that
+#                        folder renamed to the link's new key (merged into one there already) and
+#                        the link dropped, when nothing else has it (its own directory gone); the
+#                        link renamed to the new key, still naming it, when its own directory is
+#                        there or moved (that folder follows its own)
 #   .claude.json         its projects' keys (trust, tools allowed, MCP servers of a directory) and
 #                        every string naming a moved place (githubRepoPaths); a key there already
 #                        keeps its own entry (said)
@@ -102,40 +108,52 @@ do_check() {
   return "$rc"
 }
 
-# The directory a projects folder is for: the cwd of its sessions whose key is the folder's name
+# The directory a projects folder is for, into REPLY: the cwd of the sessions in <folder> whose key
+# is <name> (default the folder's own name)
 _project_dir() {
-  local d="$1" name="${1##*/}" c
+  local d="$1" name="${2:-${1##*/}}" c
   REPLY=""
   while IFS= read -r c; do
     c="${c#\"cwd\":\"}" c="${c%\"}"
     cc_key "$c"
     [[ "$REPLY" == "$name" ]] && { REPLY="$c"; return 0; }
   done < <(find "$d" -maxdepth 1 -name '*.jsonl' -type f -exec grep -h -o -m 20 '"cwd":"[^"]*"' {} + 2>/dev/null |
-    awk '!seen[$0]++' | head -200)
-  # none (a session started through a link, or before an earlier move: its cwd another spelling):
-  # a directory under a moved place whose key is the folder's name, found on disk (before the move
-  # under -n, after it in a run), never guessed from the name
+    awk '!seen[$0]++')
+  # none (a session started through a link, before an earlier move, or whose first lines are
+  # elsewhere: its cwd another spelling): a directory under a moved place whose key is the name,
+  # found on disk (before the move under -n, after it in a run), never guessed from the name
   _project_by_name "$name"
 }
 
+# Every directory under a moved place whose old key starts a name (and every link there to one: a
+# space's links to the sources) by its key at the old place, each place read once: BYNAME[<key>]=
+# <old path>; a key two paths share (Claude Code's key is not one to one) is no one's
+declare -A BYNAME=() BYNAME_READ=()
 _project_by_name() {
-  local name="$1" o n base k d
+  local name="$1" o n k base d
   REPLY=""
   [[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || return 1
   while IFS=$'\t' read -r o n; do
-    [[ -n "$o" ]] || continue
+    [[ -n "$o" && -z "${BYNAME_READ[$o]:-}" ]] || continue
     cc_key "$o"; k="$REPLY"
-    [[ "$name" == "$k" ]] && { REPLY="$o"; return 0; }
-    [[ "$name" == "$k"-* ]] || continue
+    [[ "$name" == "$k" || "$name" == "$k"-* ]] || continue
+    BYNAME_READ[$o]=1
+    _by_name_add "$o"
     if anfs_migrate_dry; then base="$o"; else base="$n"; fi
     [[ -d "$base" ]] || continue
     while IFS= read -r d; do
-      cc_key "$o${d#"$base"}"
-      [[ "$REPLY" == "$name" ]] && { REPLY="$o${d#"$base"}"; return 0; }
-    done < <(find -P "$base" -mindepth 1 -maxdepth 4 \( -name .git -o -name node_modules \) -prune -o -type d -print 2>/dev/null)
+      [[ -d "$d" ]] && _by_name_add "$o${d#"$base"}"
+    done < <(find -H "$base" -mindepth 1 -maxdepth 6 \( -name .git -o -name node_modules \) -prune -o \( -type d -o -type l \) -print 2>/dev/null)
   done < "$ANFS_MIGRATE_MAP"
-  REPLY=""
-  return 1
+  REPLY="${BYNAME[$name]:-}"
+  [[ -n "$REPLY" ]]
+}
+
+_by_name_add() {
+  cc_key "$1"
+  if [[ -z "${BYNAME[$REPLY]+x}" ]]; then BYNAME[$REPLY]="$1"
+  elif [[ "${BYNAME[$REPLY]}" != "$1" ]]; then BYNAME[$REPLY]=""
+  fi
 }
 
 # Merge directory <src> into <dst>: what <dst> lacks moves in; both directories: merged; both
@@ -155,9 +173,82 @@ _merge() {
   rmdir -- "$src" 2>/dev/null || true
 }
 
+# A projects folder that is a link, followed (before the folders: what it names may move): its
+# directory is read from the folder it names, by the link's own key. That folder's own directory
+# gone (nothing else has it): the folder renamed to the link's new key (merged into one there
+# already) and the link dropped. Its own directory there, or moved (renamed by do_projects), or the
+# folder outside projects/: the link renamed to the new key, naming it still (its new name when it
+# moves). A link to no folder, or whose directory did not move: left.
+do_project_links() {
+  local l name t tn pdir dir new key dst own text
+  local -A took=()
+  pdir=$(cd -P -- "$CC/projects" && pwd -P) || return 0
+  for l in "$CC/projects"/*; do
+    [[ -L "$l" ]] || continue
+    name="${l##*/}"
+    t=$(cd -P -- "$l" 2>/dev/null && pwd -P) || continue
+    tn="${t##*/}"
+    _project_dir "$t" "$name" || continue
+    dir="$REPLY"
+    anfs_migrate_mapped "$dir" || continue
+    new="$REPLY"
+    cc_key "$new"; key="$REPLY" dst="$CC/projects/$key"
+    [[ "$key" != "$name" ]] || continue
+    # the folder it names: whose it is (its own directory, moved or there), or no one's
+    own=""
+    if [[ -n "${took[$t]:-}" ]]; then own="${took[$t]}"
+    elif [[ "${t%/*}" != "$pdir" ]]; then own=outside
+    elif _project_dir "$t" "$tn"; then
+      if anfs_migrate_mapped "$REPLY"; then cc_key "$REPLY"; own="$REPLY"
+      elif [[ -d "$REPLY" ]]; then own="$tn"
+      fi
+    fi
+    if [[ -z "$own" ]]; then
+      took[$t]="$key"
+      if [[ -e "$dst" || -L "$dst" ]]; then
+        if anfs_migrate_dry; then
+          anfs_item "$(anfs_display "$l")" merge "a link: projects/$tn, which it names, into projects/$key, there already ($(anfs_display "$dir") moved to $(anfs_display "$new")); the link dropped"
+          continue
+        fi
+        _merge "$t" "$dst" "$tn"
+        rm -f -- "$l"
+        anfs_item "$(anfs_display "$l")" merged "a link: projects/$tn, which it named, into projects/$key, there already ($(anfs_display "$new")); the link dropped"
+      elif anfs_migrate_dry; then
+        anfs_item "$(anfs_display "$l")" rename "a link: projects/$tn, which it names, -> projects/$key ($(anfs_display "$dir") moved to $(anfs_display "$new")); the link dropped"
+      else
+        mv -- "$t" "$dst" && rm -f -- "$l" ||
+          { anfs_item "$(anfs_display "$l")" failed "could not rename projects/$tn to projects/$key"; return 1; }
+        anfs_item "$(anfs_display "$l")" renamed "a link: projects/$tn, which it named, -> projects/$key ($(anfs_display "$new")); the link dropped"
+      fi
+      continue
+    fi
+    if [[ "$own" == "$key" ]]; then
+      # the folder it names becomes the new key itself (do_projects renames it): the link goes
+      if anfs_migrate_dry; then anfs_item "$(anfs_display "$l")" drop "a link to projects/$tn, which becomes projects/$key"; continue; fi
+      rm -f -- "$l"
+      anfs_item "$(anfs_display "$l")" dropped "a link to projects/$tn, which becomes projects/$key"
+      continue
+    fi
+    if [[ -e "$dst" || -L "$dst" ]]; then
+      anfs_item "$(anfs_display "$l")" kept "a link to $(anfs_display "$t"), which has its own directory: projects/$key is there already, the link left"
+      continue
+    fi
+    if [[ "$own" == outside ]]; then text=$(readlink -- "$l"); else text="$own"; fi
+    if anfs_migrate_dry; then
+      anfs_item "$(anfs_display "$l")" rename "a link -> projects/$key, naming $text ($(anfs_display "$dir") moved to $(anfs_display "$new"))"
+      continue
+    fi
+    ln -s -- "$text" "$dst" && rm -f -- "$l" ||
+      { anfs_item "$(anfs_display "$l")" failed "could not make the link projects/$key"; return 1; }
+    anfs_item "$(anfs_display "$l")" renamed "a link -> projects/$key, naming $text ($(anfs_display "$new"))"
+  done
+  return 0
+}
+
 do_projects() {
   local d dir new key
   [[ -d "$CC/projects" ]] || return 0
+  do_project_links || return 1
   for d in "$CC/projects"/*/; do
     d="${d%/}"
     [[ -d "$d" && ! -L "$d" ]] || continue
