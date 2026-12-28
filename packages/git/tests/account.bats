@@ -78,30 +78,33 @@ on_account() {
 }
 fp() { ssh-keygen -lf "$HOME/.ssh/id_ed25519.pub" | awk '{print $2}'; }
 
-@test "add records account.github.com.user; the key on the account is said, and nothing else done" {
+@test "create records account.github.com.user; the key on the account is said, and nothing else done" {
   mkdir -m 700 "$HOME/.ssh"
   mykey
   on_account github.com octo mine
-  run "$ACCOUNT" add --user octo </dev/null
+  run "$ACCOUNT" create --user octo </dev/null
   [ "$status" -eq 0 ]
   [ "$(git config --global account.github.com.user)" = octo ]
-  [[ "$output" == *"Recorded github.com/octo"* ]]
-  [[ "$output" == *"Your key $(fp) is on github.com"* ]]
+  # the plan's rows, then the run's (THING CHANGE STATUS DETAIL)
+  [[ "$output" =~ github.com/octo\ +create\ +plan\ +"git config --global account.github.com.user octo" ]]
+  [[ "$output" =~ github.com/octo\ +create\ +done ]]
+  [[ "$output" =~ "~/.ssh/id_ed25519.pub"\ +keep\ +done\ +"$(fp) on github.com/octo" ]]
+  [[ "${lines[-1]}" == "github.com/octo: key on account"* ]]
   grep -q -- "--max-time 10 .*https://github.com/octo.keys" "$ST/curl.log"
   [ ! -s "$ST/gh.log" ]
 
   # A rerun with nothing new: nothing recorded again, exit 0
-  run "$ACCOUNT" add </dev/null
+  run "$ACCOUNT" create </dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" != *Recorded* ]]
-  [[ "$output" == "Your key $(fp) is on github.com" ]]
+  [[ "$output" =~ github.com/octo\ +keep\ +plan\ +"recorded already" ]]
+  [[ "$output" != *"create  done"* ]]
 }
 
-@test "git account add: git runs it as a sub-command" {
+@test "git account create: git runs it as a sub-command" {
   mkdir -m 700 "$HOME/.ssh"
   mykey
   on_account gitlab.com ada mine
-  PATH="${ACCOUNT%/*}:$PATH" run git account add --host gitlab.com --user ada </dev/null
+  PATH="${ACCOUNT%/*}:$PATH" run git account create --host gitlab.com --user ada </dev/null
   [ "$status" -eq 0 ]
   [ "$(git config --global account.gitlab.com.user)" = ada ]
 }
@@ -110,11 +113,12 @@ fp() { ssh-keygen -lf "$HOME/.ssh/id_ed25519.pub" | awk '{print $2}'; }
   mkdir -m 700 "$HOME/.ssh"
   mykey
   on_account github.com octo other
-  run "$ACCOUNT" add --user octo </dev/null
+  run "$ACCOUNT" create --user octo </dev/null
   [ "$status" -eq 0 ]
   [[ "$output" == *"https://github.com/settings/ssh/new"* ]]
   [[ "$output" == *"$(cat "$HOME/.ssh/id_ed25519.pub")"* ]]
-  [[ "$output" == *"then run this again"* ]]
+  [[ "$output" =~ "~/.ssh/id_ed25519.pub"\ +skip\ +done\ +"$(fp) is not on github.com/octo: add it at https://github.com/settings/ssh/new" ]]
+  [[ "${lines[-1]}" == "next: git account create --host github.com"* ]]
   [[ "$output" == *"gh auth login"* ]]
   [ ! -e "$ST/gh-added" ]
 }
@@ -123,7 +127,7 @@ fp() { ssh-keygen -lf "$HOME/.ssh/id_ed25519.pub" | awk '{print $2}'; }
   mkdir -m 700 "$HOME/.ssh"
   mykey
   on_account gitlab.com ada
-  run "$ACCOUNT" add --host gitlab.com --user ada </dev/null
+  run "$ACCOUNT" create --host gitlab.com --user ada </dev/null
   [ "$status" -eq 0 ]
   [[ "$output" == *"https://gitlab.com/-/user_settings/ssh_keys"* ]]
   [ ! -s "$ST/gh.log" ]
@@ -134,11 +138,11 @@ fp() { ssh-keygen -lf "$HOME/.ssh/id_ed25519.pub" | awk '{print $2}'; }
   mykey
   on_account github.com octo other
   echo octo > "$ST/gh-login"
-  run "$ACCOUNT" add --user octo </dev/null
+  run "$ACCOUNT" create --user octo </dev/null
   [ "$status" -eq 0 ]
   grep -qx "ssh-key add - --title $(hostname -s)" "$ST/gh.log"
   [ "$(cat "$ST/gh-added")" = "$(cat "$HOME/.ssh/id_ed25519.pub")" ]
-  [[ "$output" == *"Your key $(fp) is on github.com now"* ]]
+  [[ "$output" =~ "~/.ssh/id_ed25519.pub"\ +create\ +done\ +"$(fp) on github.com/octo (gh ssh-key add)" ]]
 }
 
 @test "gh signed in as someone else: the key is printed, not added" {
@@ -146,7 +150,7 @@ fp() { ssh-keygen -lf "$HOME/.ssh/id_ed25519.pub" | awk '{print $2}'; }
   mykey
   on_account github.com octo
   echo mallory > "$ST/gh-login"
-  run "$ACCOUNT" add --user octo </dev/null
+  run "$ACCOUNT" create --user octo </dev/null
   [ "$status" -eq 0 ]
   [[ "$output" == *"signed in as mallory"* ]]
   [ ! -e "$ST/gh-added" ]
@@ -155,7 +159,7 @@ fp() { ssh-keygen -lf "$HOME/.ssh/id_ed25519.pub" | awk '{print $2}'; }
 @test "no key here: ssh-key add makes one first, and -y is passed on" {
   on_account github.com octo
   echo octo > "$ST/gh-login"
-  run "$ACCOUNT" add -y --user octo </dev/null
+  run "$ACCOUNT" create -y --user octo </dev/null
   [ "$status" -eq 0 ]
   [ -f "$HOME/.ssh/id_ed25519.pub" ]
   [[ "$output" == *"Made SHA256:"* ]]
@@ -163,14 +167,14 @@ fp() { ssh-keygen -lf "$HOME/.ssh/id_ed25519.pub" | awk '{print $2}'; }
 }
 
 @test "an unknown user (404) is an error naming the URL, and nothing is recorded" {
-  run "$ACCOUNT" add --user nobody </dev/null
+  run "$ACCOUNT" create --user nobody </dev/null
   [ "$status" -eq 1 ]
   [[ "$output" == *"https://github.com/nobody.keys"* ]]
   [ -z "$(git config --global account.github.com.user || true)" ]
 }
 
 @test "without --user and nothing recorded: a usage error" {
-  run "$ACCOUNT" add </dev/null
+  run "$ACCOUNT" create </dev/null
   [ "$status" -eq 64 ]
   [[ "$output" == *"--user"* ]]
 }
@@ -180,11 +184,11 @@ fp() { ssh-keygen -lf "$HOME/.ssh/id_ed25519.pub" | awk '{print $2}'; }
   mykey
   on_account github.com octo mine
   on_account github.com cat mine
-  "$ACCOUNT" add --user octo </dev/null >/dev/null
-  run "$ACCOUNT" add --user cat </dev/null
+  "$ACCOUNT" create --user octo </dev/null >/dev/null
+  run "$ACCOUNT" create --user cat </dev/null
   [ "$status" -eq 77 ]
   [ "$(git config --global account.github.com.user)" = octo ]
-  run "$ACCOUNT" add -y --user cat </dev/null
+  run "$ACCOUNT" create -y --user cat </dev/null
   [ "$status" -eq 0 ]
   [ "$(git config --global account.github.com.user)" = cat ]
 }
@@ -259,20 +263,20 @@ gitlab.com/ada	unreachable	-" ]
   mkdir -m 700 "$HOME/.ssh"
   mykey
   on_account gitlab.com ada mine
-  ANFS_TEST_TERMINAL=1 run "$ACCOUNT" add -i < <(printf 'gitlab.com\nada\n')
+  ANFS_TEST_TERMINAL=1 run "$ACCOUNT" create -i < <(printf 'gitlab.com\nada\n')
   [ "$status" -eq 0 ]
   [[ "$output" == *"git host"*"user name"* ]]
   [ "$(git config --global account.gitlab.com.user)" = ada ]
 
   # Again: Enter takes the host recorded (the only one) and its user
-  ANFS_TEST_TERMINAL=1 run "$ACCOUNT" add -i < <(printf '\n\n')
+  ANFS_TEST_TERMINAL=1 run "$ACCOUNT" create -i < <(printf '\n\n')
   [ "$status" -eq 0 ]
   [[ "$output" == *"[ada]"* ]]
-  [[ "$output" == *"Your key $(fp) is on gitlab.com"* ]]
+  [[ "$output" =~ "~/.ssh/id_ed25519.pub"\ +keep\ +done\ +"$(fp) on gitlab.com/ada" ]]
 }
 
 @test "-i without a terminal: 77" {
-  run "$ACCOUNT" add -i </dev/null
+  run "$ACCOUNT" create -i </dev/null
   [ "$status" -eq 77 ]
 }
 
@@ -280,18 +284,19 @@ gitlab.com/ada	unreachable	-" ]
 # config's contents: -n leaves both as they were
 snapshot() { (cd "$HOME" && find . -path ./.cache -prune -o -print | LC_ALL=C sort; cat "$GIT_CONFIG_GLOBAL" 2>/dev/null || true); }
 
-@test "add -n: the plan (the record, a key made, gh's add), nothing changed; without -y the plan before the question" {
+@test "create -n: the plan (the record, a key made, gh's add), nothing changed; without -y the plan before the question" {
   echo octo > "$ST/gh-login"
   on_account github.com octo other
   local before
   before=$(snapshot)
-  run "$ACCOUNT" add -n --user octo </dev/null
+  run "$ACCOUNT" create -n --user octo </dev/null
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [[ "$output" == "Plan for git-account add github.com/octo; nothing is changed (-n):"* ]]
-  [[ "$output" == *"record   github.com/octo (git config --global account.github.com.user octo)"* ]]
-  [[ "$output" == *"make     an ssh key (ssh-key add): there is none here"*"make     ~/.ssh/id_ed25519 and ~/.ssh/id_ed25519.pub"* ]]
-  [[ "$output" == *"add      the new key to github.com/octo (gh ssh-key add"* ]]
-  [[ "$output" == *"Nothing is changed (-n)" ]]
+  [[ "${lines[0]}" =~ ^THING\ +CHANGE\ +STATUS\ +DETAIL$ ]]
+  [[ "${lines[1]}" =~ ^github.com/octo\ +create\ +plan\ +"git config --global account.github.com.user octo"$ ]]
+  [[ "${lines[2]}" =~ ^"~/.ssh/id_ed25519.pub"\ +create\ +plan\ +"an ssh key (ssh-key add): there is none here"$ ]]
+  [[ "${lines[3]}" =~ ^"~/.ssh/id_ed25519.pub"\ +create\ +plan\ +"the new key on github.com/octo (gh ssh-key add, titled " ]]
+  [[ "${lines[4]}" == "Would create 3; nothing is changed (-n)"* ]]
+  [ "${lines[5]}" = "next: git-account create --user octo" ]
   [ "$(snapshot)" = "$before" ] || { diff <(echo "$before") <(snapshot); return 1; }
   not grep -q "ssh-key add" "$ST/gh.log"
   [ ! -e "$ST/gh-added" ]
@@ -300,21 +305,23 @@ snapshot() { (cd "$HOME" && find . -path ./.cache -prune -o -print | LC_ALL=C so
   mkdir -m 700 "$HOME/.ssh"
   mykey
   on_account github.com octo mine
-  "$ACCOUNT" add --user octo </dev/null >/dev/null
+  "$ACCOUNT" create --user octo </dev/null >/dev/null
   on_account github.com cat other
   rm "$ST/gh-login"
-  run "$ACCOUNT" add --dry-run --user octo </dev/null
-  [[ "$output" == *"nothing  github.com/octo is recorded already"*"nothing  your key $(fp) is on github.com already"* ]]
+  run "$ACCOUNT" create --dry-run --user octo </dev/null
+  [[ "$output" =~ github.com/octo\ +keep\ +plan\ +"recorded already" ]]
+  [[ "$output" =~ "~/.ssh/id_ed25519.pub"\ +keep\ +plan\ +"on github.com/octo already" ]]
+  [[ "$output" == *"Nothing to do; nothing is changed (-n)"* ]]
   # another user: it replaces the recorded one; gh cannot add, so the key is printed
   before=$(snapshot)
-  run "$ACCOUNT" add -n --user cat </dev/null
-  [[ "$output" == *"record   github.com/cat (git config --global account.github.com.user cat): it replaces github.com/octo"* ]]
-  [[ "$output" == *"print    $(fp) and where to add it (https://github.com/settings/ssh/new)"* ]]
+  run "$ACCOUNT" create -n --user cat </dev/null
+  [[ "$output" =~ github.com/cat\ +update\ +plan\ +"git config --global account.github.com.user cat: it replaces github.com/octo" ]]
+  [[ "$output" =~ "~/.ssh/id_ed25519.pub"\ +skip\ +plan\ +"$(fp) is not on github.com/cat, and gh cannot add it: printed, and where to add it (https://github.com/settings/ssh/new)" ]]
   [ "$(snapshot)" = "$before" ]
   # no -y: the same plan, then the question (77 without a terminal)
-  run "$ACCOUNT" add --user cat </dev/null
+  run "$ACCOUNT" create --user cat </dev/null
   [ "$status" -eq 77 ]
-  [[ "$output" == *"git-account add github.com/cat will:"*"it replaces github.com/octo"* ]]
+  [[ "$output" =~ github.com/cat\ +update\ +plan\ +.*"it replaces github.com/octo" ]]
   [ "$(snapshot)" = "$before" ]
 }
 
@@ -324,12 +331,12 @@ snapshot() { (cd "$HOME" && find . -path ./.cache -prune -o -print | LC_ALL=C so
   before=$(snapshot)
   run "$ACCOUNT" remove -n github.com </dev/null
   [ "$status" -eq 0 ]
-  [ "$output" = "Plan for git-account remove github.com; nothing is changed (-n):
-  forget   github.com/octo (git config --global --remove-section account.github.com): your keys stay, here and on github.com
-Nothing is changed (-n)" ]
+  [[ "${lines[1]}" =~ ^github.com/octo\ +remove\ +plan\ +"git config --global --remove-section account.github.com: your keys stay, here and on github.com"$ ]]
+  [[ "${lines[2]}" == "Would remove 1; nothing is changed (-n)"* ]]
+  [ "${lines[3]}" = "next: git-account remove github.com" ]
   [ "$(snapshot)" = "$before" ]
   run "$ACCOUNT" rm github.com </dev/null
   [ "$status" -eq 77 ]
-  [[ "$output" == "git-account remove github.com will:"* ]]
+  [[ "$output" =~ github.com/octo\ +remove\ +plan ]]
   [ "$(git config --global account.github.com.user)" = octo ]
 }
