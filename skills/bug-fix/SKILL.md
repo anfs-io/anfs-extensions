@@ -57,13 +57,13 @@ AGENTS.md. Read them; where they and this skill differ, they win.
    hand: its fields and log are wim's).
 7. **Land it** with `agm job merge <job>`: it checks every repo before it merges any (the
    worktree committed, the clone on main and clean, a fast-forward) and fast-forwards each repo's
-   main, with `source.updated`. The merge is the person's unless the space's approvals give it to
+   main, with `source.pulled`. The merge is the person's unless the space's approvals give it to
    you (`anfsd.approvals.merge: auto` in its `space.yml`, accepted by the person): then run it yourself; else tell
    them the line and wait for it (`agm job show <job>` says `merged`). A refusal says why; for
    `main moved on`, rebase in the job (`agm job run <job> <repo> -- git rebase main`), run the
    suite again, and land again. When the repo's AGENTS.md says a change to the package needs an
    install (hooks, a built binary), `ppm git diff --repo <repo> <base>..<head>` (the merge's `--json`
-   gives both, its `source.updated` event's `from` and `to` too) says which installed packages it changed; their `ppm install <org>/<name> -y` is
+   gives both, its `source.pulled` event's `from` and `to` too) says which installed packages it changed; their `ppm install <org>/<name> -y` is
    the person's too, unless the approvals give `install` to you, and one it marks by hand always
    is. Push stays the person's.
 8. **Answer the report** once the merge is done (`agm job merge` printed each repo's `FROM` and `TO`;
