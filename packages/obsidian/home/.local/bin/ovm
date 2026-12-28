@@ -231,12 +231,12 @@ TOPIC
 
 topic_plugins() {
   cat <<TOPIC
-The Obsidian plugins ~/.local/lib/ovm/plugins.yml pins are downloaded once
+The Obsidian plugins ~/.local/lib/anfs/tools/ovm/plugins.yml pins are downloaded once
 into $(_display "$ANFS_OVM_CACHE_HOME/plugins"), sha256-checked. As psm does it:
 ovm apply places the ones a vault is missing and enables them, never touching a
 plugin, a setting, a template or vault.yml that is there; ovm upgrade brings
 the plugins there to the pins. ovm init copies the settings and templates of
-~/.local/lib/ovm/vault/ only into a fresh vault (no .obsidian/ yet): one
+~/.local/lib/anfs/tools/ovm/vault/ only into a fresh vault (no .obsidian/ yet): one
 deleted later does not come back.
 
 What no file can do, once per device: turn on community plugins, and
@@ -641,7 +641,7 @@ _lock_release() {
 
 # --- The workflow: plugins, their settings and our templates (init) -----------------------
 #
-# ~/.local/lib/ovm (this package's links: entry) holds plugins.yml, the pins, and vault/, the
+# ~/.local/lib/anfs/tools/ovm (this package's links: entry) holds plugins.yml, the pins, and vault/, the
 # skeleton. The skeleton is copied by init into a fresh vault only (no .obsidian/ yet), each file
 # where it is missing (lib/anfs/files.sh), so once there it is the person's and a deleted one does
 # not come back. A plugin is its release's files in .obsidian/plugins/<id>/, downloaded once into
@@ -652,7 +652,7 @@ _lock_release() {
 OVM_SHELLCMD_DATA=.obsidian/plugins/obsidian-shellcommands/data.json
 OVM_SHELLCMD="PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:\$PATH\" _ANFS_TABLE=aligned ovm validate"
 
-# The library, into OVM_LIB: ~/.local/lib/ovm, else the package's own beside this script's real
+# The library, into OVM_LIB: ~/.local/lib/anfs/tools/ovm, else the package's own beside this script's real
 # path (a checkout). Returns 1 when neither has plugins.yml and vault/.
 OVM_LIB=""
 _ovm_lib() {
@@ -665,7 +665,7 @@ _ovm_lib() {
     self="$t"
   done
   here=$(cd -P -- "$(dirname -- "$self")" 2>/dev/null && pwd -P) || here=""
-  for c in "$HOME/.local/lib/ovm" ${here:+"$here/../lib/ovm"}; do
+  for c in "$HOME/.local/lib/anfs/tools/ovm" ${here:+"$here/../lib/ovm"}; do
     [[ -f "$c/plugins.yml" && -d "$c/vault" ]] || continue
     OVM_LIB=$(cd -P -- "$c" && pwd -P)
     return 0

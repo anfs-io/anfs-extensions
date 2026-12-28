@@ -2,7 +2,7 @@ version: 0.1.0
 author: rjayroach
 description: "bosun: a coding agent on Claude, in Ruby, that can coordinate a space"
 categories: [ai]
-# bosun (anfs-z4jh4): the Ruby harness spike made a harness package. Its app (~/.local/lib/bosun)
+# bosun (anfs-z4jh4): the Ruby harness spike made a harness package. Its app (~/.local/lib/anfs/tools/bosun)
 # runs on Homebrew's Ruby (brew: below), its gems in a bundle of its own
 # (~/.local/share/anfs/tools/bosun/bundle, install.sh); its launcher is ~/.local/bin/bosun. It talks to the
 # Messages API through the anthropic gem, the key from the environment (anfs/fnox wraps it), never
@@ -42,4 +42,4 @@ meta:
     wrap:
       bosun: [ANTHROPIC_API_KEY]
 # its app (one directory link, core AGENTS.md "Linking") and agm's adapter
-links: [.local/lib/bosun/, .local/lib/agm.d/bosun/]
+links: [.local/lib/anfs/tools/bosun/, .local/lib/agm.d/bosun/, .local/lib/anfs.d/bosun/]

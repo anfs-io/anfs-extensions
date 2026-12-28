@@ -50,4 +50,4 @@ meta:
       continue: [--continue]
 # the coordinator adapter (hook, settings) is wsm's extension: one link, ~/.local/lib/wsm.d/claude
 # (core AGENTS.md, "Linking"); agm's adapter and its lifecycle hook are agm's, ~/.local/lib/agm.d/claude
-links: [.local/lib/wsm.d/claude/, .local/lib/agm.d/claude/]
+links: [.local/lib/wsm.d/claude/, .local/lib/agm.d/claude/, .local/lib/anfs.d/claude/]

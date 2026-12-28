@@ -3,7 +3,7 @@
 #
 # An anfs tool (core's libraries: help, the check of the line, completion, --json, -d, --version,
 # the log, the exit codes). What it keeps and where, the session's life and the agent: its
-# library, ~/.local/lib/bitwarden/session.sh, and the package's README. anfs-dev's
+# library, ~/.local/lib/anfs/tools/bitwarden/session.sh, and the package's README. anfs-dev's
 # units/vsm/05-bitwarden has the decisions (6, 7): the master password is typed to bw itself, once
 # a session, and never kept; the session is kept in the OS keychain until `bitwarden lock`, its
 # timeout (ANFS_BITWARDEN_SESSION_TTL), logout or a restart; the API key, for logging in again without
@@ -36,7 +36,7 @@ for _lib in log.sh cli.sh table.sh config.sh; do
 done
 unset _lib
 # shellcheck source=/dev/null
-source "$HOME/.local/lib/bitwarden/session.sh"
+source "$HOME/.local/lib/anfs/tools/bitwarden/session.sh"
 
 # bitwarden's directories and its settings (~/.config/anfs/tools/bitwarden/bitwarden.env, then
 # bitwarden.local.env, the environment over both)

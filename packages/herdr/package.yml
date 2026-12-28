@@ -17,4 +17,4 @@ meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: agents
   session_host: {name: herdr-core, title: herdr-core (hc), priority: 20}
-links: [.local/lib/agm.d/herdr/]
+links: [.local/lib/agm.d/herdr/, .local/lib/anfs.d/herdr/]

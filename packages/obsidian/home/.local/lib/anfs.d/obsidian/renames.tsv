@@ -1,0 +1,4 @@
+# obsidian's renamed variables (anfs-5q0ek, pug): <old> TAB <new> a line, read by anfs migrate and
+# anfs validate beside core's (lib/anfs/renames.tsv, its format).
+OVM_PROBE_SECONDS	ANFS_OVM_PROBE_SECONDS
+OVM_VAULTS_HOME	ANFS_OVM_VAULTS_DIR

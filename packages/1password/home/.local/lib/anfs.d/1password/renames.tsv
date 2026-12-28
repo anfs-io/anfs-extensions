@@ -1,0 +1,7 @@
+# 1password's renamed variables (anfs-5q0ek, pug): <old> TAB <new> a line, read by anfs migrate and
+# anfs validate beside core's (lib/anfs/renames.tsv, its format).
+OPM_ACCOUNT_ID	_OPM_ACCOUNT_ID
+OPM_SA_CREDENTIALS_VAULT	ANFS_OPM_SA_CREDENTIALS_VAULT
+OPM_SHARED_VAULT	ANFS_OPM_SHARED_VAULT
+OPM_TAG	ANFS_OPM_TAG
+PPM_OP_SKIP_SSHD	_PPM_OP_SKIP_SSHD

@@ -40,7 +40,7 @@ vsm_setup() {
   HOME=$(cd "$HOME" && pwd -P)
   ln -s "$ANFS_LIB_REAL" "$HOME/.local/lib/anfs"
   export ANFS_LIB="$(cd -P "$HOME/.local/lib/anfs" && pwd)"
-  ln -s "$VSM_PKG/home/.local/lib/vsm" "$HOME/.local/lib/vsm"
+  ln -s "$VSM_PKG/home/.local/lib/anfs/tools/vsm" "$HOME/.local/lib/anfs/tools/vsm"
   export HOME XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
   unset ANFS_CONFIG_HOME ANFS_DATA_HOME ANFS_CACHE_HOME ANFS_STATE_HOME ANFS_DEBUG ANFS_JSON
@@ -115,7 +115,7 @@ backend_account() {
 }
 # backend_vault <account id> <name> [description] [kind: private, shared]
 backend_vault() { printf '%s\t%s\t%s\n' "$2" "${3:-}" "${4:-}" >> "$VSM_TEST_BACKEND/vaults/$1.tsv"; }
-# vsm's own TSV reader (lib/vsm/plugin.sh: empty fields kept), for the backend's files
+# vsm's own TSV reader (lib/anfs/tools/vsm/plugin.sh: empty fields kept), for the backend's files
 vsm_tsv() {
   local _vsm_l
   IFS= read -r _vsm_l || [[ -n "$_vsm_l" ]] || return 1

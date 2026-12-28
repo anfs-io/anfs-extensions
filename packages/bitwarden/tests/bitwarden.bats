@@ -21,7 +21,7 @@ setup() {
   T=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
   mkdir -p "$T/home/.local/lib" "$T/home/.local/bin" "$T/home/.config/anfs/tools/bitwarden" "$T/tools" "$T/bwt"
   ln -s "$(cd -P "$lib" && pwd -P)" "$T/home/.local/lib/anfs"
-  ln -s "$PKG/home/.local/lib/bitwarden" "$T/home/.local/lib/bitwarden"
+  ln -s "$PKG/home/.local/lib/anfs/tools/bitwarden" "$T/home/.local/lib/anfs/tools/bitwarden"
   ln -s "$PKG/home/.config/anfs/tools/bitwarden/bitwarden.env" "$T/home/.config/anfs/tools/bitwarden/bitwarden.env"
   ln -s "$TOOL" "$T/home/.local/bin/bitwarden"
   for t in yq; do ln -s "$(command -v "$t")" "$T/tools/$t"; done
@@ -224,7 +224,7 @@ has_row() {
 }
 
 @test "version order: by number, a missing part is 0" {
-  source "$PKG/home/.local/lib/bitwarden/session.sh"
+  source "$PKG/home/.local/lib/anfs/tools/bitwarden/session.sh"
   bitwarden_version_lt 1.52.0 1.53.0
   bitwarden_version_lt 1.9 1.53.0
   not bitwarden_version_lt 1.53.0 1.53.0
@@ -488,7 +488,7 @@ has_row() {
 }
 
 @test "the library: durations; the keychain entry never in argv; no jq" {
-  source "$PKG/home/.local/lib/bitwarden/session.sh"
+  source "$PKG/home/.local/lib/anfs/tools/bitwarden/session.sh"
   bitwarden_seconds 12h && [ "$REPLY" = 43200 ]
   bitwarden_seconds 1d2h30m && [ "$REPLY" = 95400 ]
   bitwarden_seconds none && [ "$REPLY" = 0 ]
@@ -504,6 +504,6 @@ S
   grep -qx 'fnox --no-daemon set BW_SESSION --provider keychain' "$BWT/fnox.log"
   grep -qx 'stdin=kc-SECRET8' "$BWT/fnox.log"
   grep -q '^service = "anfs-bitwarden"$' "$XDG_STATE_HOME/bitwarden/keychain/fnox.toml"
-  run bash -c 'grep -nwE jq "$@" | grep -vE "^[^:]+:[0-9]+:[[:space:]]*#"' _ "$TOOL" "$PKG/home/.local/lib/bitwarden/session.sh"
+  run bash -c 'grep -nwE jq "$@" | grep -vE "^[^:]+:[0-9]+:[[:space:]]*#"' _ "$TOOL" "$PKG/home/.local/lib/anfs/tools/bitwarden/session.sh"
   [ -z "$output" ]
 }

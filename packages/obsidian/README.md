@@ -57,7 +57,7 @@ no argument the vault you are in (outside one it fails and you stay put). It com
 convention: `apply` installs what is declared and missing, `upgrade` refreshes what is there; with no
 vault named, both work on every vault in the vaults home. Never over anything that is there:
 
-- **The plugins** (`ovm apply`, and `init` does it too), at the versions `~/.local/lib/ovm/plugins.yml` pins: Templater
+- **The plugins** (`ovm apply`, and `init` does it too), at the versions `~/.local/lib/anfs/tools/ovm/plugins.yml` pins: Templater
   (`templater-obsidian`), Shell commands (`obsidian-shellcommands`) and Meta Bind
   (`obsidian-meta-bind-plugin`). Each is its release's `main.js`, `manifest.json` and `styles.css`
   in `.obsidian/plugins/<id>/`, downloaded once from GitHub into `~/.cache/anfs/tools/ovm/plugins/<id>/<version>/`
@@ -67,7 +67,7 @@ vault named, both work on every vault in the vaults home. Never over anything th
   whatever its version. A plugin placed is added to `.obsidian/community-plugins.json` (made when
   missing; the ids already there and their order kept; a file that is not a JSON array is not
   written, and init says so).
-- **Their settings and our templates**, from `~/.local/lib/ovm/vault/`, copied by `init` only
+- **Their settings and our templates**, from `~/.local/lib/anfs/tools/ovm/vault/`, copied by `init` only
   into a fresh vault (no `.obsidian/` yet), so they are yours from then on, and one you delete
   does not come back: Templater's `data.json` (templates in `_templates/`,
   `_templates/note.md` for every new note), Shell commands' (one command, `ovm-validate`: `ovm

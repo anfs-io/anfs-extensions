@@ -1,0 +1,5 @@
+# pim's renamed variables (anfs-5q0ek, pug): <old> TAB <new> a line, read by anfs migrate and
+# anfs validate beside core's (lib/anfs/renames.tsv, its format).
+PIM_LIB_DIR	ANFS_PIM_LIB_HOME
+PIM_RESOLVER	ANFS_PIM_RESOLVER
+PIM_TOFU	_PIM_TOFU

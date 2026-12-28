@@ -14,7 +14,7 @@ follows was learned by breaking it, not by reading docs.
 package.yml                      macOS + Linux; cask on macOS, apt deps on Debian
 install.sh                       ppm hooks; verifies, never fails the install
 home/.local/bin/rpi-imager       the CLI
-home/.local/lib/rpi-imager/
+home/.local/lib/anfs/tools/rpi-imager/
   darwin.sh                      macOS disk ops
   linux.sh                       Linux disk ops
 home/.config/anfs/tools/rpi-imager/example/ reference profile; doubles as documentation
@@ -32,7 +32,7 @@ re-enter this script forever.
 
 ## Platform boundary
 
-Everything OS-specific lives in `home/.local/lib/rpi-imager/<uname -s lowercased>.sh`,
+Everything OS-specific lives in `home/.local/lib/anfs/tools/rpi-imager/<uname -s lowercased>.sh`,
 sourced by `load_platform_lib`. The contract is listed at the top of `darwin.sh`.
 **Nothing in `bin/rpi-imager` may call `diskutil`, `lsblk`, `findmnt` or `plutil`.** If
 you need a new disk capability, add it to the contract and implement it in both libs.

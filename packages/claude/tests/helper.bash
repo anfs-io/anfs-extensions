@@ -87,7 +87,7 @@ claude_setup() {
   # library and settings, and the bus definitions (anfs/nats's)
   mkdir -p "$HOME/.local/lib/anfs.d" "$XDG_CONFIG_HOME/anfs/tools/agm"
   ln -s "$CORE/packages/agm/home/.local/bin/agm" "$HOME/.local/bin/agm"
-  ln -s "$CORE/packages/agm/home/.local/lib/agm" "$HOME/.local/lib/agm"
+  ln -s "$CORE/packages/agm/home/.local/lib/anfs/tools/agm" "$HOME/.local/lib/anfs/tools/agm"
   ln -s "$CORE/packages/agm/home/.config/anfs/tools/agm/agm.env" "$XDG_CONFIG_HOME/anfs/tools/agm/agm.env"
   ln -s "$CORE/packages/nats/home/.local/lib/anfs.d/nats" "$HOME/.local/lib/anfs.d/nats"
   HOOK="$HOME/.local/lib/wsm.d/claude/hook"

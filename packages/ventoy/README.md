@@ -50,7 +50,7 @@ the command and unmounted again (Linux). A disk image can't be found: name it in
 ## Ventoy on the disk: disk install
 
 `ventoy disk install` makes a disk carry the Ventoy release pinned here
-(`~/.local/lib/ventoy/pins.yml`, linked from this package). The release is fetched the first time
+(`~/.local/lib/anfs/tools/ventoy/pins.yml`, linked from this package). The release is fetched the first time
 it is needed, checked against the pin, and kept (`~/.local/share/anfs/tools/ventoy/<version>/`); nothing is
 downloaded when the package is installed.
 

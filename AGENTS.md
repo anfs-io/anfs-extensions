@@ -72,7 +72,7 @@ is the one here.
 `isos/isos.yml` holds this source's ISO entries (core's `lib/anfs/iso.sh`; most entries are products that find their releases, `iso catalog pull`): what `iso pull <id>`
 downloads into the shared store (`~/.cache/anfs/isos`), what `ventoy cp store:<id> disk:` puts on a Ventoy disk
 and what a pmm machine names in `media:`. The entries and the store have one command, core's
-`iso` (anfs/iso's `bin/iso`, its commands its own `lib/iso/cli.sh`: `ls`, `pull`, `rm`, `path`,
+`iso` (anfs/iso's `bin/iso`, its commands its own `lib/anfs/tools/iso/cli.sh`: `ls`, `pull`, `rm`, `path`,
 `prune`, `catalog ls|show|create|rm|pull`, `source ls|path|cd`); `ventoy` calls `lib/anfs/iso.sh`'s
 functions, not its commands. Its keys are in core's table.
 

@@ -9,7 +9,7 @@ setup() { vsm_setup; }
 
 @test "every shell file of the package parses (bash -n)" {
   local f
-  for f in "$VSM" "$VSM_PKG"/home/.local/lib/vsm/*.sh "$VSM_PKG"/home/.config/sh/20-tools/*.sh \
+  for f in "$VSM" "$VSM_PKG"/home/.local/lib/anfs/tools/vsm/*.sh "$VSM_PKG"/home/.config/sh/20-tools/*.sh \
            "$VSM_PKG"/tests/fake/*.sh "$VSM_PKG"/tests/*.bash "$VSM_PKG"/tests/fake/*.bash; do
     run bash -n "$f"
     [ "$status" -eq 0 ] || { echo "$f: $output"; return 1; }
@@ -61,7 +61,7 @@ setup() { vsm_setup; }
   [[ "$output" == *ANFS_VSM_ACCOUNT* && "$output" == *ANFS_VSM_SOURCE* ]]
   # every ${VSM_X:-...} or ${VSM_X:=...} the code reads has its line
   local name
-  for name in $(grep -ohE '\$\{VSM_[A-Z_]+:[-=]' "$VSM" "$VSM_PKG"/home/.local/lib/vsm/*.sh | sed 's/^\${//; s/:.$//' | sort -u); do
+  for name in $(grep -ohE '\$\{VSM_[A-Z_]+:[-=]' "$VSM" "$VSM_PKG"/home/.local/lib/anfs/tools/vsm/*.sh | sed 's/^\${//; s/:.$//' | sort -u); do
     case $name in ANFS_VSM_*_HOME) continue ;; esac
     grep -q "^#$name=" "$VSM_PKG/home/.config/anfs/tools/vsm/vsm.env" || { echo "$name is not in vsm.env"; return 1; }
   done

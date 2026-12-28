@@ -45,10 +45,10 @@ awk -F'\t' '
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/wsm"
 
-  # ovm's library (~/.local/lib/ovm): the package's skeleton and fixture pins, and curl a stub that
+  # ovm's library (~/.local/lib/anfs/tools/ovm): the package's skeleton and fixture pins, and curl a stub that
   # serves the fixture releases and logs each URL. No test reaches the network.
   _ovm_fixture_lib
-  ln -s "$BATS_FILE_TMPDIR/ovm-fixture/lib" "$HOME/.local/lib/ovm"
+  ln -s "$BATS_FILE_TMPDIR/ovm-fixture/lib" "$HOME/.local/lib/anfs/tools/ovm"
   export OVM_RELEASES="$BATS_TEST_TMPDIR/releases" CURL_LOG="$BATS_TEST_TMPDIR/curl.log"
   cp -R "$BATS_FILE_TMPDIR/ovm-fixture/releases" "$OVM_RELEASES"
   : > "$CURL_LOG"
@@ -84,7 +84,7 @@ _ovm_fixture_lib() {
   local base="$BATS_FILE_TMPDIR/ovm-fixture" spec id repo d a
   [[ -f "$base/lib/plugins.yml" ]] && return 0
   mkdir -p "$base/lib"
-  ln -s "$(cd "$BATS_TEST_DIRNAME/../home/.local/lib/ovm/vault" && pwd -P)" "$base/lib/vault"
+  ln -s "$(cd "$BATS_TEST_DIRNAME/../home/.local/lib/anfs/tools/ovm/vault" && pwd -P)" "$base/lib/vault"
   for spec in $FIXTURE_PINS; do
     id=${spec%%:*} repo=${spec#*:}
     d="$base/releases/$repo/releases/download/1.0.0"

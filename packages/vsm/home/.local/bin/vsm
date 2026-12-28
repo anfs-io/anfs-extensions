@@ -4,7 +4,7 @@
 # vsm knows your backend accounts (~/.config/anfs/tools/vsm/accounts.yml), the vaults working secrets live in
 # (vaults.yml) and the rules that hold over them, so nobody hand-writes a fnox provider block or
 # a vault policy. A backend is a plugin, shipped by its package in ~/.local/lib/vsm.d/<package>/
-# (anfs/1password's 1password); vsm's own libraries are ~/.local/lib/vsm/:
+# (anfs/1password's 1password); vsm's own libraries are ~/.local/lib/anfs/tools/vsm/:
 #   plugin.sh   finding, registering and calling plugins
 #   files.sh    accounts.yml and vaults.yml: read, checked, written
 #   source.sh   the source vsm writes them in (it follows their links)

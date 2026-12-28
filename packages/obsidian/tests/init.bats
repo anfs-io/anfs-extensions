@@ -16,7 +16,7 @@ SKELETON=(
   _templates/note.md
   _templates/task-list.md
 )
-SHIPPED="$BATS_TEST_DIRNAME/../home/.local/lib/ovm/vault"
+SHIPPED="$BATS_TEST_DIRNAME/../home/.local/lib/anfs/tools/ovm/vault"
 
 # The fixture release's file of a pin: <id> <asset>
 served() {
@@ -255,7 +255,7 @@ curl_calls() { grep -c . "$CURL_LOG" || true; }
 }
 
 @test "the library missing: 69 with the hint, vault.yml written" {
-  rm "$HOME/.local/lib/ovm"
+  rm "$HOME/.local/lib/anfs/tools/ovm"
   mkdir -p "$BATS_TEST_TMPDIR/alone"
   cp "$OVM" "$BATS_TEST_TMPDIR/alone/ovm"
   mkdir -p "$VAULTS/notes"

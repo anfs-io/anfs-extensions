@@ -30,7 +30,7 @@ Writing a blueprint: the `pim-blueprints` skill (anfs/extensions' skills/).
 | A deployment's state and runs | `~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/`: `main.tf`, `terraform.tfvars.json`, `record.yml`, `plan.tfplan`, `terraform.tfstate`, `outputs.json` (0600), `logs/` (folder 0700) |
 | The run lock (the machine's) | `~/.local/state/anfs/tools/pim/run.lock` |
 | Providers | `~/.cache/anfs/tools/pim/plugins` (`TF_PLUGIN_CACHE_DIR`) |
-| OpenTofu | `mise x opentofu@1.13.9` (`lib/pim/tofu.sh`'s pin, cim's) |
+| OpenTofu | `mise x opentofu@1.13.9` (`lib/anfs/tools/pim/tofu.sh`'s pin, cim's) |
 | Settings | `~/.config/anfs/tools/pim/pim.env`: `ANFS_PIM_RESOLVER` |
 
 **Credentials** are the target's: references, resolved by `ANFS_PIM_RESOLVER` (a command given one

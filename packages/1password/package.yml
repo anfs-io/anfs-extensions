@@ -32,3 +32,4 @@ links:
   - .local/lib/vsm.d/1password/
   - {path: .ssh/config.d/99-op.conf, platforms: [macos]}
   - {path: .config/mise/conf.d/op.toml, platforms: [linux]}
+  - .local/lib/anfs.d/1password/

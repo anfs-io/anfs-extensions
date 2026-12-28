@@ -36,7 +36,7 @@ is_macos() { [[ "$(uname -s)" == "Darwin" ]]; }
 is_linux() { [[ "$(uname -s)" == "Linux" ]]; }
 
 # Platform disk operations live in a sourced lib, picked by uname. Searched next to the
-# script's real path first (installed, that is the source's lib/rpi-imager, the same files the
+# script's real path first (installed, that is the source's lib/anfs/tools/rpi-imager, the same files the
 # installed directory links to; a job's or a checkout's copy finds its own), then the installed
 # directory.
 load_platform_lib() {
@@ -44,15 +44,15 @@ load_platform_lib() {
   os="$(uname -s | tr '[:upper:]' '[:lower:]')"
   here="$(cd "$(dirname "$(resolve_link "$0")")" && pwd)"
   for candidate in "${ANFS_RPI_IMAGER_LIB_HOME:-}" \
-                   "$here/../lib/rpi-imager" \
-                   "$here/../../lib/rpi-imager" \
-                   "$HOME/.local/lib/rpi-imager"; do
+                   "$here/../lib/anfs/tools/rpi-imager" \
+                   "$here/../../lib/anfs/tools/rpi-imager" \
+                   "$HOME/.local/lib/anfs/tools/rpi-imager"; do
     [[ -n "$candidate" && -f "$candidate/$os.sh" ]] || continue
     lib="$candidate/$os.sh"
     break
   done
   [[ -n "${lib:-}" ]] || {
-    echo "rpi-imager: no platform library for '$os' (looked for $os.sh in ~/.local/lib/rpi-imager)" >&2
+    echo "rpi-imager: no platform library for '$os' (looked for $os.sh in ~/.local/lib/anfs/tools/rpi-imager)" >&2
     echo "  this release supports macOS and Linux" >&2
     exit 1
   }
@@ -426,7 +426,7 @@ mask_secrets() {
 # ---------------------------------------------------------------------------
 # Disk operations
 #
-# Everything platform-specific lives in ~/.local/lib/rpi-imager/<os>.sh. Nothing
+# Everything platform-specific lives in ~/.local/lib/anfs/tools/rpi-imager/<os>.sh. Nothing
 # below this point may call diskutil, lsblk or any other OS-specific disk tool.
 # ---------------------------------------------------------------------------
 

@@ -47,7 +47,7 @@ anfs_tool_paths ventoy
 anfs_gitsrc_env
 # Empty: the release pins.yml pins, fetched when a disk command needs it (ventoy_release)
 : "${ANFS_VENTOY_DIR:=}"
-VENTOY_PINS="$HOME/.local/lib/ventoy/pins.yml"
+VENTOY_PINS="$HOME/.local/lib/anfs/tools/ventoy/pins.yml"
 VENTOY_MOUNT="$ANFS_VENTOY_CACHE_HOME/mnt"
 # What disk install records on a disk's data partition: the Ventoy it installed, and when
 VENTOY_RECORD=ventoy/anfs.json
@@ -193,7 +193,7 @@ disk are ever copied or removed, and the files under ventoy/ by plugin apply.
 
 ANFS_VENTOY_IMAGE_SIZE is the size of images disk install creates (default 64G);
 ANFS_VENTOY_DIR a Ventoy release of your own for disk install (default: the one
-~/.local/lib/ventoy/pins.yml pins, fetched when first needed). ventoy config
+~/.local/lib/anfs/tools/ventoy/pins.yml pins, fetched when first needed). ventoy config
 ls shows the settings.
 TOPIC
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Check the real pins of home/.local/lib/ovm/plugins.yml against GitHub: fetch every pinned asset
+# Check the real pins of home/.local/lib/anfs/tools/ovm/plugins.yml against GitHub: fetch every pinned asset
 # into a temp directory, compare its sha256 with the pin's, and check each manifest.json's id and
 # version against the key and the pin. Not part of the bats suite (it reaches the network): run by
 # hand when bumping a pin, and paste what it prints into the plan's log.
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 here=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-pins="$here/../home/.local/lib/ovm/plugins.yml"
+pins="$here/../home/.local/lib/anfs/tools/ovm/plugins.yml"
 print=false
 [[ "${1:-}" != --print ]] || print=true
 

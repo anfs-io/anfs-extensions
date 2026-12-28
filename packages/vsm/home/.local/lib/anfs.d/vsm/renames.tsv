@@ -1,0 +1,6 @@
+# vsm's renamed variables (anfs-5q0ek, pug): <old> TAB <new> a line, read by anfs migrate and
+# anfs validate beside core's (lib/anfs/renames.tsv, its format).
+VSM_ACCOUNT	ANFS_VSM_ACCOUNT
+VSM_CACHE_TTL	ANFS_VSM_CACHE_TTL
+VSM_MAX_CACHE_TTL	ANFS_VSM_MAX_CACHE_TTL
+VSM_SOURCE	ANFS_VSM_SOURCE

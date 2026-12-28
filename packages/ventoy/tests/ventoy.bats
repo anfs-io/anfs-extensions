@@ -664,8 +664,8 @@ udisksctl mount -b ${d}1" ]
   [ "$(yq -p json -o json -I0 'keys' <<< "$output")" = '["disk","from","size","name","mounted","ventoy","prepared","pinned","state"]' ]
   # cp to the disk says so (no terminal: no question), and copies
   unset ANFS_VENTOY_DIR
-  mkdir -p "$HOME/.local/lib/ventoy"
-  cp "$BATS_TEST_DIRNAME/../home/.local/lib/ventoy/pins.yml" "$HOME/.local/lib/ventoy/"
+  mkdir -p "$HOME/.local/lib/anfs/tools/ventoy"
+  cp "$BATS_TEST_DIRNAME/../home/.local/lib/anfs/tools/ventoy/pins.yml" "$HOME/.local/lib/anfs/tools/ventoy/"
   echo debian > "$STORE/debian-13.iso"
   run "$VENTOY" cp store:debian disk: </dev/null
   [ "$status" -eq 0 ]
@@ -683,12 +683,12 @@ udisksctl mount -b ${d}1" ]
   local d="$D" mnt="$HOME/mnt/v"
   echo "$d usb yes $mnt" > "$HOME/disks.txt"
   # a release tarball, served by curl, its sum pinned
-  mkdir -p "$BATS_TEST_TMPDIR/rel/ventoy-1.1.18/ventoy" "$BATS_TEST_TMPDIR/web" "$HOME/.local/lib/ventoy"
+  mkdir -p "$BATS_TEST_TMPDIR/rel/ventoy-1.1.18/ventoy" "$BATS_TEST_TMPDIR/web" "$HOME/.local/lib/anfs/tools/ventoy"
   echo 1.1.18 > "$BATS_TEST_TMPDIR/rel/ventoy-1.1.18/ventoy/version"
   cp "$HOME/vt/Ventoy2Disk.sh" "$BATS_TEST_TMPDIR/rel/ventoy-1.1.18/"
   tar -czf "$BATS_TEST_TMPDIR/web/ventoy-1.1.18-linux.tar.gz" -C "$BATS_TEST_TMPDIR/rel" ventoy-1.1.18
   sed "s/: d86ff9de[0-9a-f]*/: $(sha256sum "$BATS_TEST_TMPDIR/web/ventoy-1.1.18-linux.tar.gz" | cut -d' ' -f1)/" \
-    "$BATS_TEST_DIRNAME/../home/.local/lib/ventoy/pins.yml" > "$HOME/.local/lib/ventoy/pins.yml"
+    "$BATS_TEST_DIRNAME/../home/.local/lib/anfs/tools/ventoy/pins.yml" > "$HOME/.local/lib/anfs/tools/ventoy/pins.yml"
   printf '#!/bin/sh\nfor a; do case "$a" in https://*) u="$a" ;; esac; done\nprev=""; for a; do [ "$prev" = -o ] && o="$a"; prev="$a"; done\necho "$u" >> "$HOME/fetched"\ncp "%s/${u##*/}" "$o"\n' "$BATS_TEST_TMPDIR/web" > "$BATS_TEST_TMPDIR/bin/curl"
   chmod +x "$BATS_TEST_TMPDIR/bin/curl"
   ON_DISK=1.1.18 run "$VENTOY" disk install

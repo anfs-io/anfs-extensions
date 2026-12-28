@@ -10,11 +10,12 @@ brew: [bitwarden-cli]
 depends:
   - fnox
   - vsm
-# vsm.d/bitwarden is vsm's bitwarden plugin; lib/bitwarden the library the plugin and the tool
+# vsm.d/bitwarden is vsm's bitwarden plugin; lib/anfs/tools/bitwarden the library the plugin and the tool
 # share (the session, the keychain)
 links:
   - .local/lib/vsm.d/bitwarden/
-  - .local/lib/bitwarden/
+  - .local/lib/anfs/tools/bitwarden/
+  - .local/lib/anfs.d/bitwarden/
 # A vsm backend: vsm's onboarding offers the packages that declare one (ppm list --meta vsm.backend)
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)

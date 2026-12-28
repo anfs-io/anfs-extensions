@@ -44,3 +44,4 @@ meta:
   # common (anfs-k61py): ssh-key, config.d and the ssh hooks are for anyone (1password, cim, pikvm
   # depend on it); ssh itself is the system's client. A person's keys and hosts layer over it
   layer: common
+links: [.local/lib/anfs.d/ssh/]

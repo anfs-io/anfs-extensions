@@ -1,0 +1,11 @@
+# herdr's renamed variables (anfs-5q0ek, pug): <old> TAB <new> a line, read by anfs migrate and
+# anfs validate beside core's (lib/anfs/renames.tsv, its format).
+AGM_HC_POLL	_AGM_HC_POLL
+AGM_HC_SESSION	_AGM_HC_SESSION
+AGM_HC_SOCKET	_AGM_HC_SOCKET
+HC_SCOPE	_HC_SCOPE
+HC_SESSION	_HC_SESSION
+HC_SOCKET	_HC_SOCKET
+HC_TERMINAL_ID	_HC_TERMINAL_ID
+HC_TERMINAL_SOCKET	_HC_TERMINAL_SOCKET
+HCA_SHELL	_HCA_SHELL

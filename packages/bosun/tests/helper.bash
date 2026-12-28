@@ -64,7 +64,7 @@ bosun_guard() {
 # The app and its Ruby and bundle: APP, RUBY, BUNDLE (skips when there are none)
 bosun_app() {
   PKG=$(cd -P "$BATS_TEST_DIRNAME/.." && pwd -P)
-  APP="$PKG/home/.local/lib/bosun"
+  APP="$PKG/home/.local/lib/anfs/tools/bosun"
   _bosun_ruby || skip "no Homebrew Ruby (brew install ruby, or _BOSUN_RUBY)"
   BUNDLE="${BOSUN_TEST_BUNDLE:-$_BOSUN_REAL_DATA/bosun/bundle}"
   BUNDLE_GEMFILE="$APP/Gemfile" BUNDLE_PATH="$BUNDLE" BUNDLE_APP_CONFIG="$BUNDLE/.bundle" \
@@ -106,10 +106,10 @@ bosun_setup() {
   export ANFS_LIB="$HOME/.local/lib/anfs"
   ln -s "$WSM" "$HOME/.local/bin/wsm"
   ln -s "$AGM" "$HOME/.local/bin/agm"
-  ln -s "$CORE/packages/agm/home/.local/lib/agm" "$HOME/.local/lib/agm"
+  ln -s "$CORE/packages/agm/home/.local/lib/anfs/tools/agm" "$HOME/.local/lib/anfs/tools/agm"
   ln -s "$CORE/packages/agm/home/.config/anfs/tools/agm/agm.env" "$XDG_CONFIG_HOME/anfs/tools/agm/agm.env"
   ln -s "$PKG/home/.local/bin/bosun" "$HOME/.local/bin/bosun"
-  ln -s "$APP" "$HOME/.local/lib/bosun"
+  ln -s "$APP" "$HOME/.local/lib/anfs/tools/bosun"
   ln -s "$PKG/home/.local/lib/agm.d/bosun" "$HOME/.local/lib/agm.d/bosun"
   ln -s "$PKG/home/.config/anfs/tools/bosun/bosun.env" "$XDG_CONFIG_HOME/anfs/tools/bosun/bosun.env"
   # the system's tools, linked in; the fakes that must never be reached

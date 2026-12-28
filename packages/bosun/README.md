@@ -42,7 +42,7 @@ source; with no bundle that has the test gems, the tests skip.
 
 ## The app (Ruby)
 
-`~/.local/lib/bosun` (this package's `home/.local/lib/bosun`) is bosun itself: a coding agent in
+`~/.local/lib/anfs/tools/bosun` (this package's `home/.local/lib/anfs/tools/bosun`) is bosun itself: a coding agent in
 plain Ruby on the official `anthropic` gem, grown from the DIY harness spike
 (`cnfs/partitia/spikes/harness/diy`). It runs at a terminal (the REPL) or headless, where agm can
 run it as a space's coordinator.
@@ -156,7 +156,7 @@ Nothing is written in the workspace but what the tools write. Each workspace's s
 ### Running the tests
 
 ```sh
-cd packages/bosun/home/.local/lib/bosun        # in a source checkout
+cd packages/bosun/home/.local/lib/anfs/tools/bosun        # in a source checkout
 export BUNDLE_PATH=~/.cache/bosun-dev/bundle   # a bundle of your own, with the test and
 bundle install                                 # development groups (BOSUN_TEST_BUNDLE for bats)
 bundle exec rake test     # Minitest: test/**/*_test.rb

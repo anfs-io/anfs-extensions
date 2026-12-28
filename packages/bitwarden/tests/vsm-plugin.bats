@@ -105,7 +105,7 @@ EOF
   run "$VSM" item ls rj-dev
   [[ "$output" == *"account ACC1ROTEOH is locked: bitwarden unlock --profile ACC1ROTEOH"* ]]
   # what `bitwarden unlock` keeps: the keychain's entry and the record beside it
-  source "$BW_PKG/home/.local/lib/bitwarden/session.sh"
+  source "$BW_PKG/home/.local/lib/anfs/tools/bitwarden/session.sh"
   export _BITWARDEN_TEST_BOOT_ID=boot1
   printf 'sess-KEPT' | bitwarden_kc_set BW_SESSION
   bitwarden_state_write ACC1ROTEOH $(( $(date +%s) + 3600 ))
@@ -219,7 +219,7 @@ cache_ttl = "8h"' ]
   bw_files
   run "$VSM" account ls
   [ "$status" -eq 0 ]
-  source "$BW_PKG/home/.local/lib/bitwarden/session.sh"
+  source "$BW_PKG/home/.local/lib/anfs/tools/bitwarden/session.sh"
   bitwarden_fnox_import
   mkdir -p "$XDG_CONFIG_HOME/fnox" "$HOME/work"
   printf '# no daemon in a test\n' > "$XDG_CONFIG_HOME/fnox/config.toml"
@@ -308,6 +308,6 @@ OTHER = { provider = "roteoh-rj-ops", value = "Anthropic/password" }' ]
 
 @test "no jq in the plugin, its library or its test stub: bw's JSON is read with yq" {
   run bash -c 'grep -nwE jq "$@" | grep -vE "^[^:]+:[0-9]+:[[:space:]]*#"' _ "$PLUGIN" \
-    "$BW_PKG/home/.local/lib/bitwarden/session.sh" "$BATS_TEST_DIRNAME/vsm-plugin.bash"
+    "$BW_PKG/home/.local/lib/anfs/tools/bitwarden/session.sh" "$BATS_TEST_DIRNAME/vsm-plugin.bash"
   [ -z "$output" ] || { echo "$output"; return 1; }
 }

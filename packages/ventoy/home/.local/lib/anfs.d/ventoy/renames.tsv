@@ -1,0 +1,8 @@
+# ventoy's renamed variables (anfs-5q0ek, pug): <old> TAB <new> a line, read by anfs migrate and
+# anfs validate beside core's (lib/anfs/renames.tsv, its format).
+VENTOY_ARCH	ANFS_VENTOY_ARCH
+VENTOY_DISK	ANFS_VENTOY_DISK
+VENTOY_HOME	ANFS_VENTOY_DIR
+VENTOY_IMAGE_SIZE	ANFS_VENTOY_IMAGE_SIZE
+VENTOY_REL	_VENTOY_REL
+VENTOY_REMOUNT_WAIT	ANFS_VENTOY_REMOUNT_WAIT

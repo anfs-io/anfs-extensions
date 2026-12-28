@@ -3,10 +3,10 @@ author: rjayroach
 description: "Infrastructure from blueprints: targets, deployments, plan and apply (OpenTofu)"
 categories: [pdt]
 # pim, the Personal Infrastructure Manager (anfs-mnbg, anfs-w6lbp). OpenTofu is its software: run
-# through mise (a core component), pinned (lib/pim/tofu.sh's PIM_PIN_TOFU, cim's pin), as cim runs
+# through mise (a core component), pinned (lib/anfs/tools/pim/tofu.sh's PIM_PIN_TOFU, cim's pin), as cim runs
 # it; nothing is installed by hand. wsm finds the deployments in the spaces' repositories.
-# ~/.local/lib/pim is one link: the library.
-links: [.local/lib/pim/]
+# ~/.local/lib/anfs/tools/pim is one link: the library.
+links: [.local/lib/anfs/tools/pim/, .local/lib/anfs.d/pim/]
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: common

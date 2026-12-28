@@ -19,7 +19,7 @@ _bitwarden_pkg() {
   # shellcheck source=/dev/null
   source "$core/service.sh"
   # shellcheck source=/dev/null
-  source "$here/home/.local/lib/bitwarden/session.sh"
+  source "$here/home/.local/lib/anfs/tools/bitwarden/session.sh"
 }
 
 post_install() {

@@ -7,9 +7,9 @@ categories: [pde]
 depends:
   - core
   - fnox
-# ~/.local/lib/vsm is one link: vsm's libraries. Backends' plugins are their packages',
+# ~/.local/lib/anfs/tools/vsm is one link: vsm's libraries. Backends' plugins are their packages',
 # ~/.local/lib/vsm.d/<package>/ (anfs/1password's 1password)
-links: [.local/lib/vsm/]
+links: [.local/lib/anfs/tools/vsm/, .local/lib/anfs.d/vsm/]
 # anfs setup's step (install.sh): backends, picked from the packages the sources offer that
 # declare meta.vsm.backend (anfs/1password: 1password, anfs/bitwarden), and installed; their own
 # steps then join the walk (anfs/bitwarden's); vsm setup then reads the accounts

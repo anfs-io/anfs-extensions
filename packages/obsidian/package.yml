@@ -6,9 +6,9 @@ categories: [pde]
 depends:
   - wsm
 
-# ~/.local/lib/ovm is one link: the plugin pins (plugins.yml) and the vault skeleton (vault/) that
+# ~/.local/lib/anfs/tools/ovm is one link: the plugin pins (plugins.yml) and the vault skeleton (vault/) that
 # ovm init copies from
-links: [.local/lib/ovm/]
+links: [.local/lib/anfs/tools/ovm/, .local/lib/anfs.d/obsidian/]
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: agents-extensions

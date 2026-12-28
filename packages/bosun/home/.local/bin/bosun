@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # bosun — a coding agent on Claude, in Ruby (anfs/bosun; anfs-z4jh4): this launcher runs its app
-# (~/.local/lib/bosun) on Homebrew's Ruby (the package's brew: [ruby]) with its gems in a bundle of
+# (~/.local/lib/anfs/tools/bosun) on Homebrew's Ruby (the package's brew: [ruby]) with its gems in a bundle of
 # its own. No anfs tool: a harness's program (meta.scripts), as claude and pi are.
 #
 #   bosun [--root DIR] [--model M] [--toolset tasks] [--yolo] [--headless]   the agent
@@ -12,7 +12,7 @@
 # file's end. The API key comes from the environment (anfs/fnox wraps bosun with it), never a file.
 set -euo pipefail
 
-# this script's package, through its links (~/.local/bin/bosun, ~/.local/lib/bosun)
+# this script's package, through its links (~/.local/bin/bosun, ~/.local/lib/anfs/tools/bosun)
 _self() {
   local f="${BASH_SOURCE[0]}" d
   while [[ -L "$f" ]]; do
@@ -20,7 +20,7 @@ _self() {
     f="$(readlink "$f")"
     [[ "$f" == /* ]] || f="$d/$f"
   done
-  cd -P "$(dirname "$f")/../lib/bosun" && pwd
+  cd -P "$(dirname "$f")/../lib/anfs/tools/bosun" && pwd
 }
 APP="$(_self)"
 

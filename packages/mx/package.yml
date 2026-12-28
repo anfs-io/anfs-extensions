@@ -11,3 +11,4 @@ meta:
   # tmux's sessions and windows: mx keeps nothing of its own (the windows carry @mx_ options)
   kinds:
     - {name: tmux-sessions, class: state, noun: session}
+links: [.local/lib/anfs.d/mx/]

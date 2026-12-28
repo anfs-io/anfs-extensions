@@ -76,7 +76,7 @@ bitwarden_fnox_min() {
   local lib
   REPLY=""
   lib=$(cd -P -- "${BASH_SOURCE[0]%/*}" 2>/dev/null && pwd -P) || return 0
-  REPLY=$(yq -r '.meta.fnox.min // ""' "${lib%/home/.local/lib/bitwarden}/package.yml" 2>/dev/null) || REPLY=""
+  REPLY=$(yq -r '.meta.fnox.min // ""' "${lib%/home/.local/lib/anfs/tools/bitwarden}/package.yml" 2>/dev/null) || REPLY=""
 }
 
 # The fnox on PATH's version (`fnox 1.52.0`), into REPLY; empty: none, or it said no version

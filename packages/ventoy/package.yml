@@ -4,8 +4,8 @@ description: "Ventoy USB sticks of bootable ISOs, copied from the ISO store (ven
 categories: [utils]
 # the iso command over the ISO store its sticks are copied from (anfs/iso: iso pull; anfs-x11ls)
 depends: [iso]
-# ~/.local/lib/ventoy is one link: pins.yml, the Ventoy release the disk commands fetch
-links: [.local/lib/ventoy/]
+# ~/.local/lib/anfs/tools/ventoy is one link: pins.yml, the Ventoy release the disk commands fetch
+links: [.local/lib/anfs/tools/ventoy/, .local/lib/anfs.d/ventoy/]
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: common

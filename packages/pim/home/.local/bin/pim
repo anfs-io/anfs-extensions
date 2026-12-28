@@ -5,7 +5,7 @@
 # (targets/<name>/, a catalog kind) is a place and how to reach it; a deployment
 # (deployments/<name>.yml in a space's repository) is a blueprint applied to a target with values.
 # `pim deployment apply -n` writes each deployment's root module and tfvars and saves a plan;
-# `pim deployment apply` applies that plan as it is. The library is ~/.local/lib/pim (pim.sh's header lists its files).
+# `pim deployment apply` applies that plan as it is. The library is ~/.local/lib/anfs/tools/pim (pim.sh's header lists its files).
 set -euo pipefail
 # lib/anfs: ANFS_LIB when set, else the installed anfs's: <prefix>/lib/anfs beside the anfs on PATH,
 # <prefix>/bin/anfs, its links followed until one has it (core AGENTS.md, "Where the library is")
@@ -41,7 +41,7 @@ unset _lib
 # settings (~/.config/anfs/tools/pim/pim.env, then pim.local.env, the environment over both)
 anfs_tool_paths pim
 anfs_gitsrc_env
-ANFS_PIM_LIB_HOME="${ANFS_PIM_LIB_HOME:-$HOME/.local/lib/pim}"
+ANFS_PIM_LIB_HOME="${ANFS_PIM_LIB_HOME:-$HOME/.local/lib/anfs/tools/pim}"
 [[ -f "$ANFS_PIM_LIB_HOME/pim.sh" ]] || { echo "pim: its library is missing ($ANFS_PIM_LIB_HOME): ppm install anfs/pim" >&2; exit 69; }
 # shellcheck source=/dev/null
 source "$ANFS_PIM_LIB_HOME/pim.sh"
@@ -117,7 +117,7 @@ the question. Exit 1 when one was refused or failed." \
   --opt "-y --yes: Do not ask" \
   --example "pim deployment apply -n lgat/next/site lgat/next/www" \
   --example "pim deployment apply -y lgat/next/site" --changes
-# blueprint validate's help (the validate group's, cli_standard; the rules are lib/pim/validate.sh's)
+# blueprint validate's help (the validate group's, cli_standard; the rules are lib/anfs/tools/pim/validate.sh's)
 CLI_VALIDATE_HELP[blueprint]="Each implementation against its blueprint's contract
 
 Every implementation folder has a variable for each input of

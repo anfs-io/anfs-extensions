@@ -22,7 +22,7 @@
 #   hook stop          SessionEnd, and SubagentStop for a subagent: `agm hook run stop --json --dir
 #                      <cwd>`, its output dropped (neither event takes one). agm's stop is the
 #                      session's end: its notes in the jobs it worked in go (the person's job
-#                      sandbox is free at once: lib/agm/presence.sh), and the space's stop actions
+#                      sandbox is free at once: lib/anfs/tools/agm/presence.sh), and the space's stop actions
 #                      run
 #
 # Who acts, in every entry (agm's notes of the session in a job): the session, claude:<8 of its

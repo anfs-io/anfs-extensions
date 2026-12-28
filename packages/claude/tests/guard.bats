@@ -16,7 +16,7 @@ setup() {
   ln -s "$PKG/home/.local/lib/agm.d/claude" "$HOME/.local/lib/agm.d/claude"
   # agm, its library and settings: claude_setup links them (the messages line's agm); again here
   ln -sfn "$AGM" "$HOME/.local/bin/agm"
-  ln -sfn "$CORE/packages/agm/home/.local/lib/agm" "$HOME/.local/lib/agm"
+  ln -sfn "$CORE/packages/agm/home/.local/lib/anfs/tools/agm" "$HOME/.local/lib/anfs/tools/agm"
   ln -sfn "$CORE/packages/agm/home/.config/anfs/tools/agm/agm.env" "$HOME/.config/anfs/tools/agm/agm.env"
   GUARD="$HOME/.local/lib/agm.d/claude/hook"
   export GIT_CONFIG_GLOBAL="$BATS_TEST_TMPDIR/gitconfig" GIT_CONFIG_NOSYSTEM=1

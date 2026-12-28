@@ -56,7 +56,7 @@ setup() {
   mkdir -p "$XDG_STATE_HOME/anfs/kinds"
   printf '%s\n' "blueprints resource blueprint pim blueprint.yml package=anfs/pim" \
     "targets resource target pim target.yml package=anfs/pim" > "$XDG_STATE_HOME/anfs/kinds/declared"
-  export ANFS_PIM_LIB_HOME="$PKG/home/.local/lib/pim"
+  export ANFS_PIM_LIB_HOME="$PKG/home/.local/lib/anfs/tools/pim"
   [[ -z "${TEST_PIM_TOFU:-}" ]] || export _PIM_TOFU="$TEST_PIM_TOFU"
   # the organisations: lgat (the fixtures' targets), lab (the tests' blueprints and target, a
   # copy: a test changes it), anfs (this source, its blueprints)
