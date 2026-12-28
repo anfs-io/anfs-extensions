@@ -3,7 +3,7 @@
 #
 # Linked from the person's source (<source>/packages/vsm/home/.config/anfs/tools/vsm/). vaults.yml is a list
 # of maps; accounts.yml is a map, `accounts:` (the list) and `ignore:` (the backend ids of accounts
-# vsm init no longer offers), and read in its first form too, a plain list of accounts, which the
+# vsm setup no longer offers), and read in its first form too, a plain list of accounts, which the
 # next write turns into the map. A missing file is empty. Every key is checked on read: an unknown
 # key, a missing or malformed value, a duplicate, each an error naming the file and the line. A
 # vault naming an account accounts.yml does not have is a warning, and the vault's status is
@@ -370,7 +370,7 @@ vsm_accounts_default() {
     del(.accounts[] | select(.name != strenv(VSM_W_NAME)) | .default)' "$1"
 }
 
-# Ignore an account id (init offers it no more), or take it off the list (an empty list goes)
+# Ignore an account id (setup offers it no more), or take it off the list (an empty list goes)
 # Usage: vsm_accounts_ignore <file> <id>; vsm_accounts_unignore <file> <id>
 vsm_accounts_ignore() {
   vsm_accounts_upgrade "$1"

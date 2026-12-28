@@ -20,7 +20,7 @@ setup() {
 $(test_vault_keys ACC1ROTEOH rj-dev)
 EOF
   # the providers as init writes them, and everything committed
-  run "$VSM" init
+  run "$VSM" setup
   src_commit
   P="~/.local/state/fnox/imports.d/vsm.toml"
 }
@@ -31,7 +31,7 @@ EOF
   [ "$output" = "account roteoh	ok	signed in (roteoh.1password.com)
 account personal	ok	signed in (my.1password.com)
 vault rj-dev	ok	in roteoh" ]
-  run "$VSM" secret validate
+  run "$VSM" validate
   [ "$status" -eq 0 ]
   [ "$output" = "me/anfs	committed	ok	packages/vsm and packages/fnox committed" ]
   run "$VSM" installation validate
@@ -72,7 +72,7 @@ EOF
   rm "$f"
   run env -u ANFS_TABLE "$VSM" installation validate --json
   [ "$status" -eq 1 ]
-  [ "$(yq -p json -r '.[] | select(.rule == "providers") | .status + " " + .detail + " " + .fix' <<< "$output")" = "fail fnox's providers are missing vsm init" ]
+  [ "$(yq -p json -r '.[] | select(.rule == "providers") | .status + " " + .detail + " " + .fix' <<< "$output")" = "fail fnox's providers are missing vsm setup" ]
   [ ! -e "$f" ]
   run "$VSM" status
   [ "$status" -eq 0 ]
@@ -116,7 +116,7 @@ EOF
   [ "$(field 'account personal' 2)" = fail ]
   [[ "$(field 'account personal' 3)" == "not signed in"* ]]
   [ "$(field 'vault rj-ops' 2)" = fail ]
-  [[ "$(field 'vault rj-ops' 3)" == *"vsm vault create rj-ops"* ]]
+  [[ "$(field 'vault rj-ops' 3)" == *"vsm vault apply rj-ops"* ]]
   [ "$(field 'vault other' 2)" = fail ]
   [[ "$(field 'vault other' 3)" == *"account nosuch is not in accounts.yml"* ]]
   # unstamped is a warning only
@@ -127,20 +127,20 @@ EOF
   backend_vault ACC1ROTEOH rj-dev "by hand"
   run "$VSM" status
   [ "$(field 'vault rj-dev' 2)" = warn ]
-  [[ "$(field 'vault rj-dev' 3)" == *"vsm stamp rj-dev"* ]]
+  [[ "$(field 'vault rj-dev' 3)" == *"vsm vault stamp rj-dev"* ]]
 }
 
 @test "declarations not committed are a warning naming the files (--strict: exit 1)" {
-  run "$VSM" vault add rj-ops --purpose ops -y
-  run "$VSM" secret validate
+  run "$VSM" vault create rj-ops --purpose ops -y
+  run "$VSM" validate
   [ "$status" -eq 0 ]
   [ "$(vfield me/anfs committed 3)" = warn ]
   [[ "$(vfield me/anfs committed 4)" == *"packages/vsm/home/.config/anfs/tools/vsm/vaults.yml"* ]]
-  run "$VSM" secret validate --strict
+  run "$VSM" validate --strict
   [ "$status" -eq 1 ]
   mkdir -p "$SRC/packages/fnox"
   echo x > "$SRC/packages/fnox/new.toml"
-  run "$VSM" secret validate
+  run "$VSM" validate
   [[ "$(vfield me/anfs committed 4)" == *"packages/fnox/"* ]]
 }
 
@@ -154,7 +154,7 @@ GH_TOKEN = { provider = "$(test_prov roteoh rjayroach)", value = "$(test_ref rja
 GOOD = { provider = "$(test_prov roteoh rj-dev)", value = "$(test_ref rj-dev good)", env = "exec" }
 PLAIN = { provider = "plain", value = "plain-SECRET" }
 EOF
-  run "$VSM" secret validate -a
+  run "$VSM" validate -a
   [ "$status" -eq 0 ]
   [ "$(vfield GH_TOKEN vault.declared 3)" = warn ]
   [ "$(vfield GH_TOKEN vault.declared 4)" = "git.toml: in vault rjayroach, which vaults.yml does not declare" ]
@@ -163,12 +163,12 @@ EOF
   [[ "$output" != *plain-SECRET* ]]
   # static: no backend is asked (no account signed in changes nothing here)
   : > "$VSM_TEST_BACKEND/accounts.tsv"
-  run "$VSM" secret validate GH_TOKEN
+  run "$VSM" validate GH_TOKEN
   [ "$(vfield GH_TOKEN vault.declared 3)" = warn ]
   [[ "$output" != *committed* ]]
   # declared, it is clean
   rm "$XDG_CONFIG_HOME/fnox/git.toml"
-  run "$VSM" secret validate --strict
+  run "$VSM" validate --strict
   [ "$status" -eq 0 ]
 }
 
@@ -182,10 +182,10 @@ PROJ = { provider = "$(test_prov roteoh elsewhere)", value = "$(test_ref elsewhe
 LEAK = { provider = "$(test_prov roteoh Private)", value = "$(test_ref Private item)" }
 EOF
   cd "$HOME/proj/sub"
-  run "$VSM" secret validate
+  run "$VSM" validate
   [ "$status" -eq 0 ]
   [[ "$output" != *PROJ* ]]
-  run "$VSM" secret validate .
+  run "$VSM" validate .
   [ "$status" -eq 0 ]
   [ "$(vfield PROJ vault.declared 4)" = "~/proj/fnox.toml: in vault elsewhere, which vaults.yml does not declare" ]
   run "$VSM" installation validate .

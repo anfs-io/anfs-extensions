@@ -44,7 +44,7 @@ The values file has a standard name: one source per OS user holds it (a second o
 another OS user, with its own `~/.config`), so no source name is needed (anfs-dev
 `units/secrets.md`, decision 5). Two sources that both ship it (only while anfs is developed) are
 ppm's layering: the higher source's file is linked, and replaces the lower one's whole, names not
-merged (`tests/values.bats`). `vsm secret add` writes entries into it in the person's checkout,
+merged (`tests/values.bats`). `vsm secret create` writes entries into it in the person's checkout,
 changing nothing else in the file (anfs/vsm's README). It holds `[secrets]` only, every secret with `provider = "<account>"` (the account's
 provider, named after the account in vsm's `accounts.yml`) and `env = "exec"`, and no
 `[providers.*]`: the providers come from vsm's `imports.d/vsm.toml` (`tests/values.bats`). The

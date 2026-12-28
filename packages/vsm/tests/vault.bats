@@ -65,77 +65,78 @@ rj-new	missing	roteoh	$PT	user	dev" ]
 }
 
 # bats test_tags=vsm:stamp
-@test "vault add: the entry in the source's vaults.yml (comments kept), the vault made with its stamp" {
-  run "$VSM" vault add rj-dev --purpose dev -y
+@test "vault create: the entry in the source's vaults.yml (comments kept), the vault made with its stamp" {
+  run "$VSM" vault create rj-dev --purpose dev -y
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ADD     ~/.local/share/anfs/sources/me/anfs/packages/vsm/home/.config/anfs/tools/vsm/vaults.yml: rj-dev (account roteoh, user, dev)"* ]]
-  [[ "$output" == *"CREATE  vault rj-dev in roteoh ($PT), stamped 'anfs: user, dev'"* ]]
+  row "~/.local/share/anfs/sources/me/anfs/packages/vsm/home/.config/anfs/tools/vsm/vaults.yml" update done "declares rj-dev (account roteoh, user, dev)"
+  row "vault rj-dev" create done "in roteoh ($PT), stamped 'anfs: user, dev'"
   commit_said packages/vsm
   [ "$(backend_desc ACC1ROTEOH rj-dev)" = "anfs: user, dev" ]
   grep -q '^# my vaults' "$SRC_FILES/vaults.yml"
   [ "$(yq -r '.[] | [.name, .account, .kind, .purpose] | join(" ")' "$SRC_FILES/vaults.yml")" = "rj-dev roteoh user dev" ]
-  run "$VSM" vault add rj-ops --purpose ops -y
+  run "$VSM" vault create rj-ops --purpose ops -y
   [ "$(backend_desc ACC1ROTEOH rj-ops)" = "anfs: user, ops" ]
   run "$VSM" vault ls
   [ "$(field rj-dev 2)" = ok ]
   [ "$(field rj-ops 2)" = ok ]
   # declared twice: 73
-  run "$VSM" vault add rj-dev --purpose dev -y
+  run "$VSM" vault create rj-dev --purpose dev -y
   [ "$status" -eq 73 ]
 }
 
-@test "vault add: -n changes nothing; without a terminal it needs -y (77)" {
-  run "$VSM" vault add rj-dev --purpose dev -n
+@test "vault create: -n changes nothing; reversible, it asks nothing (anfs-gptfs Q15)" {
+  run "$VSM" vault create rj-dev --purpose dev -n
   [ "$status" -eq 0 ]
-  [[ "$output" == *"-n: nothing changed"* ]]
+  row "vault rj-dev" create plan
+  [[ "$output" == *"vault rj-dev: to declare; nothing is changed (-n)"* ]]
   [ "$(yq -r 'length' "$SRC_FILES/vaults.yml")" = 0 ]
   not backend_desc ACC1ROTEOH rj-dev
-  run "$VSM" vault add rj-dev --purpose dev
-  [ "$status" -eq 77 ]
-  [ "$(yq -r 'length' "$SRC_FILES/vaults.yml")" = 0 ]
+  run "$VSM" vault create rj-dev --purpose dev
+  [ "$status" -eq 0 ]
+  [ "$(yq -r 'length' "$SRC_FILES/vaults.yml")" = 1 ]
 }
 
 # bats test_tags=vsm:stamp
-@test "vault add: the rule, an account that cannot have remote identities, and -f" {
-  run "$VSM" vault add p-dev --purpose dev --account personal -y
+@test "vault create: the rule, an account that cannot have remote identities, and -f" {
+  run "$VSM" vault create p-dev --purpose dev --account personal -y
   [ "$status" -eq 1 ]
   [[ "$output" == *"account personal cannot have remote identities"* && "$output" == *"-f"* ]]
   [ "$(yq -r 'length' "$SRC_FILES/vaults.yml")" = 0 ]
-  run "$VSM" vault add p-dev --purpose dev --account personal -y -f
+  run "$VSM" vault create p-dev --purpose dev --account personal -y -f
   [ "$status" -eq 0 ]
   [ "$(yq -r '.[0].account' "$SRC_FILES/vaults.yml")" = personal ]
   [ "$(backend_desc ACC2PERSONAL p-dev)" = "anfs: user, dev" ]
 }
 
-@test "vault add: the account is --account, else VSM_ACCOUNT, else the default" {
+@test "vault create: the account is --account, else VSM_ACCOUNT, else the default" {
   yq -i '.[1].remote = true' "$SRC_FILES/accounts.yml"
-  VSM_ACCOUNT=personal run "$VSM" vault add a --purpose dev -y
+  VSM_ACCOUNT=personal run "$VSM" vault create a --purpose dev -y
   [ "$status" -eq 0 ]
   [ "$(yq -r '.[0].account' "$SRC_FILES/vaults.yml")" = personal ]
-  run "$VSM" vault add b --purpose dev -y
+  run "$VSM" vault create b --purpose dev -y
   [ "$(yq -r '.[1].account' "$SRC_FILES/vaults.yml")" = roteoh ]
-  run "$VSM" vault add c --purpose dev -y --account nosuch
+  run "$VSM" vault create c --purpose dev -y --account nosuch
   [ "$status" -eq 1 ]
   [[ "$output" == *"no account nosuch"* ]]
   # no default among several: --account is needed
   yq -i 'del(.[0].default)' "$SRC_FILES/accounts.yml"
-  run "$VSM" vault add d --purpose dev -y
+  run "$VSM" vault create d --purpose dev -y
   [ "$status" -eq 64 ]
   [[ "$output" == *"which account?"* ]]
 }
 
 # bats test_tags=vsm:stamp
-@test "vault add: a vault already in the backend is stamped, not made again" {
+@test "vault create: a vault already in the backend is stamped, not made again" {
   backend_vault ACC1ROTEOH rj-dev "made by hand"
-  run "$VSM" vault add rj-dev --purpose dev -y
+  run "$VSM" vault create rj-dev --purpose dev -y
   [ "$status" -eq 0 ]
-  [[ "$output" == *"STAMP   vault rj-dev, there already: 'anfs: user, dev'"* ]]
-  [[ "$output" != *"CREATE  vault"* ]]
+  row "vault rj-dev" update done "stamped 'anfs: user, dev'"
+  [[ "$output" != *"vault rj-dev"*" create "* ]]
   [ "$(backend_desc ACC1ROTEOH rj-dev)" = "anfs: user, dev" ]
 }
 
 # bats test_tags=vsm:stamp
-@test "vault create: a declared vault that is missing; 73 when it is there; 1 when undeclared" {
+@test "vault apply: a declared vault that is missing; nothing to do when it is there; 1 when undeclared" {
   vsm_file vaults.yml <<'EOF'
 # mine
 - name: rj-ops
@@ -143,22 +144,24 @@ rj-new	missing	roteoh	$PT	user	dev" ]
   kind: user
   purpose: ops
 EOF
-  run "$VSM" vault create rj-ops -n
+  run "$VSM" vault apply rj-ops -n
   [ "$status" -eq 0 ]
+  row "vault rj-ops" create plan "in roteoh ($PT), stamped 'anfs: user, ops'"
   not backend_desc ACC1ROTEOH rj-ops
-  run "$VSM" vault create rj-ops -y
+  run "$VSM" vault apply rj-ops -y
   [ "$status" -eq 0 ]
   [ "$(backend_desc ACC1ROTEOH rj-ops)" = "anfs: user, ops" ]
-  run "$VSM" vault create rj-ops -y
-  [ "$status" -eq 73 ]
-  [[ "$output" == *"already exists, stamped"* ]]
-  run "$VSM" vault create nosuch -y
+  run "$VSM" vault apply rj-ops
+  [ "$status" -eq 0 ]
+  row "vault rj-ops" keep done "in roteoh, stamped"
+  [[ "$output" == *"vault rj-ops: there already"* ]]
+  run "$VSM" vault apply nosuch -y
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vsm vault add nosuch"* ]]
+  [[ "$output" == *"vsm vault create nosuch"* ]]
 }
 
 # bats test_tags=vsm:stamp
-@test "stamp: one vault, or --all; a missing one is refused" {
+@test "vault stamp: one vault, or --all; a missing one is refused" {
   backend_vault ACC1ROTEOH rj-dev ""
   backend_vault ACC1ROTEOH rj-ops "old"
   vsm_file vaults.yml <<'EOF'
@@ -175,20 +178,23 @@ EOF
   kind: user
   purpose: ops
 EOF
-  run "$VSM" stamp rj-gone -y
+  run "$VSM" vault stamp rj-gone -y
   [ "$status" -eq 1 ]
-  [[ "$output" == *"vsm vault create rj-gone"* ]]
-  run "$VSM" stamp rj-dev -y
+  [[ "$output" == *"vsm vault apply rj-gone"* ]]
+  run "$VSM" vault stamp rj-dev -y
   [ "$status" -eq 0 ]
   [ "$(backend_desc ACC1ROTEOH rj-dev)" = "anfs: user, dev" ]
   [ "$(backend_desc ACC1ROTEOH rj-ops)" = old ]
-  run "$VSM" stamp --all -n
-  [[ "$output" == *"STAMP   vault rj-ops (roteoh): 'anfs: user, ops'"* ]]
+  run "$VSM" vault stamp --all -n
+  row "vault rj-ops" update plan "stamped 'anfs: user, ops' (roteoh)"
+  [[ "$output" == *"1 vault(s) to stamp; nothing is changed (-n)"* ]]
   [ "$(backend_desc ACC1ROTEOH rj-ops)" = old ]
-  run "$VSM" stamp --all -y
+  run "$VSM" vault stamp --all -y
   [ "$(backend_desc ACC1ROTEOH rj-ops)" = "anfs: user, ops" ]
-  run "$VSM" stamp --all -y
-  [[ "$output" == *"Every vault is stamped."* ]]
-  run "$VSM" stamp rj-dev
-  [[ "$output" == *"stamped already"* ]]
+  run "$VSM" vault stamp --all -y
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Every vault is stamped"* ]]
+  run "$VSM" vault stamp rj-dev
+  [ "$status" -eq 0 ]
+  row "vault rj-dev" keep done "stamped already"
 }

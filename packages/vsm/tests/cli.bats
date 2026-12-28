@@ -23,34 +23,34 @@ setup() { vsm_setup; }
   run "$VSM" help
   [ "$status" -eq 0 ]
   local c
-  for c in init account vault item secret stamp status config; do
+  for c in setup account vault item secret status config; do
     [[ "$output" == *"  $c"* ]] || { echo "no $c in: $output"; return 1; }
   done
   run "$VSM" vault
-  [[ "$output" == *"list, ls"* && "$output" == *"create"* && "$output" == *"add"* ]]
+  [[ "$output" == *"list, ls"* && "$output" == *"create"* && "$output" == *"apply"* && "$output" == *"import"* && "$output" == *"stamp"* ]]
 }
 
 @test "an unknown command or option is a usage error (64)" {
   run "$VSM" bogus
   [ "$status" -eq 64 ]
-  run "$VSM" vault add x --bogus
+  run "$VSM" vault create x --bogus
   [ "$status" -eq 64 ]
-  [[ "$output" == *"usage: vsm vault add"* ]]
+  [[ "$output" == *"usage: vsm vault create"* ]]
 }
 
-@test "vault add without --purpose, or with a wrong one or kind, is a usage error" {
+@test "vault create without --purpose, or with a wrong one or kind, is a usage error" {
   std_accounts
-  run "$VSM" vault add x
+  run "$VSM" vault create x
   [ "$status" -eq 64 ]
   [[ "$output" == *"--purpose is required"* ]]
-  run "$VSM" vault add x --purpose prod
+  run "$VSM" vault create x --purpose prod
   [ "$status" -eq 64 ]
-  run "$VSM" vault add x --purpose dev --kind space
+  run "$VSM" vault create x --purpose dev --kind space
   [ "$status" -eq 64 ]
   [[ "$output" == *"later"* ]]
-  run "$VSM" stamp
+  run "$VSM" vault stamp
   [ "$status" -eq 64 ]
-  run "$VSM" stamp x --all
+  run "$VSM" vault stamp x --all
   [ "$status" -eq 64 ]
 }
 
@@ -75,17 +75,17 @@ setup() { vsm_setup; }
   kind: user
   purpose: dev
 EOF
-  run "$VSM" __complete vault add x --account ""
+  run "$VSM" __complete vault create x --account ""
   [[ "$output" == *roteoh* && "$output" == *personal* ]]
-  run "$VSM" __complete vault create ""
+  run "$VSM" __complete vault apply ""
   [[ "$output" == *rj-dev* ]]
-  run "$VSM" __complete vault add x --purpose ""
+  run "$VSM" __complete vault create x --purpose ""
   [[ "$output" == *dev* && "$output" == *ops* ]]
   # accounts.yml's map form, as yq indents it
   printf 'accounts:\n  - name: mapped\n    type: fake\n    id: M1\n' > "$SRC_FILES/accounts.yml"
-  run "$VSM" __complete vault add x --account ""
+  run "$VSM" __complete vault create x --account ""
   [[ "$output" == *mapped* ]]
-  run "$VSM" __complete item add x --vault ""
+  run "$VSM" __complete item create x --vault ""
   [[ "$output" == *rj-dev* ]]
 }
 

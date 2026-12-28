@@ -200,7 +200,7 @@ test_prov() { printf '%s\n' "$1"; }
 # The field an item holds its value in when none is named; the category of backend_item's items
 TEST_FIELD=credential TEST_CATEGORY=API_CREDENTIAL
 
-# What vsm init says of an account of plan <plan>: every 1Password plan can have service accounts
+# What vsm setup says of an account of plan <plan>: every 1Password plan can have service accounts
 test_remote() {
   case "$1" in business) echo "remote true (BUSINESS)" ;; teams) echo "remote true (TEAM)" ;;
     individual) echo "remote true (INDIVIDUAL)" ;; families) echo "remote true (FAMILY)" ;; esac
@@ -223,6 +223,6 @@ test_change() { printf '%s -> %s\n' "$(test_ref "$1" "$3" "${4:-}")" "$(test_ref
 # Whether a move gives the item a new id; whether a reference into an undeclared vault is read
 TEST_MOVE_NEW_ID=true TEST_REF_UNDECLARED=true
 
-# The type's own keys of a declared vault, as vaults.yml lines (vsm vault record writes them):
+# The type's own keys of a declared vault, as vaults.yml lines (vsm vault import writes them):
 # test_vault_keys <account id> <vault>
 test_vault_keys() { :; }

@@ -40,13 +40,13 @@ done
 
 @test "every op call names the account, and runs without OP_SERVICE_ACCOUNT_TOKEN" {
   export OP_SERVICE_ACCOUNT_TOKEN=ops_SECRET_FORWARDED
-  run "$VSM" init -y --add roteoh,personal=ACC2PERSONAL --default roteoh
+  run "$VSM" setup -y --add roteoh,personal=ACC2PERSONAL --default roteoh
   [ "$status" -eq 0 ]
   vsm_link_files
   backend_vault ACC1ROTEOH by-hand "old"
-  run "$VSM" vault add rj-dev --purpose dev -y
+  run "$VSM" vault create rj-dev --purpose dev -y
   [ "$status" -eq 0 ]
-  run "$VSM" vault add by-hand --purpose ops -y
+  run "$VSM" vault create by-hand --purpose ops -y
   [ "$status" -eq 0 ]
   run "$VSM" vault ls
   run "$VSM" status
@@ -258,7 +258,7 @@ max_cache_ttl = "1d"' ]
   kind: user
   purpose: ops
 EOF
-  run bash -c 'printf "%s" "v-SECRET6" | "$1" item add OpenAI --vault rj-dev -y' _ "$VSM"
+  run bash -c 'printf "%s" "v-SECRET6" | "$1" item create OpenAI --vault rj-dev -y' _ "$VSM"
   [ "$status" -eq 0 ]
   [[ "$output" == *"op://rj-dev/OpenAI/credential"* ]]
   run "$VSM" item ls

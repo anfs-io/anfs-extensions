@@ -22,9 +22,9 @@ installed package records or declares it.
 directory declares what that directory needs; fnox resolves it through this same
 `op` CLI. There are no per-tool wrapper functions here.
 
-**Setting up your secrets is vsm's** (anfs/vsm): `vsm init` finds your 1Password accounts and
-makes each a fnox provider, `vsm vault add` declares and makes the vaults your working secrets
-live in, and `vsm secret add` writes a secret into your values file (`~/.config/fnox/secrets.toml`,
+**Setting up your secrets is vsm's** (anfs/vsm): `vsm setup` finds your 1Password accounts and
+makes each a fnox provider, `vsm vault create` declares and makes the vaults your working secrets
+live in, and `vsm secret create` writes a secret into your values file (`~/.config/fnox/secrets.toml`,
 anfs/fnox's README) from an item there, or makes the item first (its value never in argv). This package no longer has
 `anfs setup` steps; onboarding is being redesigned (anfs-dev's `units/onboarding.md`).
 
@@ -97,7 +97,7 @@ description, since 1Password cannot tag a vault; vsm's `vaults.yml` stays the au
 
 ## Setting up a scope
 
-**opm is deprecated for your own (user-scope) vaults**: `vsm vault add` makes those. opm stays,
+**opm is deprecated for your own (user-scope) vaults**: `vsm vault create` makes those. opm stays,
 unchanged, for the scopes it already manages (their service accounts and tokens), until vsm's
 spaces replace its scope lifecycle; then it goes.
 

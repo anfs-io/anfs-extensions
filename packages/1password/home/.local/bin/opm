@@ -544,7 +544,7 @@ token to remote hosts.")
   } > "$target"
   anfs_change "$(anfs_display "$target")" "$change" done "$detail"
   [[ -n "$OPM_ACCOUNT_ID" ]] ||
-    warn "$(anfs_display "$target") names no account: vsm has none (vsm init), so op uses the account signed in last"
+    warn "$(anfs_display "$target") names no account: vsm has none (vsm setup), so op uses the account signed in last"
   anfs_changes_end "Wrote $(anfs_display "$target")" "fnox config-files && fnox get OP_SERVICE_ACCOUNT_TOKEN >/dev/null && ssh <host>"
 }
 

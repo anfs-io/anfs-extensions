@@ -120,7 +120,7 @@ vsm_bitwarden_vault_create() {
   orgs=$(_vsm_bitwarden_bw "$id" list organizations | yq -p json -o yaml -r '(. // [])[] | .id') || return 1
   n=$(grep -c . <<< "$orgs" || true)
   if (( n != 1 )); then
-    echo "bitwarden: account $id has $n organizations (shared vaults); make shared folder $name in the web vault, then vsm vault add it" >&2
+    echo "bitwarden: account $id has $n organizations (shared vaults); make shared folder $name in the web vault, then vsm vault create it" >&2
     return 1
   fi
   org=$orgs

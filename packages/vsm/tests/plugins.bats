@@ -89,7 +89,7 @@ EOF
   run "$VSM" vault ls
   [ "$status" -eq 0 ]
   [ "$(field box 2)" = ok ]
-  run "$VSM" stamp box
+  run "$VSM" vault stamp box
   [ "$status" -eq 0 ]
   [[ "$output" == *"type plain has no stamp"* ]]
 }
@@ -111,7 +111,7 @@ EOF
   [ "$(field bw 2)" = "no plugin" ]
   run "$VSM" vault ls
   [ "$(field coll 2)" = "no plugin" ]
-  run "$VSM" vault create coll -y
+  run "$VSM" vault apply coll -y
   [ "$status" -eq 69 ]
 }
 
@@ -128,11 +128,11 @@ EOF
   kind: user
   purpose: ops
 EOF
-  run "$VSM" vault create coll -y
+  run "$VSM" vault apply coll -y
   [ "$status" -eq 69 ]
   [[ "$output" == *"no plugin for type keepass (its backend's package ships one)"* ]]
   export STUB_PPM_BACKEND_PKG=anfs/keepass
-  run "$VSM" vault create coll -y
+  run "$VSM" vault apply coll -y
   [ "$status" -eq 69 ]
   [[ "$output" == *"no plugin for type keepass: ppm install anfs/keepass"* ]]
   grep -q 'ppm list --all --meta vsm.backend --value=keepass' "$STUBLOG"

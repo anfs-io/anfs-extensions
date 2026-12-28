@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# vsm secret add|ls against the plugin under test: the person's values file, secrets.toml, in their
+# vsm secret create|ls against the plugin under test: the person's values file, secrets.toml, in their
 # source's layer of anfs/fnox (linked into ~/.config/fnox as ppm links it), written with the rest
 # of the file kept; the commands that get each name, from anfs/fnox's wraps file. A value is never
 # in an argument, the output or the plugin's argv.
@@ -55,7 +55,7 @@ no_secret_in() {
 
 # --- add ------------------------------------------------------------------------------------------
 
-@test "secret add --item: the line added to the [secrets] table, every other line kept, the inode too" {
+@test "secret create --item: the line added to the [secrets] table, every other line kept, the inode too" {
   values_file <<EOF
 # my secrets: header kept
 [secrets]
@@ -70,9 +70,9 @@ EOF
   src_commit
   local inode
   inode=$(ls -i "$VALUES" | awk '{print $1}')
-  run "$VSM" secret add ANTHROPIC_API_KEY --item Anthropic -y
+  run "$VSM" secret create ANTHROPIC_API_KEY --item Anthropic -y
   [ "$status" -eq 0 ]
-  [[ "$output" == *"ADD     ~/.local/share/anfs/sources/me/anfs/packages/fnox/home/.config/fnox/secrets.toml: ANTHROPIC_API_KEY = { provider = \"$(test_prov roteoh rj-dev)\", value = \"$(test_ref rj-dev Anthropic)\", env = \"exec\" }"* ]]
+  row "~/.local/share/anfs/sources/me/anfs/packages/fnox/home/.config/fnox/secrets.toml" update done "ANTHROPIC_API_KEY = { provider = \"$(test_prov roteoh rj-dev)\", value = \"$(test_ref rj-dev Anthropic)\", env = \"exec\" }"
   commit_said packages/fnox/home/.config/fnox/secrets.toml
   [[ "$output" != *"ppm install"* && "$output" != *"no installed package"* ]]
   [ "$(cat "$VALUES")" = "# my secrets: header kept
@@ -92,36 +92,36 @@ GH_TOKEN = { provider = \"$(test_prov roteoh rj-ops)\", value = \"$(test_ref rj-
   run "$VSM" item ls rj-dev
   [ "$(field Anthropic 7)" = "secrets.toml:ANTHROPIC_API_KEY" ]
   # validate: the source has it to commit
-  run "$VSM" secret validate
+  run "$VSM" validate
   [[ "$(vfield me/anfs committed 4)" == *"packages/fnox/home/.config/fnox/secrets.toml"* ]]
 }
 
-@test "secret add --for: <CMD>__NAME, the command upper-cased, other characters _; --field, an id" {
+@test "secret create --for: <CMD>__NAME, the command upper-cased, other characters _; --field, an id" {
   values_file <<'EOF'
 [secrets]
 EOF
-  run "$VSM" secret add NVIDIA_API_KEY --for opencode --item NVIDIA -y
+  run "$VSM" secret create NVIDIA_API_KEY --for opencode --item NVIDIA -y
   [ "$status" -eq 0 ]
   grep -qxF "OPENCODE__NVIDIA_API_KEY = { provider = \"$(test_prov roteoh rj-dev)\", value = \"$(test_ref rj-dev NVIDIA)\", env = \"exec\" }" "$VALUES"
   # a command no package declares NAME for: written, and warned
-  run "$VSM" secret add ANTHROPIC_API_KEY --for claude-code --item ID-ANT --vault rj-dev -y
+  run "$VSM" secret create ANTHROPIC_API_KEY --for claude-code --item ID-ANT --vault rj-dev -y
   [ "$status" -eq 0 ]
   [[ "$output" == *"no installed package declares ANTHROPIC_API_KEY for claude-code"*"nothing will get CLAUDE_CODE__ANTHROPIC_API_KEY"* ]]
   # named by its id, the reference uses its title
   grep -qxF "CLAUDE_CODE__ANTHROPIC_API_KEY = { provider = \"$(test_prov roteoh rj-dev)\", value = \"$(test_ref rj-dev Anthropic)\", env = \"exec\" }" "$VALUES"
-  run "$VSM" secret add GH_TOKEN --item github --field token -y
+  run "$VSM" secret create GH_TOKEN --item github --field token -y
   [ "$status" -eq 0 ]
   grep -qxF "GH_TOKEN = { provider = \"$(test_prov roteoh rj-dev)\", value = \"$(test_ref rj-dev github token)\", env = \"exec\" }" "$VALUES"
   # the file is TOML fnox reads, every entry there
   [ "$(yq -p toml -o yaml -r '.secrets | keys | join(" ")' "$VALUES")" = "OPENCODE__NVIDIA_API_KEY CLAUDE_CODE__ANTHROPIC_API_KEY GH_TOKEN" ]
 }
 
-@test "secret add: no values file yet, it is made with the fnox layer's package.yml; then ppm install" {
-  run "$VSM" secret add GH_TOKEN --item github --field token -y
+@test "secret create: no values file yet, it is made with the fnox layer's package.yml; then ppm install" {
+  run "$VSM" secret create GH_TOKEN --item github --field token -y
   [ "$status" -eq 0 ]
-  [[ "$output" == *"CREATE  ~/.local/share/anfs/sources/me/anfs/packages/fnox/package.yml"* ]]
+  row "~/.local/share/anfs/sources/me/anfs/packages/fnox/package.yml" create done
   commit_said packages/fnox/package.yml packages/fnox/home/.config/fnox/secrets.toml
-  [[ "$output" == *"Then link it: ppm install me/fnox"* ]]
+  [[ "$output" == *"next: ppm install me/fnox"* ]]
   [ "$(cat "$SRC/packages/fnox/package.yml")" = "version: 0.1.0
 author: me" ]
   [ "$(yq -p toml -o yaml -r '.secrets.GH_TOKEN.value' "$VALUES")" = "$(test_ref rj-dev github token)" ]
@@ -130,20 +130,20 @@ author: me" ]
   not grep -q '^ppm' "$STUBLOG"
 }
 
-@test "secret add --commit: the values file and the layer's package.yml committed in the source, nothing else" {
+@test "secret create --commit: the values file and the layer's package.yml committed in the source, nothing else" {
   [[ -f "$ANFS_LIB_REAL/commit.sh" ]] || skip "core before --commit (lib/anfs/commit.sh)"
   echo y > "$SRC/other"
   GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid \
-    run "$VSM" secret add GH_TOKEN --item github --field token -y --commit
+    run "$VSM" secret create GH_TOKEN --item github --field token -y --commit
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [[ "$output" == *"committed $(git -C "$SRC" rev-parse --short HEAD) in ~/.local/share/anfs/sources/me/anfs"* ]]
-  [ "$(git -C "$SRC" log -1 --format=%s)" = "vsm secret add GH_TOKEN" ]
+  [ "$(git -C "$SRC" log -1 --format=%s)" = "vsm create GH_TOKEN" ]
   [ "$(git -C "$SRC" show --name-only --format= HEAD | sort | tr '\n' ' ')" = \
     "packages/fnox/home/.config/fnox/secrets.toml packages/fnox/package.yml " ]
   [ "$(git -C "$SRC" status --porcelain -- other)" = "?? other" ]
 }
 
-@test "secret add: a name declared already in your files is 73; a project's is another scope" {
+@test "secret create: a name declared already in your files is 73; a project's is another scope" {
   values_file <<EOF
 [secrets]
 GH_TOKEN = { provider = "$(test_prov roteoh rj-dev)", value = "$(test_ref rj-dev github token)", env = "exec" }
@@ -154,10 +154,10 @@ PI__ANTHROPIC_API_KEY = { provider = "plain", value = "x" }
 EOF
   local before
   before=$(cat "$VALUES")
-  run "$VSM" secret add GH_TOKEN --item github --field token -y
+  run "$VSM" secret create GH_TOKEN --item github --field token -y
   [ "$status" -eq 73 ]
   [[ "$output" == *"GH_TOKEN is declared already, in secrets.toml"$'\n'"next: vsm secret ls"* ]]
-  run "$VSM" secret add ANTHROPIC_API_KEY --for pi --item Anthropic -y
+  run "$VSM" secret create ANTHROPIC_API_KEY --for pi --item Anthropic -y
   [ "$status" -eq 73 ]
   [[ "$output" == *"PI__ANTHROPIC_API_KEY is declared already, in other.toml"* ]]
   [ "$(cat "$VALUES")" = "$before" ]
@@ -165,90 +165,91 @@ EOF
   mkdir -p "$HOME/proj"
   printf '[secrets]\nNVIDIA_API_KEY = { provider = "plain", value = "x" }\n' > "$HOME/proj/fnox.toml"
   cd "$HOME/proj"
-  run "$VSM" secret add NVIDIA_API_KEY --item NVIDIA -y
+  run "$VSM" secret create NVIDIA_API_KEY --item NVIDIA -y
   [ "$status" -eq 0 ]
 }
 
-@test "secret add: refused for a bad name or command, an item not found, two of them, a field it lacks" {
+@test "secret create: refused for a bad name or command, an item not found, two of them, a field it lacks" {
   values_file <<'EOF'
 [secrets]
 EOF
-  run "$VSM" secret add lower_case --item github -y
+  run "$VSM" secret create lower_case --item github -y
   [ "$status" -eq 64 ]
-  run "$VSM" secret add PI__KEY --item github -y
+  run "$VSM" secret create PI__KEY --item github -y
   [ "$status" -eq 64 ]
   [[ "$output" == *"no __"* ]]
-  run "$VSM" secret add KEY --for 'a b' --item github -y
+  run "$VSM" secret create KEY --for 'a b' --item github -y
   [ "$status" -eq 64 ]
-  run "$VSM" secret add KEY --item nosuch -y
+  run "$VSM" secret create KEY --item nosuch -y
   [ "$status" -eq 1 ]
   [[ "$output" == *"no item nosuch in a declared vault"* ]]
-  run "$VSM" secret add KEY --item github --vault nosuch -y
+  run "$VSM" secret create KEY --item github --vault nosuch -y
   [ "$status" -eq 1 ]
   [[ "$output" == *"vault nosuch is not in vaults.yml"* ]]
   # the default field: the item has none of that name
-  run "$VSM" secret add GH_TOKEN --item github -y
+  run "$VSM" secret create GH_TOKEN --item github -y
   [ "$status" -eq 1 ]
   [[ "$output" == *"has no field $TEST_FIELD with a value (its fields: token): pass --field"* ]]
-  run "$VSM" secret add GH_TOKEN --item github --field nosuch -y
+  run "$VSM" secret create GH_TOKEN --item github --field nosuch -y
   [ "$status" -eq 1 ]
   # a title in two declared vaults: which, --vault says
   backend_item ACC1ROTEOH rj-ops ID-NV2 NVIDIA "$TEST_FIELD" other-SECRET9
-  run "$VSM" secret add NVIDIA_API_KEY --item NVIDIA -y
+  run "$VSM" secret create NVIDIA_API_KEY --item NVIDIA -y
   [ "$status" -eq 2 ]
   [[ "$output" == *"item NVIDIA is more than one: rj-dev (ID-NV), rj-ops (ID-NV2); pass --vault"* ]]
-  run "$VSM" secret add NVIDIA_API_KEY --item NVIDIA --vault rj-ops -y
+  run "$VSM" secret create NVIDIA_API_KEY --item NVIDIA --vault rj-ops -y
   [ "$status" -eq 0 ]
   grep -qF "value = \"$(test_ref rj-ops NVIDIA)\"" "$VALUES"
   # nothing else was written
   [ "$(yq -p toml -o yaml -r '.secrets | keys | join(" ")' "$VALUES")" = "NVIDIA_API_KEY" ]
 }
 
-@test "secret add without --item: a new item titled as the secret, the value from stdin, never shown" {
+@test "secret create without --item: a new item titled as the secret, the value from stdin, never shown" {
   values_file <<'EOF'
 [secrets]
 EOF
-  run bash -c 'printf "%s\n" "sk-SECRET9" | "$1" secret add OPENAI_API_KEY --vault rj-dev -y' _ "$VSM"
+  run bash -c 'printf "%s\n" "sk-SECRET9" | "$1" secret create OPENAI_API_KEY --vault rj-dev -y' _ "$VSM"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"CREATE  item OPENAI_API_KEY in vault rj-dev (roteoh, $PT): $(test_ref rj-dev OPENAI_API_KEY)"* ]]
-  [[ "$output" == *"Created item OPENAI_API_KEY in vault rj-dev"* ]]
+  row "item rj-dev/OPENAI_API_KEY" create plan "in roteoh ($PT): $(test_ref rj-dev OPENAI_API_KEY)"
+  row "item rj-dev/OPENAI_API_KEY" create done
   no_secret_in "$output"
   no_secret_in "$(plugin_argv)"
   no_secret_in "$(cat "$VALUES")"
   [ "$(backend_value ACC1ROTEOH rj-dev OPENAI_API_KEY)" = sk-SECRET9 ]
   grep -qxF "OPENAI_API_KEY = { provider = \"$(test_prov roteoh rj-dev)\", value = \"$(test_ref rj-dev OPENAI_API_KEY)\", env = \"exec\" }" "$VALUES"
   # --for: the item is titled as the per-command name
-  run bash -c 'printf "%s" "pi-SECRET9" | "$1" secret add OPENAI_API_KEY --for pi --vault rj-ops -y' _ "$VSM"
+  run bash -c 'printf "%s" "pi-SECRET9" | "$1" secret create OPENAI_API_KEY --for pi --vault rj-ops -y' _ "$VSM"
   [ "$status" -eq 0 ]
   [ "$(backend_value ACC1ROTEOH rj-ops PI__OPENAI_API_KEY)" = pi-SECRET9 ]
   grep -qF "PI__OPENAI_API_KEY = { provider = \"$(test_prov roteoh rj-ops)\", value = \"$(test_ref rj-ops PI__OPENAI_API_KEY)\"" "$VALUES"
 }
 
-@test "secret add without --item: --vault needed (64); a title there already (73); -n reads nothing; 77 without -y" {
+@test "secret create without --item: --vault needed (64); a title there already (73); -n reads nothing; 77 without -y" {
   values_file <<'EOF'
 [secrets]
 EOF
   backend_item ACC1ROTEOH rj-dev ID-X OPENAI_API_KEY "$TEST_FIELD" x-SECRET9
-  run bash -c 'printf x-SECRET9 | "$1" secret add NVIDIA_API_KEY -y' _ "$VSM"
+  run bash -c 'printf x-SECRET9 | "$1" secret create NVIDIA_API_KEY -y' _ "$VSM"
   [ "$status" -eq 64 ]
-  run bash -c 'printf x-SECRET9 | "$1" secret add OPENAI_API_KEY --vault rj-dev -y' _ "$VSM"
+  run bash -c 'printf x-SECRET9 | "$1" secret create OPENAI_API_KEY --vault rj-dev -y' _ "$VSM"
   [ "$status" -eq 73 ]
-  [[ "$output" == *"vsm secret add OPENAI_API_KEY --item OPENAI_API_KEY --vault rj-dev"* ]]
-  run bash -c 'printf x-SECRET9 | "$1" secret add NVIDIA_API_KEY --for pi --vault rj-ops -n' _ "$VSM"
+  [[ "$output" == *"vsm secret create OPENAI_API_KEY --item OPENAI_API_KEY --vault rj-dev"* ]]
+  run bash -c 'printf x-SECRET9 | "$1" secret create NVIDIA_API_KEY --for pi --vault rj-ops -n' _ "$VSM"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"-n: nothing changed"* ]]
+  row "item rj-ops/PI__NVIDIA_API_KEY" create plan
+  [[ "$output" == *"secret PI__NVIDIA_API_KEY: to declare; nothing is changed (-n)"* ]]
   not backend_value ACC1ROTEOH rj-ops PI__NVIDIA_API_KEY
-  run bash -c 'printf x-SECRET9 | "$1" secret add NVIDIA_API_KEY --for pi --vault rj-ops' _ "$VSM"
+  run bash -c 'printf x-SECRET9 | "$1" secret create NVIDIA_API_KEY --for pi --vault rj-ops' _ "$VSM"
   [ "$status" -eq 77 ]
   not backend_value ACC1ROTEOH rj-ops PI__NVIDIA_API_KEY
   [ "$(cat "$VALUES")" = "[secrets]" ]
 }
 
-@test "secret add at a terminal: asked twice, hidden; --trace shows no value" {
+@test "secret create at a terminal: asked twice, hidden; --trace shows no value" {
   values_file <<'EOF'
 [secrets]
 EOF
-  ANFS_TEST_TERMINAL=1 run "$VSM" secret add OPENAI_API_KEY --vault rj-dev -y <<'EOF'
+  ANFS_TEST_TERMINAL=1 run "$VSM" secret create OPENAI_API_KEY --vault rj-dev -y <<'EOF'
 t-SECRET9
 t-SECRET9
 EOF
@@ -256,28 +257,28 @@ EOF
   [[ "$output" == *"Value for OPENAI_API_KEY (hidden):"* && "$output" == *"Again:"* ]]
   no_secret_in "$output"
   [ "$(backend_value ACC1ROTEOH rj-dev OPENAI_API_KEY)" = t-SECRET9 ]
-  run bash -c 'printf "%s" "tr-SECRET9" | "$1" --trace secret add NVIDIA_API_KEY --for pi --vault rj-dev -y' _ "$VSM"
+  run bash -c 'printf "%s" "tr-SECRET9" | "$1" --trace secret create NVIDIA_API_KEY --for pi --vault rj-dev -y' _ "$VSM"
   [ "$status" -eq 0 ]
   [[ "$output" == *"+ "* ]]
   no_secret_in "$output"
 }
 
-@test "secret add: warns when no installed package declares the name; none when one does" {
+@test "secret create: warns when no installed package declares the name; none when one does" {
   values_file <<'EOF'
 [secrets]
 EOF
-  run "$VSM" secret add TERRAFORM_TOKEN --item github --field token -y
+  run "$VSM" secret create TERRAFORM_TOKEN --item github --field token -y
   [ "$status" -eq 0 ]
   [[ "$output" == *"no installed package declares TERRAFORM_TOKEN for any command (~/.local/state/fnox/wraps): nothing will get it"* ]]
-  run "$VSM" secret add NVIDIA_API_KEY --item NVIDIA -y
+  run "$VSM" secret create NVIDIA_API_KEY --item NVIDIA -y
   [[ "$output" != *"no installed package"* ]]
   # no wraps file at all: every name is warned of
   rm "$XDG_STATE_HOME/fnox/wraps"
-  run "$VSM" secret add ANTHROPIC_API_KEY --item Anthropic -y
+  run "$VSM" secret create ANTHROPIC_API_KEY --item Anthropic -y
   [[ "$output" == *"no installed package declares ANTHROPIC_API_KEY for any command"* ]]
 }
 
-@test "secret add: a file the change would break is left alone (the real fnox reads it first)" {
+@test "secret create: a file the change would break is left alone (the real fnox reads it first)" {
   fnox_on_path
   # dotted keys under secrets, and no [secrets] table: a [secrets] table appended would redefine it
   values_file <<EOF
@@ -285,7 +286,7 @@ secrets.GH_TOKEN = { provider = "$(test_prov roteoh rj-dev)", value = "$(test_re
 EOF
   local before
   before=$(cat "$VALUES")
-  run "$VSM" secret add NVIDIA_API_KEY --item NVIDIA -y
+  run "$VSM" secret create NVIDIA_API_KEY --item NVIDIA -y
   [ "$status" -eq 1 ]
   [[ "$output" == *"nothing done: add NVIDIA_API_KEY to"*"by hand"* ]]
   [ "$(cat "$VALUES")" = "$before" ]
@@ -361,7 +362,7 @@ ANTHROPIC_API_KEY	missing	~/proj/fnox.toml	rj-ops/Anthropic	opencode pi" ]
 }
 
 # bats test_tags=vsm:private-by-kind
-@test "secret add: never into a vault working secrets must not be in, declared or not" {
+@test "secret create: never into a vault working secrets must not be in, declared or not" {
   values_file <<'EOF'
 [secrets]
 EOF
@@ -373,10 +374,10 @@ EOF
   kind: user
   purpose: dev
 EOF
-  run "$VSM" secret add AVANTE_ANTHROPIC_API_KEY --item avante -y
+  run "$VSM" secret create AVANTE_ANTHROPIC_API_KEY --item avante -y
   [ "$status" -eq 1 ]
   [[ "$output" == *"vault Private is one working secrets must not be in"*"(vsm item mv avante --to <vault>)"* ]]
-  run bash -c 'printf x-SECRET9 | "$1" secret add NEW_KEY --vault Private -y' _ "$VSM"
+  run bash -c 'printf x-SECRET9 | "$1" secret create NEW_KEY --vault Private -y' _ "$VSM"
   [ "$status" -eq 1 ]
   not backend_value ACC1ROTEOH Private NEW_KEY
   [ "$(cat "$VALUES")" = "[secrets]" ]

@@ -178,7 +178,7 @@ test_prov() { local s="${2,,}"; printf '%s-%s\n' "$1" "${s//[^a-z0-9_-]/-}"; }
 # The field an item holds its value in when none is named; the category of backend_item's items
 TEST_FIELD=password TEST_CATEGORY=login
 
-# What vsm init says of an account: every Bitwarden account can have a personal API key
+# What vsm setup says of an account: every Bitwarden account can have a personal API key
 test_remote() { echo "remote true (API key)"; }
 
 # provider_lines <id> [cache_ttl] [max_cache_ttl] [vault]: the plugin's lines for a vault
@@ -208,6 +208,6 @@ TEST_MOVE_NEW_ID=false TEST_REF_UNDECLARED=false
 # bitwarden's own)
 PLUGIN_SKIP_TAGS='!vsm:account-provider,!vsm:stamp,!vsm:private-by-kind,!vsm:ref-by-any-provider,!vsm:ref-undeclared'
 
-# The type's own keys of a declared vault, as vaults.yml lines (vsm vault record writes them):
+# The type's own keys of a declared vault, as vaults.yml lines (vsm vault import writes them):
 # test_vault_keys <account id> <vault>
 test_vault_keys() { printf '  collection: C-%s\n' "$2"; }

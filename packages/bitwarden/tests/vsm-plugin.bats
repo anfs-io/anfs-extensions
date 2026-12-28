@@ -74,7 +74,7 @@ EOF
 
 @test "every bw call has --nointeraction, the session in its environment and never in argv, the profile by directory" {
   bw_files
-  run bash -c 'printf "%s" "v-SECRET6" | "$1" item add OpenAI --vault rj-dev -y' _ "$VSM"
+  run bash -c 'printf "%s" "v-SECRET6" | "$1" item create OpenAI --vault rj-dev -y' _ "$VSM"
   [ "$status" -eq 0 ]
   run "$VSM" item ls
   [ "$status" -eq 0 ]
@@ -160,11 +160,12 @@ ACC2PERSONAL	my.1password.com	me@personal.example	true" ]
   [ "$output" = $'rj dev\t' ]
 }
 
-@test "vault add: made, its collection recorded in vaults.yml (comments kept); vault record finds one made by hand" {
+@test "vault create: made, its collection recorded in vaults.yml (comments kept); vault import finds one made by hand" {
   bw_files
-  run "$VSM" vault add rj-new --purpose dev -y
+  run "$VSM" vault create rj-new --purpose dev -y
   [ "$status" -eq 0 ]
-  [[ "$output" == *"RECORD  its bitwarden keys in vaults.yml"* ]]
+  row "vault rj-new" update plan "its bitwarden keys in vaults.yml"
+  row "vault rj-new" update done "its collection in"
   [ "$(yq -r '.[] | select(.name == "rj-new") | .collection' "$SRC_FILES/vaults.yml")" = C-rj-new ]
   head -1 "$SRC_FILES/vaults.yml" | grep -qx '# my vaults'
   # a provider for it at once
@@ -178,8 +179,8 @@ ACC2PERSONAL	my.1password.com	me@personal.example	true" ]
   purpose: ops
 EOF
   run "$VSM" status
-  [[ "$output" == *"vsm vault record by-hand"* ]]
-  run "$VSM" vault record by-hand -y
+  [[ "$output" == *"vsm vault import by-hand"* ]]
+  run "$VSM" vault import by-hand -y
   [ "$status" -eq 0 ]
   [ "$(yq -r '.[] | select(.name == "by-hand") | .collection' "$SRC_FILES/vaults.yml")" = C-by-hand ]
   grep -q '^\[providers.roteoh-by-hand\]$' "$XDG_STATE_HOME/fnox/imports.d/vsm.toml"
@@ -299,7 +300,7 @@ EOF
   src_commit
   run "$VSM" item mv Anthropic --to rj-ops -y
   [ "$status" -eq 0 ]
-  [[ "$output" == *"REWRITE pi.toml: ANTHROPIC_API_KEY  roteoh-rj-dev: Anthropic/password -> roteoh-rj-ops: Anthropic/password"* ]]
+  row pi.toml update plan "ANTHROPIC_API_KEY  roteoh-rj-dev: Anthropic/password -> roteoh-rj-ops: Anthropic/password"
   [ "$(cat "$SRC/packages/pi/home/.config/fnox/pi.toml")" = '[secrets]
 ANTHROPIC_API_KEY = { provider = "roteoh-rj-ops", value = "Anthropic/password", env = "exec" }
 OTHER = { provider = "roteoh-rj-ops", value = "Anthropic/password" }' ]

@@ -333,7 +333,7 @@ order() { awk -F'\t' 'NF >= 3 && $3 ~ /^(ok|todo|optional|skip|n\/a)$/ { printf 
   [[ "$output" != *"1) anfs/"* ]]
   grep -qx "install --by manual anfs/1password" "$PPMLOG"
   [ "$(state backend)" = ok ]
-  [[ "$(col backend 4)" == "1password (next: vsm init, your accounts)" ]]
+  [[ "$(col backend 4)" == "1password (next: vsm setup, your accounts)" ]]
   : > "$PPMLOG"
   onboard -y backend
   [ "$(state backend)" = ok ]

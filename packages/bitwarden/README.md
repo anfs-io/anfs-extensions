@@ -14,9 +14,9 @@ anfs-dev's units/vsm/05-bitwarden ("Decided" 1 to 7).
 ppm install bitwarden
 bitwarden login you@example.com     # bw asks your master password and 2FA; unlocked after
 bitwarden status                    # unlocked, until when
-vsm init                            # the login is an account (its profile, default)
-vsm vault add you-dev --purpose dev # a shared folder, its collection id recorded in vaults.yml
-vsm secret add OPENAI_API_KEY --vault you-dev   # the value from stdin or asked hidden
+vsm setup                            # the login is an account (its profile, default)
+vsm vault create you-dev --purpose dev # a shared folder, its collection id recorded in vaults.yml
+vsm secret create OPENAI_API_KEY --vault you-dev   # the value from stdin or asked hidden
 bitwarden lock                      # when done; else it ends at its timeout, logout or restart
 ```
 
@@ -74,10 +74,10 @@ A vault is a **shared folder**: an organization's collection, in bw's words. fno
 reference names no vault (`<item>[/<field>]`, the field `password` by default), its provider does
 (`collection = "<id>"`), so the plugin says `vault_provider`: vsm writes one provider per declared
 vault, `[providers.<account>-<vault>]`, and `vaults.yml` keeps the vault's `collection`
-(`vsm vault add` records it; `vsm vault record <vault>` for one made in the web vault). "My vault"
+(`vsm vault create` records it; `vsm vault import <vault>` for one made in the web vault). "My vault"
 (the items in no organization) is the person's own: working secrets are never put there.
 
-`vsm vault create` makes the collection in the account's one organization, its maker a member who
+`vsm vault apply` makes the collection in the account's one organization, its maker a member who
 manages it; with no organization or several it says to make it in the web vault. `vsm item mv`
 moves an item between two shared folders of one organization (`bw edit item-collections`; its id
 stays) and rewrites the secrets' provider. bw has no description for a collection: no stamp.

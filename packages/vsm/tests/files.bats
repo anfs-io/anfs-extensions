@@ -13,7 +13,7 @@ setup() {
 A="~/.config/anfs/tools/vsm/accounts.yml"
 V="~/.config/anfs/tools/vsm/vaults.yml"
 
-@test "no files: empty lists, and status and validate say to run init" {
+@test "no files: empty lists, and status and validate say to run setup" {
   run "$VSM" account ls
   [ "$status" -eq 0 ]
   [ -z "$output" ]
@@ -21,8 +21,8 @@ V="~/.config/anfs/tools/vsm/vaults.yml"
   [ "$status" -eq 0 ]
   run "$VSM" status
   [ "$(field accounts 2)" = warn ]
-  run env -u ANFS_TABLE "$VSM" secret validate --json
-  [ "$(yq -p json -r '.[] | select(.rule == "committed") | .status + " " + .fix' <<< "$output")" = "warn vsm init" ]
+  run env -u ANFS_TABLE "$VSM" validate --json
+  [ "$(yq -p json -r '.[] | select(.rule == "committed") | .status + " " + .fix' <<< "$output")" = "warn vsm setup" ]
 }
 
 @test "accounts.yml: an unknown key, a missing type, a missing id, each with its line" {
@@ -175,17 +175,17 @@ EOF
   rm "$XDG_CONFIG_HOME/anfs/tools/vsm/accounts.yml"
   cp "$SRC_FILES/accounts.yml" "$XDG_CONFIG_HOME/anfs/tools/vsm/accounts.yml"
   rm "$XDG_CONFIG_HOME/anfs/tools/vsm/vaults.yml"
-  run "$VSM" vault add rj-dev --purpose dev -y
+  run "$VSM" vault create rj-dev --purpose dev -y
   [ "$status" -eq 1 ]
   [[ "$output" == *"$A is not a link into a source"* ]]
-  run "$VSM" init -y
+  run "$VSM" setup -y
   [ "$status" -eq 1 ]
   # a link elsewhere is refused too
   rm "$XDG_CONFIG_HOME/anfs/tools/vsm/accounts.yml"
   mkdir -p "$HOME/elsewhere"
   cp "$SRC_FILES/accounts.yml" "$HOME/elsewhere/accounts.yml"
   ln -s "$HOME/elsewhere/accounts.yml" "$XDG_CONFIG_HOME/anfs/tools/vsm/accounts.yml"
-  run "$VSM" vault add rj-dev --purpose dev -y
+  run "$VSM" vault create rj-dev --purpose dev -y
   [ "$status" -eq 1 ]
   [[ "$output" == *"links to ~/elsewhere/accounts.yml, not into a source's packages/vsm/home/.config/anfs/tools/vsm/"* ]]
 }

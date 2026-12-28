@@ -158,13 +158,13 @@ EOF
 
 # --- add ------------------------------------------------------------------------------------------
 
-@test "item add: the value from stdin, never in argv or the output; the reference printed" {
-  run bash -c 'printf "%s\n" "new-SECRET9" | "$1" item add OpenAI --vault rj-dev -y' _ "$VSM"
+@test "item create: the value from stdin, never in argv or the output; the reference printed" {
+  run bash -c 'printf "%s\n" "new-SECRET9" | "$1" item create OpenAI --vault rj-dev -y' _ "$VSM"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"CREATE  item OpenAI in vault rj-dev (roteoh, $PT): $(test_ref rj-dev OpenAI)"* ]]
-  [[ "$output" == *"Its reference: $(test_ref rj-dev OpenAI)"* ]]
+  row "item rj-dev/OpenAI" create plan "in roteoh ($PT): $(test_ref rj-dev OpenAI)"
+  [[ "$output" == *"item rj-dev/OpenAI"*" done "*": $(test_ref rj-dev OpenAI)"* ]]
   [[ "$output" == *"provider = \"$(test_prov roteoh rj-dev)\", value = \"$(test_ref rj-dev OpenAI)\", env = \"exec\""* ]]
-  [[ "$output" == *"vsm secret add <NAME> --item OpenAI --vault rj-dev writes it"* ]]
+  [[ "$output" == *"vsm secret create <NAME> --item OpenAI --vault rj-dev writes it"* ]]
   no_secret_in "$output"
   no_secret_in "$(plugin_argv)"
   # it reached the backend, the final newline dropped
@@ -174,43 +174,44 @@ EOF
   [ "$(field OpenAI 5)" = "$TEST_FIELD" ]
 }
 
-@test "item add --field: the value in that field, and the reference names it" {
-  run bash -c 'printf "%s" "tok-SECRET9" | "$1" item add gh2 --vault rj-dev --field token -y' _ "$VSM"
+@test "item create --field: the value in that field, and the reference names it" {
+  run bash -c 'printf "%s" "tok-SECRET9" | "$1" item create gh2 --vault rj-dev --field token -y' _ "$VSM"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Its reference: $(test_ref rj-dev gh2 token)"* ]]
+  [[ "$output" == *"item rj-dev/gh2"*" done "*": $(test_ref rj-dev gh2 token)"* ]]
   [ "$(backend_value ACC1ROTEOH rj-dev gh2 token)" = tok-SECRET9 ]
 }
 
-@test "item add: refused without --vault, for an undeclared vault, a title there already, a / in it, no value" {
-  run bash -c 'printf x-SECRET9 | "$1" item add OpenAI -y' _ "$VSM"
+@test "item create: refused without --vault, for an undeclared vault, a title there already, a / in it, no value" {
+  run bash -c 'printf x-SECRET9 | "$1" item create OpenAI -y' _ "$VSM"
   [ "$status" -eq 64 ]
-  run bash -c 'printf x-SECRET9 | "$1" item add OpenAI --vault old -y' _ "$VSM"
+  run bash -c 'printf x-SECRET9 | "$1" item create OpenAI --vault old -y' _ "$VSM"
   [ "$status" -eq 1 ]
   [[ "$output" == *"vault old is not in vaults.yml"* ]]
-  run bash -c 'printf x-SECRET9 | "$1" item add Anthropic --vault rj-dev -y' _ "$VSM"
+  run bash -c 'printf x-SECRET9 | "$1" item create Anthropic --vault rj-dev -y' _ "$VSM"
   [ "$status" -eq 73 ]
   [[ "$output" == *"has an item titled Anthropic already"* ]]
-  run bash -c 'printf x-SECRET9 | "$1" item add a/b --vault rj-dev -y' _ "$VSM"
+  run bash -c 'printf x-SECRET9 | "$1" item create a/b --vault rj-dev -y' _ "$VSM"
   [ "$status" -eq 64 ]
-  run bash -c 'printf "" | "$1" item add Empty --vault rj-dev -y' _ "$VSM"
+  run bash -c 'printf "" | "$1" item create Empty --vault rj-dev -y' _ "$VSM"
   [ "$status" -eq 1 ]
   [[ "$output" == *"no value given; nothing done"* ]]
   not backend_value ACC1ROTEOH rj-dev Empty
   no_secret_in "$(plugin_argv)"
 }
 
-@test "item add: -n changes nothing and reads no value; without a terminal it needs -y (77)" {
-  run bash -c 'printf x-SECRET9 | "$1" item add OpenAI --vault rj-dev -n' _ "$VSM"
+@test "item create: -n changes nothing and reads no value; without a terminal it needs -y (77)" {
+  run bash -c 'printf x-SECRET9 | "$1" item create OpenAI --vault rj-dev -n' _ "$VSM"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"-n: nothing changed"* ]]
+  row "item rj-dev/OpenAI" create plan
+  [[ "$output" == *"item OpenAI: to make; nothing is changed (-n)"* ]]
   not backend_value ACC1ROTEOH rj-dev OpenAI
-  run bash -c 'printf x-SECRET9 | "$1" item add OpenAI --vault rj-dev' _ "$VSM"
+  run bash -c 'printf x-SECRET9 | "$1" item create OpenAI --vault rj-dev' _ "$VSM"
   [ "$status" -eq 77 ]
   not backend_value ACC1ROTEOH rj-dev OpenAI
 }
 
-@test "item add at a terminal: asked twice, hidden; two that differ: nothing done" {
-  ANFS_TEST_TERMINAL=1 run "$VSM" item add OpenAI --vault rj-dev -y <<'EOF'
+@test "item create at a terminal: asked twice, hidden; two that differ: nothing done" {
+  ANFS_TEST_TERMINAL=1 run "$VSM" item create OpenAI --vault rj-dev -y <<'EOF'
 t-SECRET9
 t-SECRET9
 EOF
@@ -218,7 +219,7 @@ EOF
   [[ "$output" == *"Value for OpenAI (hidden):"* && "$output" == *"Again:"* ]]
   no_secret_in "$output"
   [ "$(backend_value ACC1ROTEOH rj-dev OpenAI)" = t-SECRET9 ]
-  ANFS_TEST_TERMINAL=1 run "$VSM" item add Other --vault rj-dev -y <<'EOF'
+  ANFS_TEST_TERMINAL=1 run "$VSM" item create Other --vault rj-dev -y <<'EOF'
 a-SECRET9
 b-SECRET9
 EOF
@@ -227,8 +228,8 @@ EOF
   not backend_value ACC1ROTEOH rj-dev Other
 }
 
-@test "item add --trace: the value is not traced" {
-  run bash -c 'printf "%s" "tr-SECRET9" | "$1" --trace item add Traced --vault rj-dev -y' _ "$VSM"
+@test "item create --trace: the value is not traced" {
+  run bash -c 'printf "%s" "tr-SECRET9" | "$1" --trace item create Traced --vault rj-dev -y' _ "$VSM"
   [ "$status" -eq 0 ]
   [[ "$output" == *"+ "* ]]
   no_secret_in "$output"
@@ -247,11 +248,11 @@ EOF
   src_commit
   run "$VSM" item mv Anthropic --to rj-ops -n
   [ "$status" -eq 0 ]
-  [[ "$output" == *"MOVE    item Anthropic (ID-ANT): rj-dev -> rj-ops (roteoh, $PT)"* ]]
-  [[ "$output" == *"REWRITE pi.toml: ANTHROPIC_API_KEY  $(test_change rj-dev rj-ops Anthropic)"* ]]
-  [[ "$output" == *"REWRITE nvim.toml: AVANTE_ANTHROPIC_API_KEY  $(test_change rj-dev rj-ops ID-ANT '' '<new id>')"* ]]
-  [[ "$output" == *"BY HAND opencode.toml: ANTHROPIC_API_KEY  $(test_change rj-dev rj-ops Anthropic)"* ]]
-  [[ "$output" == *"-n: nothing changed"* ]]
+  row "item rj-dev/Anthropic" update plan "moved to rj-ops (roteoh, $PT), id ID-ANT"
+  row pi.toml update plan "ANTHROPIC_API_KEY  $(test_change rj-dev rj-ops Anthropic)"
+  row nvim.toml update plan "AVANTE_ANTHROPIC_API_KEY  $(test_change rj-dev rj-ops ID-ANT '' '<new id>')"
+  row opencode.toml skip plan "by hand: ANTHROPIC_API_KEY  $(test_change rj-dev rj-ops Anthropic)"
+  [[ "$output" == *"item Anthropic: to move; 2 reference(s); nothing is changed (-n)"* ]]
   [ "$(backend_items ACC1ROTEOH rj-dev | head -1)" = "ID-ANT Anthropic" ]
 
   run "$VSM" item mv Anthropic --to rj-ops -y
@@ -275,10 +276,10 @@ PLAIN = { provider = \"plain\", value = \"plain-SECRET4\" }" ]
   grep -qF "value = \"$(test_ref rj-ops "$newid")\"" "$SRC/packages/nvim/home/.config/fnox/nvim.toml"
   # still links: the source's file was written, not ~/.config's link replaced
   [ -L "$XDG_CONFIG_HOME/fnox/pi.toml" ]
-  [[ "$output" == *"Rewrote ~/.local/share/anfs/sources/me/anfs/packages/pi/home/.config/fnox/pi.toml"* ]]
+  row "~/.local/share/anfs/sources/me/anfs/packages/pi/home/.config/fnox/pi.toml" update done "its references rewritten"
   commit_said packages/nvim/home/.config/fnox/nvim.toml packages/pi/home/.config/fnox/pi.toml
-  [[ "$output" == *"rewrite by hand: opencode.toml: ANTHROPIC_API_KEY  $(test_change rj-dev rj-ops Anthropic)"* ]]
-  [[ "$output" == *"fnox daemon clear"* ]]
+  row opencode.toml skip done "rewrite by hand: ANTHROPIC_API_KEY  $(test_change rj-dev rj-ops Anthropic)"
+  [[ "$output" == *"next: fnox daemon clear"* ]]
   grep -qF "$(test_ref rj-dev Anthropic)" "$XDG_DATA_HOME/anfs/sources/anfs/extensions/packages/opencode/home/.config/fnox/opencode.toml"
   # and now ls agrees
   run "$VSM" item ls
@@ -296,7 +297,7 @@ PROJ_KEY = { provider = "$(test_prov roteoh rj-dev)", value = "$(test_ref rj-dev
 EOF
   run "$VSM" item mv github --to rj-ops --dir "$HOME/proj" -y
   [ "$status" -eq 0 ]
-  [[ "$output" == *"BY HAND ~/proj/fnox.toml: PROJ_KEY  $(test_change rj-dev rj-ops github token)"* ]]
+  row "~/proj/fnox.toml" skip plan "by hand: PROJ_KEY  $(test_change rj-dev rj-ops github token)"
   grep -qF "$(test_ref rj-dev github token)" "$HOME/proj/fnox.toml"
 }
 
@@ -304,7 +305,7 @@ EOF
   backend_item ACC1ROTEOH rj-ops ID-NV2 NVIDIA "$TEST_FIELD" other-SECRET9
   run "$VSM" item mv ID-GH --to rj-ops -y
   [ "$status" -eq 0 ]
-  [[ "$output" == *"(no fnox secret refers to it)"* ]]
+  [[ "$output" == *"item github: moved to rj-ops; no fnox secret refers to it"* ]]
   [[ "$output" != *"fnox daemon clear"* ]]
   backend_items ACC1ROTEOH rj-ops | grep -q ' github$'
   # to a vault vaults.yml does not declare: 1

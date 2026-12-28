@@ -12,7 +12,7 @@ depends:
 links: [.local/lib/vsm/]
 # anfs setup's step (install.sh): backends, picked from the packages the sources offer that
 # declare meta.vsm.backend (anfs/1password: 1password, anfs/bitwarden), and installed; their own
-# steps then join the walk (anfs/bitwarden's); vsm init then reads the accounts
+# steps then join the walk (anfs/bitwarden's); vsm setup then reads the accounts
 # What a question says is for a newcomer (core's skills/anfs-tool, "Onboarding text"): a
 # backend is shown by its package's title (1Password, Bitwarden), never its id
 onboard:
@@ -38,3 +38,11 @@ onboard:
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: fleet-extensions
+  # What vsm keeps (core AGENTS.md, "The kinds register"): its working data, rebuilt from the
+  # backends and the source's accounts.yml and vaults.yml; the first kind's noun is CLI_NOUN
+  # (vsm list is vsm secret list)
+  kinds:
+    - {name: secrets, class: state, noun: secret, tool: vsm}
+    - {name: secret-accounts, class: state, noun: account, tool: vsm}
+    - {name: secret-vaults, class: state, noun: vault, tool: vsm}
+    - {name: secret-items, class: state, noun: item, tool: vsm}

@@ -24,7 +24,7 @@ test_prov() { printf '%s\n' "$1"; }
 # the backend's items (backend_item's)
 TEST_FIELD=credential TEST_CATEGORY=API_CREDENTIAL
 
-# What vsm init says of an account of the backend's plan <plan> (backend_account's: business,
+# What vsm setup says of an account of the backend's plan <plan> (backend_account's: business,
 # teams, individual, families): remote true or false, and the plan as the plugin names it
 test_remote() {
   case "$1" in business|teams) printf 'remote true (%s)\n' "$1" ;; *) printf 'remote false (%s)\n' "$1" ;; esac
@@ -48,6 +48,6 @@ test_change() { printf '%s -> %s\n' "$(test_ref "$1" "$3" "${4:-}")" "$(test_ref
 # Whether a move gives the item a new id; whether a reference into an undeclared vault is read
 TEST_MOVE_NEW_ID=true TEST_REF_UNDECLARED=true
 
-# The type's own keys of a declared vault, as vaults.yml lines (vsm vault record writes them):
+# The type's own keys of a declared vault, as vaults.yml lines (vsm vault import writes them):
 # test_vault_keys <account id> <vault>
 test_vault_keys() { :; }

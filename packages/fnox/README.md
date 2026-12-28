@@ -26,7 +26,7 @@ each one to the command that needs it, when it runs. Your shell's environment ne
    ```
 
    `provider` is the account's provider: the account's name in vsm (below). The file has no
-   `[providers.*]` of its own. `env = "exec"` is what keeps it out of your shell. `vsm secret add
+   `[providers.*]` of its own. `env = "exec"` is what keeps it out of your shell. `vsm secret create
    GH_TOKEN --item github --field token` writes this line from an item in one of your vaults (or
    makes the item first: without `--item`, the value from a hidden prompt), and `vsm secret ls`
    lists what you have and which commands get each.
@@ -73,10 +73,10 @@ PI__ANTHROPIC_API_KEY    = { provider = "personal", value = "op://my-dev/Anthrop
 ```
 
 Only `[secrets]`: no `[providers.*]` (vsm's are the only ones), every secret on an account
-(`provider = "<account>"`) with `env = "exec"`. `vsm secret add` writes an entry (and only that:
+(`provider = "<account>"`) with `env = "exec"`. `vsm secret create` writes an entry (and only that:
 your comments and layout stay); or edit the file in your source. Either way, commit it; the next
 wrapped run sees the change (a new file: a new shell). `vsm secret ls` lists the secrets, the item
-each points at and the commands that get it; `vsm secret validate` checks that every vault is declared,
+each points at and the commands that get it; `vsm validate` checks that every vault is declared,
 and `vsm installation validate` that no reference points into a private vault.
 
 ## One tool's own value
@@ -90,7 +90,7 @@ ANTHROPIC_API_KEY = { provider = "personal", value = "op://<vault>/anthropic/key
 PI__ANTHROPIC_API_KEY = { provider = "personal", value = "op://<vault>/anthropic-pi/key", env = "exec" }
 ```
 
-`pi` then gets the second as `ANTHROPIC_API_KEY`, and every other tool the first. `vsm secret add
+`pi` then gets the second as `ANTHROPIC_API_KEY`, and every other tool the first. `vsm secret create
 ANTHROPIC_API_KEY --for pi --item anthropic-pi` writes that line; `vsm secret ls` shows which
 commands get each name. Characters other
 than letters and digits become `_`: `claude-code` reads `CLAUDE_CODE__ANTHROPIC_API_KEY`. Inside a
@@ -99,7 +99,7 @@ project whose `fnox.toml` declares `ANTHROPIC_API_KEY`, the project's wins, for 
 ## Providers from vsm
 
 With anfs/vsm, each of your accounts is a fnox provider of its own name (`personal`, `roteoh`),
-written by `vsm init` to `~/.local/state/fnox/imports.d/vsm.toml`, which the generated config
+written by `vsm setup` to `~/.local/state/fnox/imports.d/vsm.toml`, which the generated config
 imports after your values files. These are the only providers: a secret names its account,
 `provider = "personal"`.
 
@@ -121,7 +121,7 @@ A wrapped command fetches again, and may ask 1Password, when:
   cache on the config's content). That is accepted: once per project, then cached there;
 - a config file it loads changed (a values file edited, vsm's providers rewritten): every entry
   of that config is fetched again once;
-- vsm wrote its providers again (`vsm init`, `vsm config set`, or any vsm command finding them
+- vsm wrote its providers again (`vsm setup`, `vsm config set`, or any vsm command finding them
   stale: it says so);
 - the daemon exited (eight idle hours), or `fnox daemon stop`/`clear` ran.
 

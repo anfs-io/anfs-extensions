@@ -218,7 +218,7 @@ EOF
   run "$PROV" init lgat --yes
   [ "$status" -eq 0 ]
   not grep -q '^account' fnox.toml
-  [[ "$output" == *"names no account"*"vsm init"* ]]
+  [[ "$output" == *"names no account"*"vsm setup"* ]]
 }
 
 @test "init -n prints the plan and the same config" {

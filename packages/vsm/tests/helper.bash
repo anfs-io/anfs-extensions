@@ -261,3 +261,15 @@ field() {
   done <<< "$output"
   return 1
 }
+
+# A row of an action's plan or run (core's plan shape: THING CHANGE STATUS DETAIL), its detail
+# starting with <detail> when given. Usage: row <thing> <change> <status> [detail]
+row() {
+  local l
+  for l in "${lines[@]}"; do
+    [[ "$l" =~ ^"$1"[[:space:]]+"$2"[[:space:]]+"$3"([[:space:]]+(.*))?$ ]] || continue
+    [[ -z "${4:-}" || "${BASH_REMATCH[2]}" == "$4"* ]] && return 0
+  done
+  echo "no row: $* in:"$'\n'"$output" >&2
+  return 1
+}

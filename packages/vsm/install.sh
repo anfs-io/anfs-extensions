@@ -28,7 +28,7 @@ onboard_backend_detect() {
     return 1
   fi
   onboard_set vsm_backends "$types"
-  onboard_detail "$types (next: vsm init, your accounts)"
+  onboard_detail "$types (next: vsm setup, your accounts)"
 }
 
 onboard_backend() {

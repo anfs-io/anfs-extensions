@@ -57,8 +57,8 @@ handler needs no guard: without anfs/ssh the hook never runs.
    in the tree (anfs/fnox's AGENTS.md, Precedence 3). It names vsm's default account
    (`account = "<id>"`, from `vsm account ls --json`).
 8. **No onboarding steps.** This package declares no `onboard:` (removed in secrets/03, the
-   person's decision): your accounts, vaults and items are vsm's (`vsm init`, `vsm vault add`,
-   `vsm item add`), and onboarding is being redesigned (anfs-dev `units/onboarding.md`).
+   person's decision): your accounts, vaults and items are vsm's (`vsm setup`, `vsm vault create`,
+   `vsm item create`), and onboarding is being redesigned (anfs-dev `units/onboarding.md`).
 5. **The token never enters argv.** Not in the ssh command line (SendEnv carries
    it), not in `op item create` (piped as JSON on stdin). argv is world-readable
    via `ps`. The vsm plugin passes only names and stamps.
