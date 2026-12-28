@@ -39,10 +39,10 @@
 # hookSpecificOutput with hookEventName; PreToolUse's permissionDecision deny and its reason on
 # exit 0; additionalContext beside it. "allow" would skip the permission prompt: never sent.
 #
-# Cheap where it does nothing: no library is sourced; before-edit exits 0 before running agm
+# Cheap where it does nothing: only the bash floor is sourced (lib/anfs/bash.sh); before-edit exits 0 before running agm
 # unless agm's guard cache lists a repository (or there is none yet) and the path is in a git work
 # tree (a walk up for .git, no fork). No agm on PATH: nothing. The input is read with bash patterns
-# (no jq), under the bash `env bash` finds, macOS's 3.2 too. Bash commands are not inspected.
+# (no jq). Bash commands are not inspected.
 #
 # Every entry exits 0 whatever happens (a hook must not break the session): an EXIT trap turns any
 # other status into 0. It fails open: a deny is sent only on agm's deliberate decision (deny, with
@@ -53,6 +53,22 @@ trap 'exit 0' EXIT
 HOOK_ENTRY="${1:-}"
 case "$HOOK_ENTRY" in start|before-edit|stop) ;; *) exit 0 ;; esac
 [ ! -t 0 ] || exit 0
+
+# The bash floor first (core AGENTS.md, "The bash floor"): the harness starts this with the PATH
+# it has, which may find macOS's 3.2. The library as every tool finds it: ANFS_LIB when set, else
+# the installed anfs's (the one on PATH, else ~/.local/bin's, as agm is found below). None, or no
+# bash 5 (bash.sh's 69): nothing, as the trap makes every exit.
+_anfs_lib=${ANFS_LIB:-}
+if [ -z "$_anfs_lib" ]; then
+  _anfs_lib=$(command -v anfs 2>/dev/null) || _anfs_lib="$HOME/.local/bin/anfs"
+  while [ ! -d "${_anfs_lib%/*/*}/lib/anfs" ] && [ -L "$_anfs_lib" ]; do
+    _anfs_l=$(readlink "$_anfs_lib"); case $_anfs_l in /*) _anfs_lib=$_anfs_l ;; *) _anfs_lib=${_anfs_lib%/*}/$_anfs_l ;; esac
+  done
+  _anfs_lib=${_anfs_lib%/*/*}/lib/anfs
+fi
+[ -f "$_anfs_lib/bash.sh" ] || exit 0
+# shellcheck source=/dev/null
+source "$_anfs_lib/bash.sh"
 
 HOOK_AGM=$(command -v agm 2>/dev/null) || HOOK_AGM="$HOME/.local/bin/agm"
 HOOK_WSM=$(command -v wsm 2>/dev/null) || HOOK_WSM="$HOME/.local/bin/wsm"
