@@ -118,11 +118,11 @@ plugin_at() {
 
 ovm() { "$OVM" "$@"; }
 
-# vrun [args...]: `run ovm validate vault`, its rows (the validate group's THING RULE STATUS DETAIL)
+# vrun [args...]: `run ovm vault validate`, its rows (the validate group's THING RULE STATUS DETAIL)
 # read back as "<thing>: <detail>" a line for each not ok, then "<n> document(s), <m> finding(s)";
 # $status is validate's
 vrun() {
-  run ovm validate vault "$@"
+  run ovm vault validate "$@"
   output=$(awk -F'\t' '$3 != "ok" && $2 != "documents" { print $1 ": " $4; n++ }
     $2 == "documents" { d = $4; sub(/ read$/, "", d) } END { print (d == "" ? "0 document(s)" : d) ", " n + 0 " finding(s)" }' <<< "$output")
   mapfile -t lines <<< "$output"

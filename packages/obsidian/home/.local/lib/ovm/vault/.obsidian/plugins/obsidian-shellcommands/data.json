@@ -4,7 +4,7 @@
     {
       "id": "ovm-validate",
       "platform_specific_commands": {
-        "default": "PATH=\"$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\" ANFS_TABLE=aligned ovm validate vault"
+        "default": "PATH=\"$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\" ANFS_TABLE=aligned ovm vault validate"
       },
       "shells": {},
       "alias": "ovm: validate this vault",

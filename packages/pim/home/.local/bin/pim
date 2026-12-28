@@ -117,7 +117,7 @@ the plan comes before the question." \
   --arg "[deployment...]" --opt "-n --dry-run: Print the plan: each saved plan applied or refused, and why; change nothing" \
   --opt "-y --yes: Do not ask" \
   --example "pim apply -y lgat/next/site" --changes
-# validate blueprint's help (the validate group's, cli_standard; the rules are lib/pim/validate.sh's)
+# blueprint validate's help (the validate group's, cli_standard; the rules are lib/pim/validate.sh's)
 CLI_VALIDATE_HELP[blueprint]="Each implementation against its blueprint's contract
 
 Every implementation folder has a variable for each input of
@@ -128,9 +128,9 @@ init, no network; skip: the pinned OpenTofu is not installed). warn: an
 extra input with no default. None: every blueprint; a directory: one in
 a checkout."
 CLI_VALIDATE_ARG[blueprint]="[blueprint...]: A blueprint (its name, or its directory)"
-CLI_VALIDATE_EXAMPLES[blueprint]="pim validate  # every blueprint
-pim validate blueprint anfs/static-site
-pim validate blueprint ./blueprints/dns-zone --json  # a checkout's"
+CLI_VALIDATE_EXAMPLES[blueprint]="pim blueprint validate  # every blueprint
+pim blueprint validate anfs/static-site
+pim blueprint validate ./blueprints/dns-zone --json  # a checkout's"
 anfs_config_declare
 cli_standard
 
@@ -159,7 +159,7 @@ complete_deployment() { pim_deployments 2>/dev/null | cut -f1; }
 
 cmd_blueprint_show() {
   pim_find blueprints "$1" || anfs_die_next "pim blueprint list" "$PIM_ERR"
-  pim_contract "$PIM_DIR" || anfs_die_next "pim validate blueprint $PIM_ID" "$PIM_ID: $PIM_ERR"
+  pim_contract "$PIM_DIR" || anfs_die_next "pim blueprint validate $PIM_ID" "$PIM_ID: $PIM_ERR"
   local k impl c
   anfs_field blueprint "$PIM_ID"
   anfs_field description "$PIM_C_DESC"

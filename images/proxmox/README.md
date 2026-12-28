@@ -29,7 +29,7 @@ cached in `~/.cache/anfs/tools/pmm/proxmox/` by their hash. The ISO boots as a C
 - The subscription dialog at login is left alone (the API and `qm` are unaffected).
 
 ```sh
-pmm validate image proxmox
+pmm image validate proxmox
 pmm image build --test proxmox      # one install, 10-20 minutes on an SSD
 ```
 

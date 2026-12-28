@@ -71,7 +71,7 @@ unset _vsm_lib
 
 CLI_TOOL=vsm
 CLI_DESCRIPTION="vaults and secrets for fnox, on any backend, a plugin per backend"
-CLI_COMMON="status validate secret item vault"
+CLI_COMMON="status secret validate item vault"
 
 _vsm_act=(--opt "-n --dry-run: Say what would change, change nothing" --opt "-y --yes: Do not ask")
 # The commands that write into your source: --commit commits what they wrote there (core's
@@ -221,11 +221,11 @@ cli_cmd status "Your accounts and vaults now: signed in, there and stamped
 One row per check: CHECK STATUS DETAIL, STATUS ok, warn or fail; exit 1 when a
 check fails. account <name>: signed in. vault <name>: there and stamped (and,
 for a type with a provider per vault, its keys recorded). What is written and
-what vsm put here: vsm validate (references, the files committed) and vsm
-validate installed (fnox's providers, no secret in a private vault)." \
+what vsm put here: vsm secret validate (references, the files committed) and vsm
+installation validate (fnox's providers, no secret in a private vault)." \
   --table "CHECK:check STATUS:status DETAIL:detail"
-# The validate group (cli_standard): validate secret, what is written (static: the files and git),
-# and validate installed, what vsm put here and the backends say of it; the rules below
+# The validate group (cli_standard): secret validate, what is written (static: the files and git),
+# and installation validate, what vsm put here and the backends say of it; the rules below
 CLI_VALIDATE_KINDS=secret
 CLI_VALIDATE_HELP[secret]="Your fnox secrets' references and files, as written
 
@@ -234,9 +234,9 @@ your source's vsm and fnox files are committed (warn). Static: the files
 and git, no backend. A name: that secret's rows; a directory (., a path):
 the fnox.toml files that apply there too. Never a value."
 CLI_VALIDATE_ARG[secret]="[secret...]: A secret (its name, or its directory)"
-CLI_VALIDATE_EXAMPLES[secret]="vsm validate  # your fnox files and your source
-vsm validate secret . --json  # and the project's fnox.toml here
-vsm validate installed  # fnox's providers; no secret in a private vault"
+CLI_VALIDATE_EXAMPLES[secret]="vsm secret validate  # your fnox files and your source
+vsm secret validate . --json  # and the project's fnox.toml here
+vsm installation validate  # fnox's providers; no secret in a private vault"
 ! declare -F anfs_config_declare >/dev/null || anfs_config_declare
 cli_standard
 
@@ -1238,7 +1238,7 @@ cmd_secret_add() {
   fi
 
   # Working secrets never live in a vault its type keeps for the person (Private, Personal): the
-  # rule vsm validate installed checks (units/vsm.md, decision 7)
+  # rule vsm installation validate checks (units/vsm.md, decision 7)
   vsm_private_vaults "$a"
   if grep -qxF -- "${VSM_V_NAME[v]}" <<< "$REPLY"; then
     local how=""
@@ -1444,7 +1444,7 @@ cmd_status() {
 
 # --- validate: the group's rules (lib/anfs/validate.sh) --------------------------------------------
 #
-# validate secret (static: the files and git, never a backend) and validate installed (fnox's
+# secret validate (static: the files and git, never a backend) and installation validate (fnox's
 # providers file, which vsm writes here, and the private vaults, which each account's plugin says:
 # a backend's answer, so not static). Read-only: neither writes the providers file (status and the
 # other commands do). THING is the secret's name (its file in the detail and file=), the providers

@@ -1,6 +1,6 @@
 ---
 name: pim-blueprints
-description: "Create or edit pim blueprints — a blueprint's contract (blueprints/<name>/blueprint.yml: description, categories, inputs, outputs) and its implementations (one OpenTofu folder per provider beside it), the source's blueprints/categories.yml, and the targets and deployments that use them. Use when the user wants infrastructure made outside this machine by OpenTofu as a reusable recipe (a DNS zone or record, a static site, later VMs and clouds), a new provider for an existing blueprint, a deployment's inputs wired to another's outputs, or to make `pim validate blueprint` pass."
+description: "Create or edit pim blueprints — a blueprint's contract (blueprints/<name>/blueprint.yml: description, categories, inputs, outputs) and its implementations (one OpenTofu folder per provider beside it), the source's blueprints/categories.yml, and the targets and deployments that use them. Use when the user wants infrastructure made outside this machine by OpenTofu as a reusable recipe (a DNS zone or record, a static site, later VMs and clouds), a new provider for an existing blueprint, a deployment's inputs wired to another's outputs, or to make `pim blueprint validate` pass."
 ---
 
 # pim blueprints
@@ -93,9 +93,9 @@ output "url" { value = "https://${var.hostname}" }
 ### Validate it
 
 ```
-pim validate blueprint <org>/<name>   # every implementation against the contract
-pim validate blueprint ./blueprints/x # one in a checkout, by its directory
-pim validate                          # every blueprint (the default subject)
+pim blueprint validate <org>/<name>   # every implementation against the contract
+pim blueprint validate ./blueprints/x # one in a checkout, by its directory
+pim blueprint validate                # every blueprint
 ```
 
 It reads each folder with `tofu show -json -module=<dir>` (no init, no network) and fails on: an

@@ -357,7 +357,7 @@ declared() { yq -r '.[] | .vault + "/" + .space + ">" + ([.to] | flatten | join(
   run ovm space list --json
   run yq -p json -r '.[] | select(.space == "spaces/product") | .status + " " + .path' <<< "$output"
   [ "$output" = "ok $PRODUCT" ]
-  run ovm validate vault
+  run ovm vault validate
   [[ "$output" != *"spaces_path"* ]]
 }
 

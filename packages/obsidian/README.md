@@ -43,7 +43,7 @@ ovm docs [vault | vault/space | DIR]  # documents by their frontmatter id
                                       # --type=ADR, --space='anfs*': the list flags
 ovm tasks [vault | vault/space | DIR] # open `- [ ]` tasks: SPACE FILE LINE TEXT; --to as docs
 ovm show <id>
-ovm validate vault [path...]          # documents against the vault's vocabulary (--strict: exit 1)
+ovm vault validate [path...]          # documents against the vault's vocabulary (--strict: exit 1)
 ovm mint [-n] [path...]               # give the documents with no id one (validate only reads)
 ```
 
@@ -71,10 +71,10 @@ vault named, both work on every vault in the vaults home. Never over anything th
   into a fresh vault (no `.obsidian/` yet), so they are yours from then on, and one you delete
   does not come back: Templater's `data.json` (templates in `_templates/`,
   `_templates/note.md` for every new note), Shell commands' (one command, `ovm-validate`: `ovm
-  validate vault` in the vault's directory, its rows not ok and their counts in a notification), Meta Bind's (it skips
+  vault validate` in the vault's directory, its rows not ok and their counts in a notification), Meta Bind's (it skips
   `_templates/`), and `_templates/note.md` and `_templates/task-list.md` (a note with an id minted by
   Templater, `type: note` and its title; the task list adds a Meta Bind button that runs Shell
-  commands' `ovm validate vault`, and a `## Tasks` list).
+  commands' `ovm vault validate`, and a `## Tasks` list).
 - **What no file can do**, said at the end, once per device and vault: open the vault in Obsidian and
   turn on community plugins (Obsidian keeps that switch outside the vault, so a vault with plugins
   opens in restricted mode until you click), and turn on Templater's "Trigger Templater on new file
@@ -96,7 +96,7 @@ them in, run it again without `--print`.
 
 **Shell commands runs commands on this computer**, and Meta Bind buttons can run them from inside
 a note. A vault that syncs (iCloud, git) carries its plugin settings: whoever can write to the
-vault can add a command that runs when you click. ovm ships one command (`ovm validate vault`). Before
+vault can add a command that runs when you click. ovm ships one command (`ovm vault validate`). Before
 turning on community plugins in a vault you did not write, read
 `.obsidian/plugins/obsidian-shellcommands/data.json`. Shell commands is desktop only: on a phone
 Obsidian does not load it. A vault whose Shell commands `data.json` is its own keeps it: init does
@@ -131,7 +131,7 @@ spaces:                          # per vault space (by its path): more of the sa
 - For a document under vault space S (the deepest `spaces:` entry holding it: `anfs/product`
   before `anfs`), `required` and `tags` are the vault's and S's together; `kinds` and `fields`
   are the vault's with S's entries replacing those of the same name.
-- `ovm validate vault` reports, per document (a row each, the validate group's THING RULE STATUS
+- `ovm vault validate` reports, per document (a row each, the validate group's THING RULE STATUS
   DETAIL, every finding a `warn`: exit 1 only with `--strict`; `--json` adds the file, the field
   and the fix): no or unclosed frontmatter, YAML that does not parse, a
   missing required key, a `type` that is not one of `kinds` (when there are any) or lacks what

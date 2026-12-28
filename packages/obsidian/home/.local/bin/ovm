@@ -22,7 +22,7 @@
 #   documents  every document has frontmatter with a stable `id`, so it can be found whatever
 #              its path becomes: `ovm docs`, `ovm path ID`, `ovm show ID`.
 #   validate   documents are checked against the vocabulary in vault.yml (required keys, kinds,
-#              field types, tags), vault-wide and per vault space: `ovm validate vault`, the
+#              field types, tags), vault-wide and per vault space: `ovm vault validate`, the
 #              validate group's rows (lib/anfs/validate.sh); `ovm mint` gives an id to those
 #              with none (the one write).
 #
@@ -165,7 +165,7 @@ cli_cmd mint "Give the documents with no id one: of the vault you are in, or a P
   --opt "-n --dry-run: Print the documents that would get one; change nothing" \
   --arg "[path...]" --changes --example "ovm mint -n  # the documents that would get one" \
   --example "ovm mint ./inbox/new.md"
-# validate vault: the validate group's (cli_standard), its rules cli_validate_vault's
+# vault validate: the validate group's (cli_standard), its rules cli_validate_vault's
 CLI_VALIDATE_KINDS=vault
 CLI_VALIDATE_HELP[vault]="Documents against the vault's vocabulary (vault.yml)
 
@@ -175,9 +175,9 @@ kinds, field types, tags), vault-wide and per vault space; and vault.yml
 itself. Every finding is a warn (--strict: exit 1). Only reads: a
 missing id's fix is ovm mint."
 CLI_VALIDATE_ARG[vault]="[path...]"
-CLI_VALIDATE_EXAMPLES[vault]="ovm validate  # the vault you are in
-ovm validate vault ./adr --json
-ovm validate vault --strict  # exit 1 on any finding"
+CLI_VALIDATE_EXAMPLES[vault]="ovm vault validate  # the vault you are in
+ovm vault validate ./adr --json
+ovm vault validate --strict  # exit 1 on any finding"
 ! declare -F anfs_config_declare >/dev/null || anfs_config_declare
 cli_standard
 
@@ -240,7 +240,7 @@ frontmatter id), space (<vault>/<path>: the document's space, as ovm docs says
 it), section (the heading above), parent (the enclosing task), tags and text:
 what pjm pulls. Fenced code and the frontmatter are skipped; indented code
 blocks, %% %% and HTML comments and setext headings are not understood. #go
-marks a task for pjm; ovm validate vault always allows the tag go, listed in
+marks a task for pjm; ovm vault validate always allows the tag go, listed in
 vault.yml or not.
 TOPIC
 }
@@ -632,7 +632,7 @@ _lock_release() {
 # ones there to the pin. These are ovm's only network calls.
 
 OVM_SHELLCMD_DATA=.obsidian/plugins/obsidian-shellcommands/data.json
-OVM_SHELLCMD="PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:\$PATH\" ANFS_TABLE=aligned ovm validate vault"
+OVM_SHELLCMD="PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:\$PATH\" ANFS_TABLE=aligned ovm vault validate"
 
 # The library, into OVM_LIB: ~/.local/lib/ovm, else the package's own beside this script's real
 # path (a checkout). Returns 1 when neither has plugins.yml and vault/.
@@ -965,7 +965,7 @@ cmd_init() {
 id: $id
 spaces_path: spaces              # the folder whose folders are the vault spaces (. the root; ovm space add PATH)
 exclude: [_templates]            # what docs and validate skip: path patterns (.obsidian/, .trash/ always)
-# The vocabulary \`ovm validate vault\` checks documents against; each key may also appear per space
+# The vocabulary \`ovm vault validate\` checks documents against; each key may also appear per space
 required: [type, id]             # keys every document's frontmatter must have
 #kinds:                          # allowed values of type; each may require more keys
 #  note: {}
@@ -1355,7 +1355,7 @@ cmd_show() {
       "id": strenv(ID), "vault": strenv(VAULT), "vault_id": strenv(VID), "path": strenv(P),
       "space": strenv(SPACE), "frontmatter": load(strenv(FM)), "body": load_str(strenv(BODY))
     } | (select(.space == "") | .space) = null' ||
-    die "the frontmatter of $(_display "$D_PATH") does not parse (ovm validate vault)"
+    die "the frontmatter of $(_display "$D_PATH") does not parse (ovm vault validate)"
 }
 
 # --- Tasks --------------------------------------------------------------------------------
@@ -2299,7 +2299,7 @@ _ovm_scope_docs() {
   if [[ -d "$2" ]]; then mapfile -t OV_DOCS < <(_doc_files "$1" "$2"); else OV_DOCS=("$2"); fi
 }
 
-# validate vault [path...]: the validate group's rules (lib/anfs/validate.sh), a row a finding.
+# vault validate [path...]: the validate group's rules (lib/anfs/validate.sh), a row a finding.
 # THING is the document's path in its vault (vault.yml for the vocabulary's own); every finding a
 # warn, as before the group (exit 1 only with --strict); one ok row a scope with the documents read.
 # RULES: vault.yml, frontmatter (none, not closed, not YAML), required, kind, kind.required, field,

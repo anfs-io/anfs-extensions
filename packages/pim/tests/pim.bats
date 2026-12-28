@@ -2,7 +2,7 @@
 bats_require_minimum_version 1.5.0
 # pim, run as a person runs it, in a temp HOME with every XDG directory inside it: the catalog's
 # blueprints and targets (this source's blueprints/, the fixtures' lgat and lab organisations),
-# the deployments in the spaces' repositories (a fake wsm), validate blueprint, plan (OpenTofu for
+# the deployments in the spaces' repositories (a fake wsm), blueprint validate, plan (OpenTofu for
 # real: init and validate reach the OpenTofu registry) and apply (the lab's blueprints, on
 # OpenTofu's built-in provider: no account, no network). Credentials: a fake resolver's made-up
 # values for test:// references; never a real secret, never a password manager.
@@ -203,9 +203,9 @@ EOF
   [ "${lines[0]}" = "pim: blueprint 'anfs/nothing' not found" ]
 }
 
-@test "validate blueprint: the shipped blueprints pass (warnings for extras with no default), in the group's rows" {
+@test "blueprint validate: the shipped blueprints pass (warnings for extras with no default), in the group's rows" {
   needs_tofu
-  run "$TOOL" validate blueprint anfs/dns-zone anfs/dns-record anfs/static-site
+  run "$TOOL" blueprint validate anfs/dns-zone anfs/dns-record anfs/static-site
   [ "$status" -eq 0 ]
   [[ "$output" != *$'\tfail\t'* ]]
   [[ "$output" == *$'anfs/static-site\tcontract\tok\tcontract: 2 inputs, 2 outputs; categories on the list'* ]]
@@ -213,14 +213,14 @@ EOF
   [[ "$output" == *$'anfs/static-site/digitalocean\textras\twarn\tproviders digitalocean; extras with no default: repository'* ]]
   [[ "$output" == *$'anfs/dns-record/cloudflare\timplementation\tok\tproviders cloudflare; every input and output, 1 extras'* ]]
   # the group's: --strict makes a warn fail; every blueprint (the default subject), --json's fields
-  run "$TOOL" validate blueprint --strict anfs/static-site
+  run "$TOOL" blueprint validate --strict anfs/static-site
   [ "$status" -eq 1 ]
-  run "$TOOL" validate --json
+  run "$TOOL" blueprint validate --json
   [ "$status" -eq 0 ]
   [ "$(yq -p json -r '[.[] | select(.status == "fail")] | length' <<< "$output")" = 0 ]
   [[ "$(yq -p json -r '.[] | select(.thing == "anfs/static-site/cloudflare") | .file' <<< "$output")" == */blueprints/static-site/cloudflare ]]
   # a checkout's blueprint, by its directory
-  run "$TOOL" validate blueprint "$SRC/blueprints/dns-zone"
+  run "$TOOL" blueprint validate "$SRC/blueprints/dns-zone"
   [ "$status" -eq 0 ]
   [[ "$output" == *"$SRC/blueprints/dns-zone"$'\tcontract\tok\t'* ]]
   # the old command is gone
@@ -228,16 +228,16 @@ EOF
   [ "$status" -eq 64 ]
 }
 
-@test "validate blueprint is static: no OpenTofu here is a skip row (never fetched), the contract still read" {
+@test "blueprint validate is static: no OpenTofu here is a skip row (never fetched), the contract still read" {
   printf '#!/bin/sh\nexit 1\n' > "$T/bin/mise"
   chmod +x "$T/bin/mise"
-  PIM_TOFU= run "$TOOL" validate blueprint anfs/static-site --json
+  PIM_TOFU= run "$TOOL" blueprint validate anfs/static-site --json
   [ "$status" -eq 0 ]
   [ "$(yq -p json -r '.[] | select(.thing == "anfs/static-site") | .status' <<< "$output")" = ok ]
   [ "$(yq -p json -r '.[] | select(.thing == "anfs/static-site/cloudflare") | .rule + " " + .status + " " + .fix' <<< "$output")" = "hcl skip mise install opentofu@1.13.9" ]
 }
 
-@test "validate blueprint fails: a missing input, an optional one without a default, a missing output, a sensitive one not sensitive" {
+@test "blueprint validate fails: a missing input, an optional one without a default, a missing output, a sensitive one not sensitive" {
   needs_tofu
   contract site
   impl site cloudflare <<EOF
@@ -245,7 +245,7 @@ $PROVIDERS
 variable "ttl" { type = number }
 output "other" { value = 1 }
 EOF
-  run "$TOOL" validate blueprint bad/site
+  run "$TOOL" blueprint validate bad/site
   [ "$status" -eq 1 ]
   [[ "$output" == *$'bad/site\tcontract\tok\t'* ]]
   [[ "$output" == *$'bad/site/cloudflare\tinput\tfail\t'"no variable for input 'hostname'"* ]]
@@ -263,12 +263,12 @@ $PROVIDERS
 variable "token" { type = string }
 output "id" { value = 1 }
 EOF
-  run "$TOOL" validate blueprint bad/secret
+  run "$TOOL" blueprint validate bad/secret
   [ "$status" -eq 1 ]
   [[ "$output" == *"input 'token' is sensitive in the contract: its variable needs sensitive = true"* ]]
 }
 
-@test "validate blueprint fails: an unknown category (did you mean), no implementation, no providers, HCL that does not parse" {
+@test "blueprint validate fails: an unknown category (did you mean), no implementation, no providers, HCL that does not parse" {
   needs_tofu
   bad typo <<'EOF'
 description: "A typo"
@@ -276,7 +276,7 @@ categories: [wbe, nothing]
 outputs:
   id: {}
 EOF
-  run "$TOOL" validate blueprint bad/typo
+  run "$TOOL" blueprint validate bad/typo
   [ "$status" -eq 1 ]
   [[ "$output" == *"category 'wbe' is not on the list (did you mean web?)"* ]]
   [[ "$output" == *"category 'nothing' is not on the list"* ]]
@@ -292,7 +292,7 @@ EOF
   impl bare broken <<'EOF'
 variable "x" {
 EOF
-  run "$TOOL" validate blueprint bad/bare
+  run "$TOOL" blueprint validate bad/bare
   [ "$status" -eq 1 ]
   [[ "$output" == *$'bad/bare/plain\tproviders\tfail\tno required_providers: an implementation names its providers'* ]]
   [[ "$output" == *$'bad/bare/broken\thcl\tfail\tError: Unclosed configuration block'* ]]
@@ -302,7 +302,7 @@ provides: static-site
 outputs:
   id: {}
 EOF
-  run "$TOOL" validate blueprint bad/keys
+  run "$TOOL" blueprint validate bad/keys
   [ "$status" -eq 1 ]
   [[ "$output" == *"blueprint.yml: not a key pim reads: provides"* ]]
 }

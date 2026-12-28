@@ -32,7 +32,7 @@
 # its SubagentStop ends its notes and not its session's.
 #
 # The events this adapter runs (start, before-edit, stop) are its package's meta.harness.hooks.events:
-# agm validate installed warns of a space's other events as ones Claude Code's adapter cannot
+# agm installation validate warns of a space's other events as ones Claude Code's adapter cannot
 # run.
 #
 # Output, as Claude Code's hooks documentation has it (https://code.claude.com/docs/en/hooks):

@@ -92,7 +92,7 @@ GH_TOKEN = { provider = \"$(test_prov roteoh rj-ops)\", value = \"$(test_ref rj-
   run "$VSM" item ls rj-dev
   [ "$(field Anthropic 7)" = "secrets.toml:ANTHROPIC_API_KEY" ]
   # validate: the source has it to commit
-  run "$VSM" validate
+  run "$VSM" secret validate
   [[ "$(vfield me/anfs committed 4)" == *"packages/fnox/home/.config/fnox/secrets.toml"* ]]
 }
 

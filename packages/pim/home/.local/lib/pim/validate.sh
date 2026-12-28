@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# pim validate blueprint: a blueprint's contract (its blueprint.yml) against each implementation
+# pim blueprint validate: a blueprint's contract (its blueprint.yml) against each implementation
 # folder beside it (anfs-mnbg, the blueprint's shape), in the validate group's rows (core's
-# lib/anfs/validate.sh, anfs-g2buy): cli_validate_blueprint, the kind blueprints' (the group's
-# default: `pim validate anfs/static-site`). Static: the HCL read by `tofu show -json -module`
+# lib/anfs/validate.sh, anfs-g2buy): cli_validate_blueprint, the kind blueprints' (typed
+# `pim blueprint validate anfs/static-site`). Static: the HCL read by `tofu show -json -module`
 # (no init, no network), the pinned OpenTofu only when it is installed already (never fetched:
 # a skip row says how); no target, no credential, no state.
 #

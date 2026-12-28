@@ -132,8 +132,8 @@ the live coordinators, `mx session attach lgat` goes there. See `packages/mx/REA
 Your vaults and secrets for fnox, on any backend through a plugin per backend (anfs/1password ships
 1Password's). `vsm init` records your accounts in your source and gives fnox a provider per
 account; `vsm vault add` declares and makes the vaults working secrets live in; `vsm item`
-lists, adds and moves the items in them, each beside the fnox secrets that use it; `vsm validate`
-checks the rules, such as no working secret in Private (`validate installed`), and `vsm status`
+lists, adds and moves the items in them, each beside the fnox secrets that use it; `vsm secret validate`
+checks the rules, such as no working secret in Private (`installation validate`), and `vsm status`
 the accounts and vaults now. See `packages/vsm/README.md`.
 
 ```bash
@@ -143,7 +143,7 @@ vsm item ls                               # items, their fields' names, who uses
 vsm item add OpenAI --vault my-dev        # the value at a hidden prompt, or piped in
 vsm item mv github --to my-dev            # and the references to it rewritten
 vsm status                                # accounts signed in, vaults there and stamped
-vsm validate; vsm validate installed      # references, committed; providers, private vaults
+vsm secret validate; vsm installation validate  # references, committed; providers, private vaults
 ```
 
 ### Zsh

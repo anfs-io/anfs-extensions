@@ -137,14 +137,14 @@ accounts:
     type: $PT
     id: ACC1ROTEOH
 EOF
-    VSM_CACHE_TTL=$bad run "$VSM" validate installed
+    VSM_CACHE_TTL=$bad run "$VSM" installation validate
     [ "$status" -ne 0 ] || { echo "took $bad"; return 1; }
     [[ "$output" == *"VSM_CACHE_TTL '$bad': a duration"* ]]
   done
 }
 
 # bats test_tags=vsm:account-provider
-@test "the cache: validate installed says stale when the setting changed; vsm config set writes the providers again" {
+@test "the cache: installation validate says stale when the setting changed; vsm config set writes the providers again" {
   # the shipped settings file, linked as ppm would (config set needs its declared names)
   ln -s "$VSM_PKG/home/.config/anfs/tools/vsm/vsm.env" "$XDG_CONFIG_HOME/anfs/tools/vsm/vsm.env"
   std_accounts
@@ -152,7 +152,7 @@ EOF
   [ "$status" -eq 0 ]
   # a setting from the environment: validate says stale (and writes nothing); any other command
   # writes the providers with it, and says so
-  VSM_CACHE_TTL=1h run "$VSM" validate installed
+  VSM_CACHE_TTL=1h run "$VSM" installation validate
   [ "$(vfield "~/.local/state/fnox/imports.d/vsm.toml" providers 3)" = fail ]
   [ "$(block roteoh)" = "$(provider_lines ACC1ROTEOH 8h)" ]
   VSM_CACHE_TTL=1h run "$VSM" status
@@ -167,7 +167,7 @@ EOF
   [[ "$output" == *"Wrote ~/.local/state/fnox/imports.d/vsm.toml"* ]]
   [ "$(block roteoh)" = "$(provider_lines ACC1ROTEOH 1h)" ]
   grep -qx 'VSM_CACHE_TTL=1h' "$XDG_CONFIG_HOME/anfs/tools/vsm/vsm.local.env"
-  run "$VSM" validate installed
+  run "$VSM" installation validate
   [ "$(vfield "~/.local/state/fnox/imports.d/vsm.toml" providers 3)" = ok ]
   # unset: back to the default
   run "$VSM" config remove VSM_CACHE_TTL

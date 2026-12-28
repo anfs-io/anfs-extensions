@@ -400,7 +400,7 @@ setup() {
   [[ "$output" != *"tag 'go' "* ]]
   [[ "$output" == *"a.md: tag 'go/x' is not in the vocabulary"* ]]
   [[ "$output" == *"1 finding(s)"* ]]
-  ovm help task-lines | grep -q "ovm validate vault always allows the tag go"
+  ovm help task-lines | grep -q "ovm vault validate always allows the tag go"
 }
 
 @test "validate: vault.yml's own findings, the old keys with what replaced them" {
@@ -441,7 +441,7 @@ setup() {
   file vaults/notes/plain.md "no frontmatter\n"
   cd vaults/notes
   # validate writes nothing: a missing id's fix is mint; --fix is gone
-  run ovm validate vault --json
+  run ovm vault validate --json
   [ "$(yq -p json -r '.[] | select(.thing == "new.md" and .field == "id") | .fix' <<< "$output")" = "ovm mint $HOME/vaults/notes/new.md" ]
   [ "$(sed -n 2p new.md)" = "type: Note" ]
   run ovm validate --fix
@@ -486,19 +486,19 @@ setup() {
   file vaults/notes/plain.md "text\n"
   vrun vaults/notes/plain.md
   [ "$output" = "plain.md: no frontmatter"$'\n'"1 document(s), 1 finding(s)" ]
-  run ovm validate vault vaults/notes --json
+  run ovm vault validate vaults/notes --json
   [ "$status" -eq 0 ]
   run yq -p json -r '.[] | select(.status != "ok") | .thing + ": " + .rule + " " + .status + " " + .detail + " " + .file' <<< "$output"
   [ "$output" = "plain.md: frontmatter warn no frontmatter $HOME/vaults/notes/plain.md" ]
   rm vaults/notes/plain.md
-  run ovm validate vault vaults/notes --json
+  run ovm vault validate vaults/notes --json
   [ "$(yq -p json -r '[.[] | select(.status != "ok")] | length' <<< "$output")" = 0 ]
   [ "$(yq -p json -r '.[] | select(.rule == "documents") | .detail' <<< "$output")" = "3 document(s) read" ]
   # on a terminal (aligned): the rows not ok, the counts and the first fix
   file vaults/notes/noid.md "---\ntype: Note\n---\n"
-  ANFS_TABLE=aligned run ovm validate vault vaults/notes
+  ANFS_TABLE=aligned run ovm vault validate vaults/notes
   [[ "${lines[0]}" == THING*RULE*STATUS*DETAIL ]]
   [[ "${lines[1]}" == noid.md*required*warn*"missing required key: id" ]]
-  [[ "$output" == *"ovm validate vault: 2 ok, 1 warn"* ]]
+  [[ "$output" == *"ovm vault validate: 2 ok, 1 warn"* ]]
   [ "${lines[-1]}" = "next: ovm mint $HOME/vaults/notes/noid.md" ]
 }

@@ -106,7 +106,7 @@ vsm_vault_items() {
 # --- fnox's providers (decision 6) ----------------------------------------------------------------
 # One [providers.<account>] per account, from its plugin's `provider` lines, in a file anfs/fnox
 # imports: $XDG_STATE_HOME/fnox/imports.d/vsm.toml. Generated state: vsm init writes it, and
-# `vsm config set|unset` of a cache setting; vsm validate installed says when it is not what
+# `vsm config set|unset` of a cache setting; vsm installation validate says when it is not what
 # accounts.yml and the settings give.
 #
 # fnox's daemon cache (fnox 1.52): a value stays cached until the daemon exits ([daemon]
@@ -222,7 +222,7 @@ vsm_providers_write() {
 # Any command (not only init and config set; not validate, which only reads): when the providers
 # file is not what accounts.yml and the settings give (missing, or stale: accounts.yml edited by
 # hand or pulled), write it again and say so once, on stderr (a list's output stays the list). No
-# secret is touched: the file holds providers only. Left alone, for vsm validate installed to
+# secret is touched: the file holds providers only. Left alone, for vsm installation validate to
 # report: no ~/.config/anfs/tools/vsm/accounts.yml (it is not linked yet: writing would drop every provider),
 # no account, an account whose type has no plugin here (writing would drop its provider), a plugin
 # or a setting that fails, and -n.
