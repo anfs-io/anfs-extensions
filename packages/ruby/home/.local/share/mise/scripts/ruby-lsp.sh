@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Reinstall ruby-lsp for Mason after Ruby installation
 
 if ! command -v nvim &> /dev/null; then

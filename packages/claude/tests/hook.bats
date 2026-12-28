@@ -48,7 +48,7 @@ EOF
 
 teardown() {
   local n
-  for n in ${SESSIONS[@]+"${SESSIONS[@]}"}; do
+  for n in "${SESSIONS[@]}"; do
     [[ -f "$T/s-$n/pid" ]] && kill -9 "$(cat "$T/s-$n/pid")" 2>/dev/null || true
   done
 }

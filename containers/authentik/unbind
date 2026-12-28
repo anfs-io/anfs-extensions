@@ -24,7 +24,7 @@ for arg in "$@"; do
     slug=*) slug="${arg#*=}" ;;
     redirect=* | redirect_regex=* | name=* | client_type=* | host=*) ;;
     # bind's seeding keys: users and groups are site data, never removed (said below)
-    user=*) IFS=, read -r -a more <<< "${arg#*=}"; users+=(${more[@]+"${more[@]}"}) ;;
+    user=*) IFS=, read -r -a more <<< "${arg#*=}"; users+=("${more[@]}") ;;
     password=* | group=*) ;;
     *) echo "unbind: unknown setting '$arg'" >&2; exit 1 ;;
   esac
@@ -88,5 +88,5 @@ if ! podman exec "$container" ak shell -c "$check" 2>/dev/null | grep -q '^PCM_G
 fi
 as_owner rm -f "${dir}/${file}"
 echo "unbind: removed application and OAuth2 provider '${slug}' for ${PCM_DEPENDENT:-unknown}" >&2
-for u in ${users[@]+"${users[@]}"}; do echo "unbind: user ${u} kept (users are site data: unbind never removes them)" >&2; done
+for u in "${users[@]}"; do echo "unbind: user ${u} kept (users are site data: unbind never removes them)" >&2; done
 (( ${#users[@]} > 0 )) || echo "unbind: users and groups bind seeded, if any, kept (unbind never removes them)" >&2

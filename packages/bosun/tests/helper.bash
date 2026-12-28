@@ -189,7 +189,7 @@ case "\$1" in
         for i in 1 2 3 4 5 6 7 8 9 10; do alive || break; sleep 0.2; done; rm -f "\$d/pid" ;;
   list) shift; want=(); while (( \$# )); do [[ "\$1" == --label ]] && want+=("\$2"); shift 2; done
         for d in "\$S"/*/; do d="\${d%/}"; [[ -f "\$d/labels" ]] && alive || continue
-          ok=1; for w in \${want[@]+"\${want[@]}"}; do grep -qxF -- "\$w" "\$d/labels" || ok=0; done; (( ok )) || continue
+          ok=1; for w in "\${want[@]}"; do grep -qxF -- "\$w" "\$d/labels" || ok=0; done; (( ok )) || continue
           printf '%s\tidle\t%s' "\${d##*/}" "\$(cat "\$d/created")"; while IFS= read -r l; do printf '\t%s' "\$l"; done < "\$d/labels"; echo; done ;;
   *) exit 69 ;;
 esac

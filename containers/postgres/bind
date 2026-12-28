@@ -134,7 +134,7 @@ fi
 
 exts=()
 [[ -z "$extensions" ]] || IFS=, read -r -a exts <<< "$extensions"
-for ext in ${exts[@]+"${exts[@]}"}; do
+for ext in "${exts[@]}"; do
   ext="${ext// /}"
   [[ -n "$ext" ]] || continue
   if [[ ! "$ext" =~ ^[a-z_][a-z0-9_]*$ ]]; then

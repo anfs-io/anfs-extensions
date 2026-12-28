@@ -72,7 +72,7 @@ fi
 targets=()
 if [[ -n "$scrape" ]]; then
   IFS=, read -r -a targets <<< "$scrape"
-  for t in ${targets[@]+"${targets[@]}"}; do
+  for t in "${targets[@]}"; do
     if [[ ! "$t" =~ ^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?:[0-9]{1,5}$ ]]; then
       echo "bind: invalid scrape target '$t' (<host>:<port>)" >&2
       exit 1

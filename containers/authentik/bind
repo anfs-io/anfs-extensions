@@ -89,9 +89,9 @@ for arg in "$@"; do
     name=*) name="${arg#*=}" ;;
     client_type=*) client_type="${arg#*=}" ;;
     host=*) host="${arg#*=}" ;;
-    redirect=*) IFS=, read -r -a more <<< "${arg#*=}"; redirects+=(${more[@]+"${more[@]}"}) ;;
+    redirect=*) IFS=, read -r -a more <<< "${arg#*=}"; redirects+=("${more[@]}") ;;
     redirect_regex=*) regexes+=("${arg#*=}") ;;
-    user=*) IFS=, read -r -a more <<< "${arg#*=}"; users+=(${more[@]+"${more[@]}"}) ;;
+    user=*) IFS=, read -r -a more <<< "${arg#*=}"; users+=("${more[@]}") ;;
     password=*) password="${arg#*=}"; password_given=true ;;
     group=*) groups+=("${arg#*=}") ;;
     *) echo "bind: unknown setting '${arg%%=*}'" >&2; exit 1 ;;
@@ -116,14 +116,14 @@ if (( ${#redirects[@]} + ${#regexes[@]} == 0 )); then
   fi
   client=false
 fi
-for uri in ${redirects[@]+"${redirects[@]}"}; do
+for uri in "${redirects[@]}"; do
   if [[ ! "$uri" =~ ^https?://[^[:space:]\"\'\\]+$ ]]; then
     echo "bind: invalid redirect URI '$uri' (http(s)://, no spaces or quotes)" >&2
     exit 1
   fi
 done
 anchored=()
-for rx in ${regexes[@]+"${regexes[@]}"}; do
+for rx in "${regexes[@]}"; do
   # Backslashes are the point of a regex; quotes, whitespace and control characters never
   # belong in a redirect URI, and a literal scheme keeps it from matching another one
   if [[ "$rx" =~ [[:space:][:cntrl:]\"\'] || ! "$rx" =~ ^\^?https?:// ]]; then
@@ -146,13 +146,13 @@ if [[ "$client_type" == confidential ]] && ! $client; then
   exit 1
 fi
 # An address, no TLD needed (akadmin@localhost): one @, none of what breaks a list or a quote
-for email in ${users[@]+"${users[@]}"}; do
+for email in "${users[@]}"; do
   if [[ ! "$email" =~ ^[^@[:space:][:cntrl:]\"\'\\]+@[^@[:space:][:cntrl:]\"\'\\]+$ ]]; then
     echo "bind: invalid user '$email' (an email address)" >&2
     exit 1
   fi
 done
-for group in ${groups[@]+"${groups[@]}"}; do
+for group in "${groups[@]}"; do
   if [[ -z "$group" || "$group" =~ [[:cntrl:]] ]]; then
     echo "bind: group= needs a name on a single line" >&2
     exit 1
@@ -307,10 +307,10 @@ EOF
       grant_types: [authorization_code, refresh_token]
       redirect_uris:
 EOF
-    for uri in ${redirects[@]+"${redirects[@]}"}; do
+    for uri in "${redirects[@]}"; do
       printf '        - matching_mode: strict\n          url: %s\n' "$(yq_str "$uri")"
     done
-    for rx in ${anchored[@]+"${anchored[@]}"}; do
+    for rx in "${anchored[@]}"; do
       printf '        - matching_mode: regex\n          url: %s\n' "$(yq_str "$rx")"
     done
     cat <<EOF
@@ -416,8 +416,8 @@ else:
     print("PCM_SEEDED " + " ".join("%s=%d" % kv for kv in n.items()))
 '
 if (( ${#users[@]} + ${#groups[@]} > 0 )); then
-  env_users=$(printf '%s\n' ${users[@]+"${users[@]}"})
-  env_groups=$(printf '%s\n' ${groups[@]+"${groups[@]}"})
+  env_users=$(printf '%s\n' "${users[@]}")
+  env_groups=$(printf '%s\n' "${groups[@]}")
   exec_args=(-i -e "PCM_USERS=${env_users}" -e "PCM_GROUPS=${env_groups}")
   $password_given && exec_args+=(-e PCM_PASSWORD_STDIN=1)
   # The output is authentik's banner and our one line; nothing in it holds the password

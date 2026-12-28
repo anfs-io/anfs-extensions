@@ -35,7 +35,7 @@
 # --check (upgrade_check): what it would do, a line each, and nothing else; exit 1 when it
 # cannot (no old cluster, or one of another major; a cluster where the new one goes).
 #
-# Bash 3.2 and 5: it runs under whatever bash the host has first.
+# Written for the bash floor (5.2): pcm runs it on the bash it passes on (core's lib/anfs/bash.sh).
 set -euo pipefail
 
 check=false
