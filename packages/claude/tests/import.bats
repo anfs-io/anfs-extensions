@@ -73,7 +73,7 @@ enc() { printf '%s' "$1" | sed 's/[^a-zA-Z0-9]/-/g'; }
 # (ssh and scp alike); FAKE_SCP_FAIL=1 fails every copy
 fakes() {
   cat > "$T/bin/ssh" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 for a; do [ "$a" != -O ] || exit 0; done   # the control master's exit
 if [ "$1" = -G ]; then
   echo "G $2" >> "$FAKE/log"
@@ -90,7 +90,7 @@ if [ -n "${FAKE_DROP_AFTER:-}" ] && [ "$n" -gt "$FAKE_DROP_AFTER" ]; then echo "
 cd "$THERE" && exec env HOME="$THERE" CLAUDE_CONFIG_DIR="$THERE_CLAUDE" PATH="${THERE_PATH:+$THERE_PATH:}$PATH" /bin/bash -c "$*"
 EOF
   cat > "$T/bin/scp" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 args=()
 while [ $# -gt 0 ]; do case $1 in -o) shift 2;; -*) shift;; *) args+=("$1"); shift;; esac; done
 n=$(( $(cat "$FAKE/connections" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$FAKE/connections"
@@ -106,7 +106,7 @@ EOF
 # claude on the old Mac: records its arguments and stdin; FAKE_CLAUDE=fail|empty
 fake_claude() {
   cat > "$THERE/.local/bin/claude" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 [ "$1" != --version ] || { echo "9.9.9 (Claude Code)"; exit 0; }
 printf '%s\n' "$@" > "$FAKE/claude.args"; cat > "$FAKE/claude.stdin"
 case ${FAKE_CLAUDE:-ok} in
@@ -687,11 +687,11 @@ port() { [[ -d "$IMPORTS/falcon" ]] || plan; run "$TOOL" run falcon "$@"; }
 linux_bin() {
   mkdir -p "$1"
   cat > "$1/uname" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 case ${1:--s} in -s) echo Linux ;; -n) echo node2 ;; -r) echo 6.12.0-amd64 ;; *) echo Linux ;; esac
 EOF
-  printf '#!/bin/bash\nexit 1\n' > "$1/hostname"
-  printf '#!/bin/bash\n[ "$1" = -un ] && echo %s || exec /usr/bin/id "$@"\n' "$2" > "$1/id"
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$1/hostname"
+  printf '#!/usr/bin/env bash\n[ "$1" = -un ] && echo %s || exec /usr/bin/id "$@"\n' "$2" > "$1/id"
   chmod +x "$1/uname" "$1/hostname" "$1/id"
 }
 
@@ -823,7 +823,7 @@ EOF
   # this machine Linux, the old one a Mac: uname here only, the Mac's own there
   linux_bin "$T/bin" tester
   mkdir -p "$T/mac"
-  printf '#!/bin/bash\nexec /usr/bin/uname "$@"\n' > "$T/mac/uname"; chmod +x "$T/mac/uname"
+  printf '#!/usr/bin/env bash\nexec /usr/bin/uname "$@"\n' > "$T/mac/uname"; chmod +x "$T/mac/uname"
   export THERE_PATH="$T/mac"
   standard
   plan

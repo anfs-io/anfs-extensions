@@ -4,8 +4,8 @@
 # a database and its tables owned by the superuser, as before roles), upgraded to 18 by the hook
 # as pcm runs it, then read by an 18 container mounted as compose mounts the volume. Every
 # container is named for the test (pcm-upgrade-<name>-..., pgtest-<name>-...) and removed; pcm's
-# own volumes are never touched. Under bash 5 and macOS's bash 3.2 (the hooks run under whatever
-# bash is first on PATH). Needs podman and the 17-alpine and 18-alpine images (pulled if missing).
+# own volumes are never touched. Under the bash floor (5.2), as pcm runs them: pcm puts the floor's
+# bash first on PATH (lib/anfs/bash.sh), so a hook's `env bash` finds it. Needs podman and the 17-alpine and 18-alpine images (pulled if missing).
 # Run: bats containers/postgres/tests/upgrade.bats </dev/null
 
 DEF="$BATS_TEST_DIRNAME/.."
@@ -40,18 +40,14 @@ teardown() {
   if [[ "$(uname -s)" == Linux ]]; then podman unshare rm -rf "$T/vol" "$T/moved" 2>/dev/null || true; fi
 }
 
-# bash <3|5>: a PATH whose first bash is that one (the hooks' #!/usr/bin/env bash, bind's too)
-use_bash() {
+# A PATH whose first bash meets the floor, as pcm gives the hooks (their #!/usr/bin/env bash, bind's
+# too)
+floor_bash() {
+  local b
   mkdir -p "$T/bin"
-  if [[ "$1" == 3 ]]; then
-    [[ -x /bin/bash && "$(/bin/bash -c 'echo ${BASH_VERSINFO[0]}')" == 3 ]] || skip "no bash 3.2 here (macOS's /bin/bash)"
-    ln -sf /bin/bash "$T/bin/bash"
-  else
-    local b
-    b=$(command -v bash)
-    [[ "$("$b" -c 'echo ${BASH_VERSINFO[0]}')" -ge 5 ]] || skip "no bash 5 on PATH"
-    ln -sf "$b" "$T/bin/bash"
-  fi
+  b=$(command -v bash)
+  "$b" -c '[ "${BASH_VERSINFO[0]}" -gt 5 ] || { [ "${BASH_VERSINFO[0]}" -eq 5 ] && [ "${BASH_VERSINFO[1]}" -ge 2 ]; }' || skip "no bash 5.2 on PATH"
+  ln -sf "$b" "$T/bin/bash"
   export PATH="$T/bin:$PATH"
 }
 
@@ -105,7 +101,7 @@ check18() {
 }
 
 upgrade_in_volume() {
-  use_bash "$1"
+  floor_bash
   seed17 "$DATA/pgdata-seed"
   mv "$DATA/pgdata-seed/pgdata" "$DATA/pgdata"
   rmdir "$DATA/pgdata-seed"
@@ -131,16 +127,12 @@ upgrade_in_volume() {
   [ "$status" -eq 1 ]
 }
 
-@test "upgrade 17 -> 18, the cluster in the volume (pcm's pgdata/), bash 5" {
-  upgrade_in_volume 5
-}
-
-@test "upgrade 17 -> 18, the cluster in the volume (pcm's pgdata/), bash 3.2" {
-  upgrade_in_volume 3
+@test "upgrade 17 -> 18, the cluster in the volume (pcm's pgdata/)" {
+  upgrade_in_volume
 }
 
 @test "upgrade 17 -> 18 from a cluster moved aside (PCM_UPGRADE_SOURCE): it is left as it was" {
-  use_bash 5
+  floor_bash
   seed17 "$T/moved"
   export PCM_UPGRADE_SOURCE="$T/moved/pgdata"
   local before
@@ -158,7 +150,7 @@ upgrade_in_volume() {
 }
 
 @test "upgrade: the same major is nothing; no old cluster, or one of another major, is refused" {
-  use_bash 5
+  floor_bash
   run "$DEF/upgrade" 18-alpine 18.7-alpine </dev/null
   [ "$status" -eq 0 ]
   [ -z "$(ls -A "$DATA")" ]

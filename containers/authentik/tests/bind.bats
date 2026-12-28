@@ -262,17 +262,6 @@ bind() { "$DEF/bind" "$@"; }
   [ ! -e "$T/seed_users" ]
 }
 
-@test "under macOS's bash 3.2 (empty arrays under set -u)" {
-  [[ -x /bin/bash && "$(/bin/bash -c 'echo ${BASH_VERSINFO[0]}')" == 3 ]] || skip "no bash 3.2 here"
-  run /bin/bash "$DEF/bind" slug=shop user=a@x.test
-  [ "$status" -eq 0 ]
-  run /bin/bash "$DEF/bind" slug=shop 'redirect_regex=http://[a-z]+\.localhost:3000/cb' user=a@x.test group=acme
-  [ "$status" -eq 0 ]
-  grep -qx '      sub_mode: user_email' "$BP"
-  run /bin/bash "$DEF/bind" slug=shop redirect=http://localhost:3000/cb client_type=confidential
-  [ "$status" -eq 0 ]; [[ "$output" =~ CLIENT_SECRET=[0-9a-f]{128} ]]
-}
-
 @test "unbind takes bind's seeding keys (a depends_on map with user: is removable)" {
   printf '#!/usr/bin/env bash\ncase "$1" in ps) echo w ;; exec) [[ "$*" == *PCM_GONE* ]] && echo PCM_GONE ;; esac; exit 0\n' > "$T/bin/podman"
   run "$DEF/unbind" slug=shop user=a@x.test password=pw group=acme

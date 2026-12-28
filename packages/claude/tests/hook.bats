@@ -328,20 +328,20 @@ emit() { ANFS_ACTOR=shell:other bash -c 'source "$HOME/.local/lib/anfs/bash.sh";
   claim=$(lease_field claim)
   # a stub agm as the hook finds it: $ANFS_BIN_DIR's (the test HOME's ~/.local/bin), else PATH's
   rm -f "$HOME/.local/bin/agm"
-  printf '#!/bin/bash\nprintf "%%s\\n" "$*" > "%s"\necho "the batch" >&2\nexit 2\n' "$T/agm.args" > "$HOME/.local/bin/agm"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" > "%s"\necho "the batch" >&2\nexit 2\n' "$T/agm.args" > "$HOME/.local/bin/agm"
   chmod +x "$HOME/.local/bin/agm"
   hook a "listen --max 60" Stop
   [ "$HRC" -eq 2 ] && [ "$HERR" = "the batch" ]
   [ "$(cat "$T/agm.args")" = "__listen --hook --max 60s --claim $claim" ]
-  printf '#!/bin/bash\necho "agm: crashed" >&2\nexit 70\n' > "$HOME/.local/bin/agm"
+  printf '#!/usr/bin/env bash\necho "agm: crashed" >&2\nexit 70\n' > "$HOME/.local/bin/agm"
   hook a "listen --max 60" Stop
   [ "$HRC" -eq 0 ]
-  printf '#!/bin/bash\nexit 1\n' > "$HOME/.local/bin/agm"
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$HOME/.local/bin/agm"
   hook a "listen --max 60" Stop
   [ "$HRC" -eq 0 ]
   # none in ANFS_BIN_DIR: PATH's
   mv "$HOME/.local/bin/agm" "$T/bin/agm"
-  printf '#!/bin/bash\necho "from PATH" >&2\nexit 2\n' > "$T/bin/agm"
+  printf '#!/usr/bin/env bash\necho "from PATH" >&2\nexit 2\n' > "$T/bin/agm"
   hook a "listen --max 60" Stop
   [ "$HRC" -eq 2 ] && [ "$HERR" = "from PATH" ]
   # no agm at all: 0, nothing said

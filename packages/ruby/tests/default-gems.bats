@@ -36,7 +36,7 @@ setup() {
   printf '#!/bin/sh\necho lsp\n' > "$BATS_TEST_TMPDIR/scripts/ruby-lsp.sh"
   cp "$PKG/home/.local/share/mise/scripts/ruby-postinstall.sh" "$BATS_TEST_TMPDIR/scripts/"
   chmod +x "$BATS_TEST_TMPDIR"/ruby/bin/gem "$BATS_TEST_TMPDIR"/scripts/*.sh
-  run env MISE_TOOL_INSTALL_PATH="$BATS_TEST_TMPDIR/ruby" /bin/bash "$BATS_TEST_TMPDIR/scripts/ruby-postinstall.sh"
+  run env MISE_TOOL_INSTALL_PATH="$BATS_TEST_TMPDIR/ruby" "$BATS_TEST_TMPDIR/scripts/ruby-postinstall.sh"
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [[ "$output" == *"gem install --conservative --no-document rails pg"* ]]
   [[ "$output" == *lsp ]]

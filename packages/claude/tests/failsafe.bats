@@ -7,6 +7,7 @@
 # Run: timeout 120 bats packages/claude/tests/failsafe.bats </dev/null
 
 load helper
+bats_require_minimum_version 1.5.0
 
 setup() {
   claude_setup
@@ -27,7 +28,7 @@ prompt_input() {
 
 # stub_agm <exit> <stdout>: agm on PATH prints <stdout> and exits <exit>
 stub_agm() {
-  printf '#!/bin/bash\nprintf "%%s" %q\nexit %s\n' "$2" "$1" > "$BATS_TEST_TMPDIR/bin/agm"
+  printf '#!/usr/bin/env bash\nprintf "%%s" %q\nexit %s\n' "$2" "$1" > "$BATS_TEST_TMPDIR/bin/agm"
   chmod +x "$BATS_TEST_TMPDIR/bin/agm"
 }
 
@@ -41,6 +42,25 @@ DENY='{"event":"before-edit","space":"acme","decision":"deny","reason":"r","text
   [ "$status" -eq 0 ]
   [ "$(jq -r .hookSpecificOutput.permissionDecision <<< "$output")" = deny ]
   [ "$(jq -r .hookSpecificOutput.permissionDecisionReason <<< "$output")" = blocked ]
+}
+
+@test "agm hook: started on macOS's /bin/bash, it runs on the floor's bash and its deny stands" {
+  [[ "$(/bin/bash -c 'echo ${BASH_VERSINFO[0]}')" -lt 5 ]] || skip "/bin/bash is bash 5 here"
+  stub_agm 1 "$DENY"
+  ANFS_BASH_CANDIDATES="$BASH" run /bin/bash "$AHOOK" before-edit < <(edit_input "$HOME/repo/a")
+  [ "$status" -eq 0 ]
+  [ "$(jq -r .hookSpecificOutput.permissionDecision <<< "$output")" = deny ]
+}
+
+@test "agm hook: no bash 5 to re-exec under (bash.sh's 69), or no library, is nothing" {
+  stub_agm 1 "$DENY"
+  if [[ "$(/bin/bash -c 'echo ${BASH_VERSINFO[0]}')" -lt 5 ]]; then
+    ANFS_BASH_CANDIDATES="" run --separate-stderr /bin/bash "$AHOOK" before-edit < <(edit_input "$HOME/repo/a")
+    [ "$status" -eq 0 ] && [ -z "$output" ]
+    [[ "$stderr" == *"needs bash 5.2 or newer"* ]]
+  fi
+  ANFS_LIB="$BATS_TEST_TMPDIR/none" run "$AHOOK" before-edit < <(edit_input "$HOME/repo/a")
+  [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
 @test "agm hook: a deny with another exit, partial output or garbage is nothing" {
@@ -117,7 +137,7 @@ broken_lib() {
   [ "$status" -eq 0 ]
 }
 
-@test "wsm hook: no bash 5 (bash.sh's 69 under macOS's bash 3.2) is 0" {
+@test "wsm hook: no bash 5 to re-exec under (bash.sh's 69) is 0" {
   [[ "$(/bin/bash -c 'echo ${BASH_VERSINFO[0]}')" -lt 5 ]] || skip "/bin/bash is bash 5 here"
   cd "$ORGS/acme/spaces"
   ANFS_BASH_CANDIDATES="" run /bin/bash "$HOOK" prompt < <(prompt_input)

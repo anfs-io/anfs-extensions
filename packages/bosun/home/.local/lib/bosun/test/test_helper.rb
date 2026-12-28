@@ -91,7 +91,7 @@ module Bosun
     # Writes an executable stub in the test's bin folder (BOSUN_AGM and BOSUN_WSM point there).
     def stub(name, script)
       path = File.join(@tmp, "bin", name)
-      File.write(path, "#!/bin/bash\n#{script}\n")
+      File.write(path, "#!/usr/bin/env bash\n#{script}\n")
       File.chmod(0o755, path)
       path
     end

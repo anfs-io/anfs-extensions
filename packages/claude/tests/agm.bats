@@ -15,7 +15,7 @@ setup() {
   mkdir -p "$SPACE"
   export STUBLOG="$BATS_TEST_TMPDIR/claude"
   mkdir -p "$STUBLOG"
-  printf '#!/bin/bash\nprintf "%%s\\n" "$@" > "$STUBLOG/args"\n' > "$BATS_TEST_TMPDIR/bin/claude"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$STUBLOG/args"\n' > "$BATS_TEST_TMPDIR/bin/claude"
   chmod +x "$BATS_TEST_TMPDIR/bin/claude"
 }
 

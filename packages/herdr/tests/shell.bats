@@ -26,8 +26,7 @@ insh() {
   esac
 }
 
-@test "the snippet parses in bash 3.2, bash and zsh" {
-  /bin/bash -n "$SNIPPET"
+@test "the snippet parses in bash and zsh" {
   "$HOOK_BASH" -n "$SNIPPET"
   [[ " ${SHELLS[*]} " != *" zsh "* ]] || zsh -n "$SNIPPET"
 }

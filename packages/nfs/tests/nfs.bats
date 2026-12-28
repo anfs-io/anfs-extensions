@@ -20,7 +20,7 @@ setup() {
   : > "$CALLS"
   # sudo: refuses (exit 1, logged) when $T/deny exists, and any call without -n (exit 99)
   cat > "$T/stub/sudo" <<EOF
-#!/bin/bash
+#!/usr/bin/env bash
 echo "sudo \$*" >> "$CALLS"
 [[ ! -e "$T/deny" ]] || exit 1
 [[ "\$1" == -n ]] || { echo "BARE sudo \$*" >> "$CALLS"; exit 99; }
@@ -29,12 +29,12 @@ exec "\$@"
 EOF
   # systemctl: is-enabled answers from $T/enabled
   cat > "$T/stub/systemctl" <<EOF
-#!/bin/bash
+#!/usr/bin/env bash
 echo "systemctl \$*" >> "$CALLS"
 [[ "\$1" != is-enabled ]] || [[ -e "$T/enabled" ]]
 EOF
   for f in exportfs automount; do
-    printf '#!/bin/bash\necho "%s $*" >> "%s"\n' "$f" "$CALLS" > "$T/stub/$f"
+    printf '#!/usr/bin/env bash\necho "%s $*" >> "%s"\n' "$f" "$CALLS" > "$T/stub/$f"
   done
   chmod +x "$T/stub/"*
   EXPORTS="$T/etc/exports" AUTO_NFS="$T/etc/auto_nfs" MASTER="$T/etc/auto_master"

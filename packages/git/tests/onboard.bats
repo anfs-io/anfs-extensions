@@ -72,7 +72,7 @@ setup() {
   # ppm: the real one for the plumbing. install records the package and links what onboard
   # relies on; file adopt moves the file into the package and links it back, as the real one does.
   cat > "$HOME/.local/bin/ppm" <<SH
-#!/bin/bash
+#!/usr/bin/env bash
 if [ "\$1" = __onboard ] || [ "\$1" = list ]; then exec "$repo/distro/bin/ppm" "\$@"; fi
 echo "\$*" >> "$PPMLOG"
 case "\$1 \$2" in
@@ -96,7 +96,7 @@ SH
   chmod +x "$HOME/.local/bin/ppm"
 
   cat > "$STUBS/ssh-add" <<SH
-#!/bin/bash
+#!/usr/bin/env bash
 [ -s "$ST/agent-keys" ] || { echo "The agent has no identities."; exit 1; }
 cat "$ST/agent-keys"
 SH
@@ -105,7 +105,7 @@ SH
   # gh: signed in; keys on the account are the lines of $ST/gh-keys; `repo create --source D
   # --push` makes a bare repo, adds it as origin and pushes
   cat > "$STUBS/gh" <<SH
-#!/bin/bash
+#!/usr/bin/env bash
 echo "\$*" >> "$GHLOG"
 case "\$1 \$2" in
   "auth status") exit 0 ;;
@@ -389,7 +389,7 @@ order() { awk -F'\t' 'NF >= 3 && $3 ~ /^(ok|todo|optional|skip|n\/a)$/ { printf 
 @test "-y with no terminal and not signed in to GitHub: github is skipped with a next: line, and the walk goes on" {
   installed git ssh
   # gh: signed in to nothing
-  printf '#!/bin/bash\necho "$*" >> "%s"\n[ "$1 $2" != "auth status" ] || exit 1\nexit 1\n' "$GHLOG" > "$STUBS/gh"
+  printf '#!/usr/bin/env bash\necho "$*" >> "%s"\n[ "$1 $2" != "auth status" ] || exit 1\nexit 1\n' "$GHLOG" > "$STUBS/gh"
   onboard "${ME[@]}" --key local --repo local
   [ "$status" -eq 0 ]
   [ "$(state github)" = skip ]
@@ -433,7 +433,7 @@ order() { awk -F'\t' 'NF >= 3 && $3 ~ /^(ok|todo|optional|skip|n\/a)$/ { printf 
 @test "a newcomer's --collect: no tool names nor ids in what is asked or said back; Neither skips the password managers" {
   installed git ssh vsm
   # gh: signed in to nothing, so GitHub is asked
-  printf '#!/bin/bash\necho "$*" >> "%s"\nexit 1\n' "$GHLOG" > "$STUBS/gh"
+  printf '#!/usr/bin/env bash\necho "$*" >> "%s"\nexit 1\n' "$GHLOG" > "$STUBS/gh"
   # name, email; key: Enter; GitHub: n; repo: Enter; publish: Enter; password managers: Neither
   ANFS_TEST_TERMINAL=1 run "$ANFS" setup --steps --collect -o "$ST/a.yml" <<< $'Ada L\nada@example.com\n\nn\n\n\n3\n'
   [ "$status" -eq 0 ]

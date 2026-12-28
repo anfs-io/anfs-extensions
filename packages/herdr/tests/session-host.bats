@@ -24,7 +24,7 @@ setup_file() {
   # the stub agent: says what it sees, reports its state, logs each line it gets
   export STUB="$BATS_FILE_TMPDIR/stub-agent"
   cat > "$STUB" <<'EOF'
-#!/bin/bash
+#!/usr/bin/env bash
 st() { printf '\033]7501;app=stub:state=%s%s\007' "$1" "${2:+:kind=$2}"; }
 echo "stub up FOO=${FOO:-none} AGM=${AGM_AGENT_DIR:-none} LEAKME=${LEAKME:-none} TERM=${TERM:-none} PWD=$PWD"
 st idle
