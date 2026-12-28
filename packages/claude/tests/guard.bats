@@ -32,9 +32,9 @@ setup() {
 #!/usr/bin/env bash
 case "\$*" in
   # wsm ls --json gives each space's sections (agm reads no space.yml): read from it at the call
-  "ls --all --json") s=\$(yq ea -o json -I0 '[select(tag == "!!map")] | (.[] as \$x ireduce ({}; . * \$x)) | with_entries(select(.key == "agm" or .key == "dsm"))' "$SP/space.yml" 2>/dev/null)
+  "ls --space all --json") s=\$(yq ea -o json -I0 '[select(tag == "!!map")] | (.[] as \$x ireduce ({}; . * \$x)) | with_entries(select(.key == "agm" or .key == "dsm"))' "$SP/space.yml" 2>/dev/null)
                      jq -c --argjson s "\${s:-null}" 'map(. + {sections: (\$s // {})})' "$BATS_TEST_TMPDIR/fx/ls.json" ;;
-  "repo ls --all --json") cat "$BATS_TEST_TMPDIR/fx/repos.json" ;;
+  "repo ls --space all --json") cat "$BATS_TEST_TMPDIR/fx/repos.json" ;;
   # wsm exec (anfs-7lsa5): where it ran, and with what stdin; what it says, the fixture's
   exec) { echo "\$PWD"; [ -t 0 ] && echo terminal || echo none; } > "$BATS_TEST_TMPDIR/fx/enter.ran"
        cat "$BATS_TEST_TMPDIR/fx/enter.txt" 2>/dev/null || true ;;

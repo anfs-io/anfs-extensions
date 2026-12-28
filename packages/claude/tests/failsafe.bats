@@ -79,6 +79,9 @@ DENY='{"event":"before-edit","space":"acme","decision":"deny","reason":"r","text
 }
 
 @test "agm hook: agm missing, crashing (139) or failing to load (69): exit 0, nothing" {
+  # missing: neither on PATH nor in ~/.local/bin (claude_setup links core's there: the real agm,
+  # whose guard fails closed with no wsm to find the spaces, anfs-h054w)
+  rm -f "$HOME/.local/bin/agm"
   run "$AHOOK" before-edit < <(edit_input "$HOME/repo/a")
   [ "$status" -eq 0 ] && [ -z "$output" ]
   stub_agm 139 ""
