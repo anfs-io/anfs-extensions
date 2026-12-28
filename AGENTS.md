@@ -98,8 +98,8 @@ On it: `ventoy`, `cim`, `gem-local` (ruby), `opm` (1password), `remotefs`, `pikv
 | `gem-local source list` | `path`, `status` (`ok`, `missing`) |
 | `remotefs list` | `label`, `remote`, `mountpoint`, `state` (`mounted`, `unmounted`, `stale`) |
 | `pikvm msd list` | `image`, `size` |
-| `pikvm msd reset --json` | one object: `host`, `reset` (`true`); refused (exit 1) while an image is connected |
-| `pikvm update --check` | `package`, `from`, `to` (the installed and the newer version) |
+| `pikvm msd reset --json` | the plan shape's rows (`item` `<host>:msd`, `change` `run`), then `{"result":{"host","reset"}}`; refused (`skip` `refused`, exit 1) while an image is connected |
+| `pikvm upgrade -n --json`, `--check` | the plan shape's rows: a package each (`item` the package, `change` `update`, `detail` `<installed> -> <newer>`), then `<host>` `run` (pikvm-update and the reboot); `<host>` `keep` when it is up to date. `-n` reads the package lists as they are, `--check` refreshes them first |
 | `pikvm status --json` | one object: `host`, `hostname`, `model`, `platform`, `kvmd`, `kvmd_state`, `ustreamer`, `updater`, `msd_auth` (`root`, `no root`: `msd setup` adds it, `unsupported`: kvmd too old, `unknown`: `kvmd -m` failed), `uptime`, `temp` (°C), `root` (`ro`, `rw`), `root_used`, `root_free`, `msd_used`, `msd_free` (null: no msd storage mounted), `address` (comma-separated), `addresses` (a list: its items). lib/anfs/detail.sh: the text on stdout, `Name:` the host |
 | `ssh-key list` | `key` (the fingerprint), `status` (`local`, `agent`), `file`, `type`, `comment`, `public` |
 | `git account list` | `account` (`<host>/<user>`), `status` (`key on account`, `no key here`, `key not on account`, `unreachable`), `keys` (how many the account has), `host`, `user` |

@@ -191,7 +191,7 @@ STATUS `plan`, the run's `done`; `--json` is those rows, a JSON line each.
 
 A path that does not exist is created as a sparse image: `ventoy disk install ~/ventoy.img
 --size 32G`. Served over NFS, a PiKVM presents it to its host as a USB flash drive. Never change it
-while the PiKVM has it connected: `pikvm msd with -- ventoy cp store:x disk:`. The same image
+while the PiKVM has it connected: `pikvm msd exec -- ventoy cp store:x disk:`. The same image
 boots a pmm machine: `pmm up <machine> --media "$(ventoy disk path)"`.
 
 ## Tests
