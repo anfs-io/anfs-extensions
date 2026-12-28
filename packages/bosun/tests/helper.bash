@@ -108,7 +108,6 @@ bosun_setup() {
   ln -s "$AGM" "$HOME/.local/bin/agm"
   ln -s "$CORE/packages/agm/home/.local/lib/agm" "$HOME/.local/lib/agm"
   ln -s "$CORE/packages/agm/home/.config/anfs/tools/agm/agm.env" "$XDG_CONFIG_HOME/anfs/tools/agm/agm.env"
-  ln -s "$CORE/packages/anfsd/home/.local/lib/anfsd" "$HOME/.local/lib/anfsd"
   ln -s "$PKG/home/.local/bin/bosun" "$HOME/.local/bin/bosun"
   ln -s "$APP" "$HOME/.local/lib/bosun"
   ln -s "$PKG/home/.local/lib/agm.d/bosun" "$HOME/.local/lib/agm.d/bosun"

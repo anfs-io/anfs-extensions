@@ -83,13 +83,12 @@ claude_setup() {
   export ANFS_LIB="$(cd -P "$HOME/.local/lib/anfs" && pwd)"
   ln -s "$PKG/home/.local/lib/wsm.d/claude" "$HOME/.local/lib/wsm.d/claude"
   ln -s "$WSM" "$HOME/.local/bin/wsm"
-  # agm (agm message count, the messages line's), its library and settings, anfsd's library it
-  # reads the summary through, and the bus definitions (anfs/nats's)
+  # agm (agm message count, the messages line's: anfsd's summary as agm's watch keeps it), its
+  # library and settings, and the bus definitions (anfs/nats's)
   mkdir -p "$HOME/.local/lib/anfs.d" "$XDG_CONFIG_HOME/anfs/tools/agm"
   ln -s "$CORE/packages/agm/home/.local/bin/agm" "$HOME/.local/bin/agm"
   ln -s "$CORE/packages/agm/home/.local/lib/agm" "$HOME/.local/lib/agm"
   ln -s "$CORE/packages/agm/home/.config/anfs/tools/agm/agm.env" "$XDG_CONFIG_HOME/anfs/tools/agm/agm.env"
-  ln -s "$CORE/packages/anfsd/home/.local/lib/anfsd" "$HOME/.local/lib/anfsd"
   ln -s "$CORE/packages/nats/home/.local/lib/anfs.d/nats" "$HOME/.local/lib/anfs.d/nats"
   HOOK="$HOME/.local/lib/wsm.d/claude/hook"
   export HOOK

@@ -59,8 +59,8 @@
 # harness: none only the messages line is left; ANFS_MESSAGE_HINT=off turns that off. Neither
 # variable is a setting: each is one session's environment.
 #
-# The messages line comes from `agm message count --json` (agm's fast path: anfsd's summary.json
-# through anfsd's library, runtime's internal/land, one compact line), printed when it changed
+# The messages line comes from `agm message count --json` (agm's fast path: anfsd's summary key,
+# runtime's internal/land, one compact line, as agm's watch keeps it in agm's state), printed when it changed
 # since this session last printed it or every 30 minutes while items wait. Per session:
 # $ANFS_STATE_HOME/claude/<session id>.messages
 # (the last line) and .lease (the space and claim it held), removed at SessionEnd, pruned after

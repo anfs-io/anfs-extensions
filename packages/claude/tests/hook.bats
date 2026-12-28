@@ -29,7 +29,8 @@ setup() {
   R="$ORGS/acme/spaces"
   L="$XDG_STATE_HOME/anfs/leases/acmeroot22/coordinator.json"
   EV="$XDG_STATE_HOME/anfs/events/acmeroot22"
-  SUM="$ANFSD_STATE_HOME/inbox/summary.json"
+  # anfsd's summary key as agm's watch keeps it (anfs-1e99h Q7)
+  SUM="$XDG_STATE_HOME/anfs/tools/agm/anfsd/summary"
   cat > "$T/driver" <<'EOF'
 exec 3<"$1" 4>"$2"
 declare -A bg=()
