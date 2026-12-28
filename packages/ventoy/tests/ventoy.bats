@@ -10,6 +10,20 @@ unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/an
 # a check that something did not happen (a bare `! cmd` counts only as the last line)
 not() { ! "$@"; }
 
+# A row of an action's plan or run (log.sh's anfs_change: THING CHANGE STATUS DETAIL) in $output:
+# has_row <thing> <change> <status> [<detail, a glob>]
+has_row() {
+  local line t c st d
+  while IFS= read -r line; do
+    read -r t c st d <<< "$line" || true
+    # shellcheck disable=SC2053 # the detail is a glob
+    [[ "$t" == "$1" && "$c" == "$2" && "$st" == "$3" && ( -z "${4:-}" || "$d" == $4 ) ]] && return 0
+  done <<< "$output"
+  echo "no row: $*" >&2
+  echo "$output" >&2
+  return 1
+}
+
 # Every path under HOME (the stick and the store in it) with each file's checksum: -n leaves it
 snapshot() {
   (cd "$HOME" && find . -path ./.local/lib -prune -o -print | LC_ALL=C sort | while IFS= read -r f; do
@@ -67,7 +81,7 @@ EOF
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-@test "help lists the commands, and an unknown one is a usage error; sync, info and disk update are gone" {
+@test "help lists the commands, and an unknown one is a usage error; sync, info, disk update, disk prepare and plugin sync are gone" {
   run "$VENTOY" help
   [ "$status" -eq 0 ]
   [[ "$output" == *"list, ls "* && "$output" == *"store  The ISOs ventoy copies"* ]]
@@ -175,7 +189,7 @@ EOF
   [ ! -e "$STICK/a.iso" ] && [ -f "$STORE/a.iso" ] && [ -f "$STICK/b.iso" ]
   run "$VENTOY" rm -y disk:gone.iso
   [ "$status" -eq 1 ]
-  [[ "$output" == *"no ISO on the disk matches disk:gone.iso"* ]]
+  has_row disk:gone.iso skip refused "no ISO on the disk matches it*"
   run "$VENTOY" rm -y a.iso
   [ "$status" -eq 64 ]
   [[ "$output" == *"'a.iso' names no place"* ]]
@@ -204,12 +218,15 @@ EOF
   run "$VENTOY" cp store:debian disk:
   [ "$status" -eq 0 ]
   [ "$(cat "$STICK/debian-13.iso")" = debian ]
-  for old in disks prepare update status path; do
-    run "$VENTOY" "$old"
+  for old in disks prepare update status path "disk prepare" "plugin sync"; do
+    # shellcheck disable=SC2086 # the words of the old command
+    run "$VENTOY" $old
     [ "$status" -eq 64 ]
   done
   run "$VENTOY" disk
-  [[ "$output" == *"Usage: ventoy disk <COMMAND>"*"list"*"prepare"*"status"*"prune"*"path"* ]]
+  [[ "$output" == *"Usage: ventoy disk <COMMAND>"*"list"*"install"*"status"*"prune"*"path"* ]]
+  run "$VENTOY" plugin
+  [[ "$output" == *"list"*"apply"* && "$output" != *sync* ]]
   run "$VENTOY" disk path
   [ "$output" = "$STICK" ]
 }
@@ -271,7 +288,9 @@ EOF
   [ ! -L "$STICK/debian-13.iso" ] && [ "$(cat "$STICK/debian-13.iso")" = debian ]
   [ ! -e "$STICK/other.iso" ]
   run "$VENTOY" cp store:debian disk:
-  [[ "$output" == *"Skipping debian-13.iso"* ]]
+  [ "$status" -eq 0 ]
+  has_row store:debian-13.iso keep done "in ~/stick already"
+  [[ "$output" == *"Copied 0 ISOs, 1 there already"* ]]
 }
 
 @test "cp 'store:<glob>' disk: takes the store's files by name or id, and one no entry names too" {
@@ -311,11 +330,13 @@ EOF
   [ "$(cat "$STORE/debian-13.iso.id")" = debian:amd64 ]
   [[ "$output" == *"arch: arch.iso is not its file"* ]]
   [ ! -e "$STORE/arch.iso" ] && [ ! -e "$STORE/arch.iso.part" ]
-  [[ "$output" == *"other.iso: skipped, no catalog entry names other.iso"* ]]
+  has_row disk:arch.iso create failed "into the store as arch*"
+  has_row disk:debian-13.iso create done "into the store as debian*"
+  has_row disk:other.iso skip done "no catalog entry names other.iso*"
   [ ! -e "$STORE/other.iso" ]
   run "$VENTOY" copy 'disk:deb*' store:
   [ "$status" -eq 0 ]
-  [[ "$output" == *"debian: debian-13.iso is in the store already"* ]]
+  has_row disk:debian-13.iso keep done "debian, in the store already"
 }
 
 @test "copy -a disk: store: adds what the catalog does not name as an entry of your own" {
@@ -335,10 +356,10 @@ EOF
   [ "$(cat "$HOME/out/a.iso")" = aaaa ] && [ "$(cat "$HOME/out/b.iso")" = bbbb ]
   [ ! -e "$HOME/out/a.iso.part" ]
   run "$VENTOY" copy 'disk:a*' "$HOME/out"
-  [[ "$output" == *"Skipping a.iso"* ]]
+  has_row disk:a.iso keep done "in ~/out already"
   run "$VENTOY" copy disk:nope.iso "$HOME/out"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"no ISO on the disk matches disk:nope.iso"* ]]
+  has_row disk:nope.iso skip refused "no ISO on the disk matches it*"
   run "$VENTOY" copy disk: "$HOME/missing"
   [ "$status" -eq 1 ]
   run "$VENTOY" copy disk: disk:
@@ -410,7 +431,7 @@ Size: 57.3G
 Model: SanDisk Ultra Fit
 Mounted: ~/media/Ventoy
 Pinned: "*"
-State: unknown (not prepared by ventoy: ventoy disk prepare reads it, and updates it to "*" if older)" ]]
+State: unknown (not prepared by ventoy: ventoy disk install reads it, and updates it to "*" if older)" ]]
 }
 
 @test "the disk is found and mounted for the command when it is not mounted, then unmounted" {
@@ -440,7 +461,7 @@ State: unknown (not prepared by ventoy: ventoy disk prepare reads it, and update
 
 @test "the disk commands need Linux" {
   [[ "$(uname -s)" != Linux ]] || skip "this is Linux"
-  run "$VENTOY" disk prepare /dev/nope
+  run "$VENTOY" disk install /dev/nope
   [ "$status" -eq 69 ]
 }
 
@@ -466,10 +487,10 @@ STUB
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-@test "prepare --size only sizes a new image" {
+@test "disk install --size only sizes a new image" {
   linux_stubs
   : > "$HOME/v.img"
-  run "$VENTOY" disk prepare "$HOME/v.img" --size 2G
+  run "$VENTOY" disk install "$HOME/v.img" --size 2G
   [ "$status" -eq 64 ]
   [[ "$output" == *"--size only sizes a new image"* ]]
   [ ! -e "$HOME/losetup.log" ]
@@ -543,10 +564,11 @@ EOF
   [ -f "$STICK/alp-3.1.0-aarch64.iso" ]
   run "$VENTOY" disk prune </dev/null
   [ "$status" -eq 77 ]
-  [[ "$output" == *"alp-3.1.0-x86_64.iso (replaced by alp-3.2.0-x86_64.iso)"* ]]
+  has_row disk:alp-3.1.0-x86_64.iso remove plan "3, replaced by alp-3.2.0-x86_64.iso"
   [ -f "$STICK/alp-3.1.0-x86_64.iso" ]
   run "$VENTOY" disk prune -y
   [ "$status" -eq 0 ]
+  has_row disk:alp-3.1.0-x86_64.iso remove done "3, replaced by alp-3.2.0-x86_64.iso"
   [ ! -e "$STICK/alp-3.1.0-x86_64.iso" ] && [ -f "$STICK/alp-3.2.0-x86_64.iso" ] && [ -f "$STICK/alp-3.1.0-aarch64.iso" ]
   run "$VENTOY" disk prune -y
   [[ "$output" == *"Nothing to prune"* ]]
@@ -570,52 +592,60 @@ prepare_stubs() {
   printf '#!/bin/sh\n[ "$1" = -l ] && { echo "Ventoy Version in Disk: $ON_DISK"; exit 0; }\necho "Ventoy2Disk $*" >> "$HOME/mount.log"\nexit ${V2D_RC:-0}\n' > "$VENTOY_HOME/Ventoy2Disk.sh"
 }
 
-@test "disk prepare on a Ventoy disk updates it: unmounted for it, mounted again where it was, also when it fails" {
+@test "disk install on a Ventoy disk updates it: unmounted for it, mounted again where it was, also when it fails" {
   prepare_stubs
   local d="$D" mnt="$HOME/mnt/My Ventoy"
   echo "$d usb yes $mnt" > "$HOME/disks.txt"
-  run "$VENTOY" disk prepare </dev/null
+  run "$VENTOY" disk install </dev/null
   [ "$status" -eq 77 ]
   [[ "$output" == *"updates Ventoy on $d from 1.1.17 to 1.1.18"*"pass -y"* ]]
   [ ! -e "$HOME/mount.log" ]
-  run "$VENTOY" disk prepare -y
+  run "$VENTOY" disk install -y
   [ "$status" -eq 0 ]
   [ "$(cat "$HOME/mount.log")" = "umount ${d}1
 Ventoy2Disk -u $d
 mount ${d}1 $mnt" ]
-  [[ "$output" == *"Mounted ${d}1 on $mnt again"*"Updated Ventoy on $d to 1.1.18"* ]]
+  # the plan first (-y too), then the run's rows
+  has_row "$d" update plan "Ventoy 1.1.17 to 1.1.18 (Ventoy2Disk.sh -u): its ISOs are kept"
+  has_row "${d}1" run done "unmounted from $mnt for the update"
+  has_row "$d" update done "Ventoy 1.1.17 to 1.1.18 (Ventoy2Disk.sh -u): its ISOs are kept"
+  has_row "${d}1" run done "mounted on $mnt again"
+  has_row "$d:ventoy/anfs.json" update done "Ventoy 1.1.18, on its data partition*"
+  [[ "$output" == *"Updated Ventoy on $d to 1.1.18"* ]]
   # the record, on the data partition
   grep -q '"ventoy": "1.1.18", "prepared": "'"$(date +%Y-%m-%d)"'"' "$mnt/ventoy/anfs.json"
   # a desktop's automount goes through udisks, and comes back even when the update fails
   rm "$HOME/mount.log"
   echo "$d usb yes /media/me/Ventoy" > "$HOME/disks.txt"
-  V2D_RC=1 run "$VENTOY" disk prepare -y
-  [ "$status" -ne 0 ]
+  V2D_RC=1 run "$VENTOY" disk install -y
+  [ "$status" -eq 1 ]
+  has_row "$d" update failed "Ventoy2Disk.sh could not update it*"
   [ "$(cat "$HOME/mount.log")" = "udisksctl unmount -b ${d}1
 Ventoy2Disk -u $d
 udisksctl mount -b ${d}1" ]
   # udisks has not recreated the partition yet: tried again until it has
   rm "$HOME/mount.log"
   printf '#!/bin/sh\necho "udisksctl $*" >> "$HOME/mount.log"\n[ "$1" != unmount ] || { touch "$HOME/unmounted"; exit 0; }\n[ -e "$HOME/back" ] || { touch "$HOME/back"; exit 1; }\nrm -f "$HOME/unmounted"\n' > "$BATS_TEST_TMPDIR/bin/udisksctl"
-  run "$VENTOY" disk prepare -y
+  run "$VENTOY" disk install -y
   [ "$status" -eq 0 ]
   [ "$(grep -c '^udisksctl mount' "$HOME/mount.log")" -eq 2 ]
-  [[ "$output" == *"Mounted ${d}1 on /media/me/Ventoy again"* ]]
+  has_row "${d}1" run done "mounted on /media/me/Ventoy again"
 }
 
-@test "disk prepare: nothing to do when the disk has the pinned release; never a downgrade; the record kept right" {
+@test "disk install: nothing to do when the disk has the pinned release; never a downgrade; the record kept right" {
   prepare_stubs
   local d="$D" mnt="$HOME/mnt/v"
   echo "$d usb yes $mnt" > "$HOME/disks.txt"
-  ON_DISK=1.1.18 run "$VENTOY" disk prepare
+  ON_DISK=1.1.18 run "$VENTOY" disk install
   [ "$status" -eq 0 ]
-  [[ "$output" == *"has Ventoy 1.1.18, the release pinned here: nothing to update"* ]]
+  has_row "$d" keep done "has Ventoy 1.1.18, the release pinned here"
+  [[ "$output" == *"Nothing to do: $d has the release pinned here"* ]]
   [ ! -e "$HOME/mount.log" ]
   # prepared elsewhere: the record is written now
   grep -q '"ventoy": "1.1.18"' "$mnt/ventoy/anfs.json"
-  ON_DISK=1.1.20 run "$VENTOY" disk prepare -y
+  ON_DISK=1.1.20 run "$VENTOY" disk install -y
   [ "$status" -eq 1 ]
-  [[ "$output" == *"newer than the 1.1.18 pinned here; not downgrading it"* ]]
+  has_row "$d" update refused "has Ventoy 1.1.20, newer than the 1.1.18 pinned here: no downgrade"
   [ ! -e "$HOME/mount.log" ]
 }
 
@@ -627,7 +657,7 @@ udisksctl mount -b ${d}1" ]
   printf '{"ventoy": "1.1.17", "prepared": "2026-11-01", "by": "anfs/ventoy"}\n' > "$mnt/ventoy/anfs.json"
   run "$VENTOY" disk status
   [ "$status" -eq 0 ]
-  [[ "$output" == *$'\nVentoy: 1.1.17\nPrepared: 2026-11-01\nPinned: 1.1.18\nState: outdated (1.1.18 is pinned here: ventoy disk prepare updates it, ISOs kept)' ]]
+  [[ "$output" == *$'\nVentoy: 1.1.17\nPrepared: 2026-11-01\nPinned: 1.1.18\nState: outdated (1.1.18 is pinned here: ventoy disk install updates it, ISOs kept)' ]]
   run env -u ANFS_TABLE "$VENTOY" disk status --json
   [[ "$output" == *'"ventoy":"1.1.17","prepared":"2026-11-01","pinned":"1.1.18","state":"outdated"}'* ]]
   # the documented keys (stack AGENTS.md), and from; null for what is not there
@@ -639,7 +669,7 @@ udisksctl mount -b ${d}1" ]
   echo debian > "$STORE/debian-13.iso"
   run "$VENTOY" cp store:debian disk: </dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" == *"The disk has Ventoy 1.1.17; 1.1.18 is pinned here: ventoy disk prepare updates it"* ]]
+  [[ "$output" == *"The disk has Ventoy 1.1.17; 1.1.18 is pinned here: ventoy disk install updates it"* ]]
   [ -f "$mnt/debian-13.iso" ]
   printf '{"ventoy": "1.1.18", "prepared": "2026-11-20"}\n' > "$mnt/ventoy/anfs.json"
   run "$VENTOY" disk status
@@ -661,75 +691,85 @@ udisksctl mount -b ${d}1" ]
     "$BATS_TEST_DIRNAME/../home/.local/lib/ventoy/pins.yml" > "$HOME/.local/lib/ventoy/pins.yml"
   printf '#!/bin/sh\nfor a; do case "$a" in https://*) u="$a" ;; esac; done\nprev=""; for a; do [ "$prev" = -o ] && o="$a"; prev="$a"; done\necho "$u" >> "$HOME/fetched"\ncp "%s/${u##*/}" "$o"\n' "$BATS_TEST_TMPDIR/web" > "$BATS_TEST_TMPDIR/bin/curl"
   chmod +x "$BATS_TEST_TMPDIR/bin/curl"
-  ON_DISK=1.1.18 run "$VENTOY" disk prepare
+  ON_DISK=1.1.18 run "$VENTOY" disk install
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Fetching Ventoy 1.1.18 (the release anfs/ventoy pins)"*"nothing to update"* ]]
+  [[ "$output" == *"fetching Ventoy 1.1.18 (the release anfs/ventoy pins)"*"Nothing to do"* ]]
   [ "$(cat "$HOME/fetched")" = "https://github.com/ventoy/Ventoy/releases/download/v1.1.18/ventoy-1.1.18-linux.tar.gz" ]
   [ -f "$XDG_DATA_HOME/anfs/tools/ventoy/v1.1.18/ventoy-1.1.18/Ventoy2Disk.sh" ]
-  ON_DISK=1.1.18 run "$VENTOY" disk prepare
-  [[ "$output" != *"Fetching"* ]]
+  ON_DISK=1.1.18 run "$VENTOY" disk install
+  [[ "$output" != *"fetching"* ]]
   [ "$(wc -l < "$HOME/fetched")" -eq 1 ]
 }
 
-@test "plugin sync: adds and updates what differs, leaves what is the same, and lists each" {
+@test "plugin apply: creates and updates what differs, keeps what is the same, a row each" {
   mkdir -p "$HOME/build/script" "$STICK/ventoy/script"
   echo '{"auto_install": []}' > "$HOME/build/ventoy.json"
   echo "new" > "$HOME/build/script/pve2.cfg"
   echo "same" > "$HOME/build/script/pve3.cfg"
   echo "old" > "$STICK/ventoy/script/pve2.cfg"
   echo "same" > "$STICK/ventoy/script/pve3.cfg"
-  run "$VENTOY" plugin sync "$HOME/build"
+  run "$VENTOY" plugin apply "$HOME/build"
   [ "$status" -eq 0 ]
-  [[ "$output" == *$'script/pve2.cfg\tupdated'* ]]
-  [[ "$output" == *$'script/pve3.cfg\tsame'* ]]
-  [[ "$output" == *$'ventoy.json\tadded'* ]]
+  # nothing removed: no question, so no plan; the run's rows
+  [[ "$output" != *" plan "* ]]
+  has_row ventoy/script/pve2.cfg update done "from ~/build/script/pve2.cfg"
+  has_row ventoy/script/pve3.cfg keep done "the same"
+  has_row ventoy/ventoy.json create done "from ~/build/ventoy.json"
+  [[ "$output" == *"Created 1, updated 1, removed 0; 1 the same"* ]]
   [ "$(cat "$STICK/ventoy/script/pve2.cfg")" = new ]
   [ "$(cat "$STICK/ventoy/ventoy.json")" = '{"auto_install": []}' ]
 }
 
-@test "plugin sync: removes what the directory does not have, asking first; -y does not ask; the record is never touched" {
+@test "plugin apply: removes what the directory does not have, the plan first and asking; -y does not ask; the record is never touched" {
   mkdir -p "$HOME/build" "$STICK/ventoy/script"
   echo '{}' > "$HOME/build/ventoy.json"
   echo "gone" > "$STICK/ventoy/script/old.cfg"
   echo '{"ventoy": "1.1.0"}' > "$STICK/ventoy/anfs.json"
   # no terminal and no -y: refused, nothing changed
-  run "$VENTOY" plugin sync "$HOME/build"
+  run "$VENTOY" plugin apply "$HOME/build"
   [ "$status" -eq 77 ]
+  has_row ventoy/script/old.cfg remove plan "not in ~/build"
   [ -f "$STICK/ventoy/script/old.cfg" ] && [ ! -f "$STICK/ventoy/ventoy.json" ]
-  run "$VENTOY" plugin sync -y "$HOME/build"
+  run "$VENTOY" plugin apply -y "$HOME/build"
   [ "$status" -eq 0 ]
-  [[ "$output" == *$'script/old.cfg\tremoved'* ]]
+  has_row ventoy/script/old.cfg remove done "not in ~/build"
   [ ! -e "$STICK/ventoy/script" ]                      # emptied, so gone
   [ -f "$STICK/ventoy/anfs.json" ] && [ -f "$STICK/ventoy/ventoy.json" ]
   [[ "$output" != *anfs.json* ]]
 }
 
-@test "plugin sync -n says what would change and changes nothing; --json is the rows" {
+@test "plugin apply -n says what would change and changes nothing; --json is the rows, the same as the run's but their status" {
   mkdir -p "$HOME/build" "$STICK/ventoy"
   echo '{}' > "$HOME/build/ventoy.json"
   echo "x" > "$STICK/ventoy/stale.cfg"
-  run "$VENTOY" plugin sync -n "$HOME/build"
+  run "$VENTOY" plugin apply -n "$HOME/build"
   [ "$status" -eq 0 ]
-  [[ "$output" == *$'ventoy.json\twould add'* && "$output" == *$'stale.cfg\twould remove'* ]]
+  has_row ventoy/ventoy.json create plan
+  has_row ventoy/stale.cfg remove plan
+  [[ "$output" == *"Would create 1, update 0, remove 1; 0 the same; nothing is changed (-n)"*"next: ventoy plugin apply $HOME/build"* ]]
   [ -f "$STICK/ventoy/stale.cfg" ] && [ ! -f "$STICK/ventoy/ventoy.json" ]
-  run env -u ANFS_TABLE "$VENTOY" plugin sync -n --json "$HOME/build"
+  run "$VENTOY" plugin apply -n --json "$HOME/build"
   [ "$status" -eq 0 ]
-  [ "$(echo "$output" | yq -p json '.[] | select(.file == "ventoy.json") | .status')" = "would add" ]
+  local plan="$output"
+  [ "$(yq -p json -o tsv 'select(.item == "ventoy/ventoy.json") | [.change, .status, .tool]' <<< "$plan")" = $'create\tplan\tventoy' ]
+  run "$VENTOY" plugin apply -y --json "$HOME/build"
+  [ "$status" -eq 0 ]
+  [ "$(grep '"item"' <<< "$output" | sed 's/"status":"done"/"status":"plan"/')" = "$(grep '"item"' <<< "$plan")" ]
 }
 
-@test "plugin sync refuses an invalid ventoy.json, the record in the source, and a missing directory" {
+@test "plugin apply refuses an invalid ventoy.json, the record in the source, and a missing directory" {
   mkdir -p "$HOME/build"
   echo '{"auto_install": [' > "$HOME/build/ventoy.json"
-  run "$VENTOY" plugin sync -y "$HOME/build"
+  run "$VENTOY" plugin apply -y "$HOME/build"
   [ "$status" -eq 1 ]
   [[ "$output" == *"not valid JSON; nothing changed"* ]]
   [ ! -e "$STICK/ventoy/ventoy.json" ]
   echo '{}' > "$HOME/build/ventoy.json"
   echo '{}' > "$HOME/build/anfs.json"
-  run "$VENTOY" plugin sync -y "$HOME/build"
+  run "$VENTOY" plugin apply -y "$HOME/build"
   [ "$status" -eq 1 ]
-  [[ "$output" == *"disk prepare's record"* ]]
-  run "$VENTOY" plugin sync -y "$HOME/nowhere"
+  [[ "$output" == *"disk install's record"* ]]
+  run "$VENTOY" plugin apply -y "$HOME/nowhere"
   [ "$status" -eq 1 ]
 }
 
@@ -747,25 +787,37 @@ udisksctl mount -b ${d}1" ]
 
 # --- -n: the plan, nothing changed ---------------------------------------------------------------
 
-@test "rm -n: each ISO deleted from the disk and the store, nothing changed; without -y the plan before the question" {
+@test "rm -n: each ISO deleted from the disk and the store, nothing changed; the plan before the question" {
   echo debian > "$STORE/debian-13.iso"; echo sum > "$STORE/debian-13.iso.sha256"
   echo a > "$STICK/a.iso"; echo b > "$STICK/b.iso"
   local before
   before=$(snapshot)
   run "$VENTOY" rm -n 'disk:a*' store:debian
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [ "${lines[0]}" = "Plan for ventoy remove disk:a* store:debian; nothing is changed (-n):" ]
-  [[ "${lines[1]}" == "  delete   disk:   2      a.iso" ]]
-  [[ "${lines[2]}" == "  delete   store:  7      debian-13.iso (with its .sha256 and .id)" ]]
-  [ "${lines[3]}" = "Nothing is changed (-n)" ]
+  [[ "${lines[0]}" == "THING "*" CHANGE  STATUS   DETAIL" ]]
+  has_row disk:a.iso remove plan "2 on the disk"
+  has_row store:debian-13.iso remove plan "7, with its .sha256 and .id"
+  [ "${lines[3]}" = "Would remove 1 from the disk and 1 from the store; nothing is changed (-n)" ]
+  [ "${lines[4]}" = "next: ventoy rm disk:a* store:debian" ]
   [ "$(snapshot)" = "$before" ]
+  # --json: a row each, then the summary and the next
+  run "$VENTOY" rm -n --json 'disk:a*' store:debian
+  [ "$(yq -p json -o tsv 'select(.item) | [.item, .change, .status]' <<< "$output")" = $'disk:a.iso\tremove\tplan\nstore:debian-13.iso\tremove\tplan' ]
+  [[ "$output" == *'{"summary":"Would remove 1 from the disk and 1 from the store; nothing is changed (-n)"'* ]]
+  # a glob nothing matches: refused, and -n is 1
   run "$VENTOY" rm --dry-run disk:gone.iso
   [ "$status" -eq 1 ]
+  has_row disk:gone.iso skip refused "no ISO on the disk matches it*"
   [ "$(snapshot)" = "$before" ]
   run "$VENTOY" rm disk:a.iso </dev/null
   [ "$status" -eq 77 ]
-  [[ "$output" == "ventoy remove disk:a.iso will:"*"delete   disk:   2      a.iso"* ]]
+  has_row disk:a.iso remove plan "2 on the disk"
   [ "$(snapshot)" = "$before" ]
+  # the run: its rows done, the plan before them
+  run "$VENTOY" rm -y disk:a.iso
+  [ "$status" -eq 0 ]
+  has_row disk:a.iso remove plan && has_row disk:a.iso remove done "2 on the disk"
+  [[ "$output" == *"Removed 1 from the disk" ]]
 }
 
 @test "disk prune -n: each replaced ISO and what replaces it, nothing deleted" {
@@ -782,13 +834,15 @@ EOF
   before=$(snapshot)
   run "$VENTOY" disk prune -n
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [ "$output" = "Plan for ventoy disk prune; nothing is changed (-n):
-  delete   3      alp-3.1.0-x86_64.iso (replaced by alp-3.2.0-x86_64.iso)
-Nothing is changed (-n)" ]
+  [ "${#lines[@]}" -eq 4 ]
+  has_row disk:alp-3.1.0-x86_64.iso remove plan "3, replaced by alp-3.2.0-x86_64.iso"
+  [ "${lines[2]}" = "Would remove 1 ISO from the disk; nothing is changed (-n)" ]
+  [ "${lines[3]}" = "next: ventoy disk prune" ]
   [ "$(snapshot)" = "$before" ]
   rm "$STICK/alp-3.1.0-x86_64.iso"
   run "$VENTOY" disk prune -n
-  [[ "$output" == *"nothing  no ISO on the disk has a newer release of it there"* ]]
+  [ "$status" -eq 0 ]
+  [[ "$output" == "Nothing to prune: no ISO on the disk has a newer release of it there; nothing is changed (-n)"* ]]
 }
 
 @test "copy -n: each ISO copied or skipped, to the disk, the store and a directory; nothing copied" {
@@ -799,28 +853,35 @@ Nothing is changed (-n)" ]
   before=$(snapshot)
   run "$VENTOY" cp -n 'store:*' disk:
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [[ "$output" == "Plan for ventoy copy store:* disk:; nothing is changed (-n):"* ]]
-  [[ "$output" == *"copy     store:debian-13.iso -> ~/stick/debian-13.iso (7)"* ]]
-  [[ "$output" == *"skip     stray.iso: stray.iso is in ~/stick already"* ]]
+  has_row store:debian-13.iso create plan "-> ~/stick/debian-13.iso (7)"
+  has_row store:stray.iso keep plan "in ~/stick already"
+  [[ "$output" == *"Would copy 1 ISO; nothing is changed (-n)"* ]]
   run "$VENTOY" cp -n disk: store:
-  [[ "$output" == *"skip     disk:other.iso: no catalog entry names other.iso (--add makes it one of your own)"* ]]
+  has_row disk:other.iso skip plan "no catalog entry names other.iso (--add makes it one of your own; or copy it to a directory)"
   run "$VENTOY" cp -n -a 'disk:oth*' store:
-  [[ "$output" == *"add      disk:other.iso to the store as other, a catalog entry of your own"* ]]
+  has_row disk:other.iso create plan "into the store as other, a catalog entry of your own (iso catalog create)"
   run "$VENTOY" cp --dry-run 'disk:oth*' "$HOME/out"
-  [[ "$output" == *"copy     disk:other.iso -> ~/out/other.iso (5)"* ]]
+  has_row disk:other.iso create plan "-> ~/out/other.iso (5)"
   [ "$(snapshot)" = "$before" ]
+  # the plan's rows are the run's, but their status
+  run "$VENTOY" cp -n --json 'store:*' "$HOME/out"
+  local plan="$output"
+  run "$VENTOY" cp --json 'store:*' "$HOME/out"
+  [ "$status" -eq 0 ]
+  [ "$(grep '"item"' <<< "$output" | sed 's/"status":"done"/"status":"plan"/')" = "$(grep '"item"' <<< "$plan")" ]
+  rm "$HOME/out"/*.iso
   # the disk not mounted: -n mounts nothing, and says so
   disk_stubs
   echo "/dev/sdz usb yes -" > "$HOME/disks.txt"
   before=$(snapshot)
   run "$VENTOY" cp -n store:debian disk:
   [ "$status" -eq 1 ]
-  [[ "$output" == *"unknown  the disk's ISOs: it is not mounted, and -n mounts nothing"* ]]
+  has_row disk: skip refused "its ISOs are not known: it is not mounted, and -n mounts nothing*"
   [ ! -e "$HOME/mount.log" ]
   [ "$(snapshot)" = "$before" ]
 }
 
-@test "disk prepare -n: a new image (made, attached, Ventoy installed): nothing made, nothing attached" {
+@test "disk install -n: a new image (made, attached, Ventoy installed): nothing made, nothing attached" {
   linux_stubs
   export VENTOY_HOME="$HOME/vt"
   mkdir -p "$VENTOY_HOME/ventoy"
@@ -828,51 +889,58 @@ Nothing is changed (-n)" ]
   printf '#!/bin/sh\necho "Ventoy2Disk $*" >> "$HOME/mount.log"\n' > "$VENTOY_HOME/Ventoy2Disk.sh"
   local before
   before=$(snapshot)
-  run "$VENTOY" disk prepare -n "$HOME/v.img" --size 2G -g
+  run "$VENTOY" disk install -n "$HOME/v.img" --size 2G -g
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [ "$output" = "Plan for ventoy disk prepare $HOME/v.img; nothing is changed (-n):
-  make     $HOME/v.img (a sparse disk image of 2G): it is not there
-  attach   it as a loop device (losetup), detached at the end
-  erase    the image $HOME/v.img: Ventoy 1.1.18 installed (Ventoy2Disk.sh -i -g); ALL DATA on it is lost
-  record   Ventoy 1.1.18 in ventoy/anfs.json on its data partition (for disk status)
-Nothing is changed (-n)" ]
+  [ "${#lines[@]}" -eq 7 ]
+  has_row "$HOME/v.img" create plan "a sparse disk image of 2G: it is not there"
+  has_row "$HOME/v.img" run plan "attached as a loop device (losetup), detached at the end"
+  has_row "$HOME/v.img" create plan "Ventoy 1.1.18 installed (Ventoy2Disk.sh -i -g): ALL DATA on the image is lost"
+  has_row "$HOME/v.img:ventoy/anfs.json" update plan "Ventoy 1.1.18, on its data partition (for disk status)"
+  [ "${lines[5]}" = "Would make the image $HOME/v.img and install Ventoy 1.1.18 on it; nothing is changed (-n)" ]
   [ "$(snapshot)" = "$before" ]
   [ ! -e "$HOME/losetup.log" ] && [ ! -e "$HOME/mount.log" ]
   # an image there: attached, then updated or installed; only losetup -j asked
   : > "$HOME/w.img"
   before=$(snapshot)
-  run "$VENTOY" disk prepare -n "$HOME/w.img"
+  run "$VENTOY" disk install -n "$HOME/w.img"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"attach   $HOME/w.img as a loop device (losetup)"*"ventoy disk status $HOME/w.img says which"* ]]
+  has_row "$HOME/w.img" run plan "attached as a loop device (losetup)*"
+  has_row "$HOME/w.img" update plan "*ventoy disk status $HOME/w.img says which)"
   [ "$(cat "$HOME/losetup.log")" = "losetup -j $HOME/w.img" ]
   rm "$HOME/losetup.log"
   [ "$(snapshot)" = "$before" ]
 }
 
-@test "disk prepare -n on a disk: the update (unmounted, mounted again) or the install (erased); nothing run" {
+@test "disk install -n on a disk: the update (unmounted, mounted again) or the install (erased); nothing run" {
   prepare_stubs
   local d="$D" mnt="$HOME/mnt/v" before
   echo "$d usb yes $mnt" > "$HOME/disks.txt"
   before=$(snapshot)
-  run "$VENTOY" disk prepare -n
+  run "$VENTOY" disk install -n
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [[ "$output" == *"unmount  ${d}1 from $mnt (for the update"*"update   Ventoy on $d from 1.1.17 to 1.1.18 (Ventoy2Disk.sh -u): its ISOs are kept"* ]]
+  has_row "${d}1" run plan "unmounted from $mnt for the update; mounted there again after it"
+  has_row "$d" update plan "Ventoy 1.1.17 to 1.1.18 (Ventoy2Disk.sh -u): its ISOs are kept"
   [ ! -e "$HOME/mount.log" ]
-  ON_DISK=1.1.18 run "$VENTOY" disk prepare -n
-  [[ "$output" == *"nothing  $d has Ventoy 1.1.18, the release pinned here"* ]]
-  ON_DISK=1.1.20 run "$VENTOY" disk prepare -n
+  ON_DISK=1.1.18 run "$VENTOY" disk install -n
+  has_row "$d" keep plan "has Ventoy 1.1.18, the release pinned here"
+  ON_DISK=1.1.20 run "$VENTOY" disk install -n
   [ "$status" -eq 1 ]
-  [[ "$output" == *"refuse   $d has Ventoy 1.1.20, newer than the 1.1.18 pinned here"* ]]
+  has_row "$d" update refused "has Ventoy 1.1.20, newer than the 1.1.18 pinned here: no downgrade"
   [ "$(snapshot)" = "$before" ]
   echo "$d usb no -" > "$HOME/disks.txt"
   before=$(snapshot)
-  run "$VENTOY" disk prepare -n "$d"
-  [[ "$output" == *"erase    $d ("*"): Ventoy 1.1.18 installed (Ventoy2Disk.sh -i); ALL DATA on it is lost"* ]]
+  run "$VENTOY" disk install -n "$d"
+  has_row "$d" create plan "Ventoy 1.1.18 installed (Ventoy2Disk.sh -i): ALL DATA on * is lost"
   [ ! -e "$HOME/mount.log" ]
   [ "$(snapshot)" = "$before" ]
+  # an erase is typed at a terminal: refused without one (77), nothing run
+  run "$VENTOY" disk install "$d" </dev/null
+  [ "$status" -eq 77 ]
+  [[ "$output" == *"this erases $d"* ]]
+  [ ! -e "$HOME/mount.log" ]
   # no -y: the plan, then the question
   echo "$d usb yes $mnt" > "$HOME/disks.txt"
-  run "$VENTOY" disk prepare </dev/null
+  run "$VENTOY" disk install </dev/null
   [ "$status" -eq 77 ]
-  [[ "$output" == *"ventoy disk prepare $d will:"*"update   Ventoy on $d"* ]]
+  has_row "$d" update plan "Ventoy 1.1.17 to 1.1.18*"
 }

@@ -1,6 +1,6 @@
 version: 0.6.1
 author: rjayroach
-description: Ventoy USB sticks of bootable ISOs, copied from the ISO store (ventoy)
+description: "Ventoy USB sticks of bootable ISOs, copied from the ISO store (ventoy)"
 categories: [utils]
 # the iso command over the ISO store its sticks are copied from (anfs/iso: iso pull; anfs-x11ls)
 depends: [iso]
@@ -9,3 +9,8 @@ links: [.local/lib/ventoy/]
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: common
+  # the state its commands name (anfs-gptfs Q8: every noun a kind): the USB disks it finds, the
+  # plugin files on a disk's ventoy/; the ISOs its top-level commands copy are anfs/iso's
+  kinds:
+    - {name: ventoy-disks, class: state, noun: disk}
+    - {name: ventoy-plugins, class: state, noun: plugin}

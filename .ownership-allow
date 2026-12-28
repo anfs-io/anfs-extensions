@@ -3,3 +3,4 @@
 # <tool>'s that the file's code reads or writes (lib/anfs/ownership.sh says what a hit is). Only a
 # hit not listed here fails. Pay a debt, then delete its line (the check says which lines no longer
 # match). Never add a line without an item that says how it goes away: precedent is not permission.
+packages/ventoy/home/.local/bin/ventoy:ventoy:handout anfs-860hm # not its files: list's file is an ISO's name (iso list's column), plugin list's a file on the disk; the rule reads every file key once a package declares kinds (its state kinds, anfs-gptfs): goes when the rule tells data from a keeper's path (Q10)

@@ -5,8 +5,8 @@ A wrapper around the upstream [Ventoy](https://www.ventoy.net) release: it prepa
 
 ```bash
 ventoy disk list                      # USB disks: DEVICE SIZE PREPARED USB_ID BUS_ADDR MOUNTED NAME
-ventoy disk prepare /dev/sdb          # install Ventoy (Linux; ERASES the disk, asks for its path)
-ventoy disk prepare                   # later: update the Ventoy disk to the release pinned here
+ventoy disk install /dev/sdb          # install Ventoy (Linux; ERASES the disk, asks for its path)
+ventoy disk install                   # later: update the Ventoy disk to the release pinned here
 ventoy disk status                    # the disk, and its Ventoy against the pin
 iso catalog pull                            # ask the publishers for each ISO's newest release
 iso pull alpine proxmox               # download into the store
@@ -27,11 +27,11 @@ Two places hold ISOs, and the commands name them `disk:` and `store:`:
 `ventoy ls` is the store (`ventoy ls store:` the same: on the disk or not); `ventoy ls disk:` the
 disk. Some of them: the list flags, `ventoy ls disk: --file='deb*'`, `--status=replaced`,
 `--sort=`, `--columns=` (a place takes no glob in ls). Both have `iso ls`'s columns, ISO STATUS ARCH
-VERSION FILE SIZE, and color the status on a terminal (green: current, on disk). `copy` (alias `cp`) and `remove` (alias `rm`) take the same places,
+VERSION FILE SIZE, and color the status on a terminal (green: current, on disk). `copy` (typed `cp`) and `remove` (typed `rm`) take the same places,
 below.
 
-The commands on the disk itself are a group, `ventoy disk`: `list`, `prepare`, `status`,
-`prune` and `path`. Only `prepare` runs Ventoy2Disk.sh, which is Linux only; on macOS the wrapper copies ISOs
+The commands on the disk itself are a group, `ventoy disk`: `list`, `install`, `status`,
+`prune` and `path`. Only `install` runs Ventoy2Disk.sh, which is Linux only; on macOS the wrapper copies ISOs
 to a disk that is already prepared.
 
 ## The disk
@@ -47,32 +47,32 @@ A data partition that is mounted already (a desktop's automount, as on a Raspber
 `/Volumes/Ventoy` on macOS) is used where it is, and left mounted. One that is not is mounted for
 the command and unmounted again (Linux). A disk image can't be found: name it in `VENTOY_DISK`.
 
-## Ventoy on the disk: disk prepare
+## Ventoy on the disk: disk install
 
-`ventoy disk prepare` makes a disk carry the Ventoy release pinned here
+`ventoy disk install` makes a disk carry the Ventoy release pinned here
 (`~/.local/lib/ventoy/pins.yml`, linked from this package). The release is fetched the first time
 it is needed, checked against the pin, and kept (`~/.local/share/anfs/tools/ventoy/<version>/`); nothing is
 downloaded when the package is installed.
 
-- **A disk without Ventoy** is installed on, which erases it: name it (`ventoy disk prepare
+- **A disk without Ventoy** is installed on, which erases it: name it (`ventoy disk install
   /dev/sdb`), and type its path to confirm. `-f` reinstalls over Ventoy the same way.
-- **A Ventoy disk** is updated, its ISOs kept: `ventoy disk prepare` alone takes the Ventoy disk
+- **A Ventoy disk** is updated, its ISOs kept: `ventoy disk install` alone takes the Ventoy disk
   found. Nothing happens when it has the pinned release already, and a newer one is never
-  downgraded. It asks first (`-y` does not). A mounted disk is unmounted for the update and
+  downgraded. It prints the plan and asks first (`-y` does not ask). A mounted disk is unmounted for the update and
   mounted again where it was (through udisks for a desktop's automount), also when the update
   fails.
 
 Either way it records what it installed on the disk's data partition, `ventoy/anfs.json`
 (`{"ventoy": "1.1.18", "prepared": "2026-11-19"}`): `ventoy disk status` reads it with no root,
 and `ventoy cp ... disk:` asks first when the disk's Ventoy is older than the pin (in a terminal;
-otherwise it says so). A disk prepared elsewhere has no record until `disk prepare` reads its
+otherwise it says so). A disk installd elsewhere has no record until `disk install` reads its
 version and writes one. A bump of the pin is the new version and its sum in `pins.yml`, then
-`ventoy disk prepare` on each disk. `VENTOY_HOME` names a release of your own instead.
+`ventoy disk install` on each disk. `VENTOY_HOME` names a release of your own instead.
 
 ```
 $ ventoy disk status
 Disk:     /dev/sda (found), 119.2G, ESD310C TS128GESD310C, mounted at /media/rws/Ventoy
-Ventoy:   1.1.17 (prepared 2026-11-19); 1.1.18 is pinned here: ventoy disk prepare updates it, ISOs kept
+Ventoy:   1.1.17 (prepared 2026-11-19); 1.1.18 is pinned here: ventoy disk install updates it, ISOs kept
 ```
 
 ## The catalog and the store are anfs's
@@ -173,22 +173,23 @@ the same size there already is skipped, and there has to be room for them all be
 ## Plugin files: ventoy/
 
 Ventoy reads its plugins from the disk's `ventoy/` directory: `ventoy.json`, and the files it
-names (`auto_install` scripts such as Debian preseeds, themes). `ventoy plugin sync <dir>` makes
+names (`auto_install` scripts such as Debian preseeds, themes). `ventoy plugin apply <dir>` makes
 that directory hold exactly what `<dir>` holds: a file missing or different on the disk is
 copied (by way of `.part`), one the disk has and `<dir>` does not is removed, asked first (`-y`
-does not ask). `-n` says what would change and changes nothing. FILE STATUS: `added`,
-`updated`, `removed`, `same` (`would …` with `-n`); `--json` is those rows.
+does not ask). `-n` prints the plan and changes nothing. Each file is a row of the plan shape
+(THING CHANGE STATUS DETAIL: `ventoy/<file>`, `create`, `update`, `remove` or `keep`), the plan's
+STATUS `plan`, the run's `done`; `--json` is those rows, a JSON line each.
 
 - A `ventoy.json` that is not valid JSON is refused before anything changes: Ventoy would
   ignore every plugin silently.
-- `ventoy/anfs.json`, the record `disk prepare` writes, is never listed, copied or removed; a
+- `ventoy/anfs.json`, the record `disk install` writes, is never listed, copied or removed; a
   `<dir>` holding one is refused.
 - Nothing here writes the plugin files: a tool that generates them (cim's preseeds) renders
-  them into a directory and syncs it. `ventoy plugin ls` lists what is on the disk.
+  them into a directory and applies it. `ventoy plugin ls` lists what is on the disk.
 
 ## A disk image for a PiKVM
 
-A path that does not exist is created as a sparse image: `ventoy disk prepare ~/ventoy.img
+A path that does not exist is created as a sparse image: `ventoy disk install ~/ventoy.img
 --size 32G`. Served over NFS, a PiKVM presents it to its host as a USB flash drive. Never change it
 while the PiKVM has it connected: `pikvm msd with -- ventoy cp store:x disk:`. The same image
 boots a pmm machine: `pmm up <machine> --media "$(ventoy disk path)"`.
