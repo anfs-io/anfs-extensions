@@ -15,8 +15,8 @@ setup() {
   local lib="${ANFS_TEST_LIB:-${ANFS_LIB:-$(a=$(command -v anfs) && a=$(readlink -f "$a") && echo "${a%/*/*}/lib/anfs")}}"
   [[ -f "$lib/bash.sh" && -f "$lib/table.sh" ]] || skip "anfs's libraries are not installed at $lib"
   mkdir -p "$BATS_TEST_TMPDIR/home/.local/lib"
-  ln -s "$(cd "$lib" && pwd -P)" "$BATS_TEST_TMPDIR/home/.local/lib/anfs"
-  export ANFS_LIB="$(cd -P "$BATS_TEST_TMPDIR/home/.local/lib/anfs" && pwd)"
+  ln -s "$(cd "$lib" && pwd -P)" "$BATS_TEST_TMPDIR/home/.anfs-lib"
+  export ANFS_LIB="$(cd -P "$BATS_TEST_TMPDIR/home/.anfs-lib" && pwd)"
   export HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
   export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
@@ -408,7 +408,7 @@ EOF
 }
 
 @test "opm config: list, set and get on a temp home (core's lib/anfs/config.sh)" {
-  [[ -f "$HOME/.local/lib/anfs/config.sh" ]] || skip "this core's lib/anfs has no config.sh"
+  [[ -f "$HOME/.anfs-lib/config.sh" ]] || skip "this core's lib/anfs has no config.sh"
   mkdir -p "$XDG_CONFIG_HOME/anfs/tools/opm"
   cp "$BATS_TEST_DIRNAME/../home/.config/anfs/tools/opm/opm.env" "$XDG_CONFIG_HOME/anfs/tools/opm/"
   run "$PROV" config list

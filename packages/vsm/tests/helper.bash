@@ -38,8 +38,9 @@ vsm_setup() {
   HOME="$BATS_TEST_TMPDIR/home"
   mkdir -p "$HOME/.local/lib/vsm.d" "$HOME/.config/anfs/tools/vsm"
   HOME=$(cd "$HOME" && pwd -P)
-  ln -s "$ANFS_LIB_REAL" "$HOME/.local/lib/anfs"
-  export ANFS_LIB="$(cd -P "$HOME/.local/lib/anfs" && pwd)"
+  ln -s "$ANFS_LIB_REAL" "$HOME/.anfs-lib"
+  export ANFS_LIB="$(cd -P "$HOME/.anfs-lib" && pwd)"
+  mkdir -p "$HOME/.local/lib/anfs/tools"
   ln -s "$VSM_PKG/home/.local/lib/anfs/tools/vsm" "$HOME/.local/lib/anfs/tools/vsm"
   export HOME XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"

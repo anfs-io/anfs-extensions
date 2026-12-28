@@ -1,19 +1,19 @@
 # guard.bats's setup (the same file in anfs/opencode and anfs/pi): a temp HOME, a git work tree at
 # ~/r, and a stub agm on PATH that answers `hook run before-edit --json` by the path (main/: block, warn/:
-# warn, skip/: a skip, else not governed) and records AGM_AGENT and its arguments in calls.
+# warn, skip/: a skip, else not governed) and records ANFS_ACTOR and its arguments in calls.
 
 guard_setup() {
   PKG="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
   command -v node >/dev/null || skip "no node"
   command -v jq >/dev/null || skip "no jq"
   export HOME="$BATS_TEST_TMPDIR/home" XDG_CONFIG_HOME="$BATS_TEST_TMPDIR/home/.config" XDG_CACHE_HOME="$BATS_TEST_TMPDIR/home/.cache"
-  unset ANFS_AGM_CACHE_HOME AGM_AGENT DSM_AGENT PI_CODING_AGENT_DIR
+  unset ANFS_AGM_CACHE_HOME ANFS_ACTOR PI_CODING_AGENT_DIR
   mkdir -p "$BATS_TEST_TMPDIR/bin" "$HOME/r/.git"
   F="$PKG/home/.local/lib/agm.d/$1/agm-guard.ts"
   AD="$PKG/home/.local/lib/agm.d/$1/adapter"
   cat > "$BATS_TEST_TMPDIR/bin/agm" <<STUB
 #!/bin/sh
-echo "\$AGM_AGENT \$*" >> "$BATS_TEST_TMPDIR/calls"
+echo "\$ANFS_ACTOR \$*" >> "$BATS_TEST_TMPDIR/calls"
 p=\$6
 r="on the default branch (main) of acme/app"
 case "\$p" in

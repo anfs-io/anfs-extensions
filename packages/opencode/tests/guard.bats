@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # agm's guard in OpenCode (anfs-1cmao): agm-guard.ts loaded by guard.mjs (node, its types
 # stripped) with a fake plugin API, against a stub agm that answers `hook run before-edit --json` by the
-# path (main/: block, warn/: warn, skip/: a skip, else not governed) and records AGM_AGENT; and
+# path (main/: block, warn/: warn, skip/: a skip, else not governed) and records ANFS_ACTOR; and
 # the adapter's hooks check|sync|remove and guard check in a temp HOME. No real opencode runs.
 # Run: timeout 120 bats packages/opencode/tests/guard.bats </dev/null
 
@@ -39,7 +39,7 @@ g() { run node --experimental-strip-types --no-warnings "$PKG/tests/guard.mjs" o
   [ "$(jf "$output" .blocked)" = null ] && [ ! -s "$BATS_TEST_TMPDIR/calls" ]
 }
 
-@test "agm failing or missing: the edit goes on, the agent told; the shells get AGM_AGENT and DSM_AGENT" {
+@test "agm failing or missing: the edit goes on, the agent told; the shells get ANFS_ACTOR" {
   printf '#!/bin/sh\nexit 3\n' > "$BATS_TEST_TMPDIR/bin/agm"
   g edit write '{"path":"main/a.rb"}'
   [ "$(jf "$output" .blocked)" = null ]
@@ -48,7 +48,7 @@ g() { run node --experimental-strip-types --no-warnings "$PKG/tests/guard.mjs" o
   g edit write '{"path":"main/a.rb"}'
   [[ "$(jf "$output" .after)" == *"agm is not installed"* ]]
   g env
-  [ "$(jq -c .env <<< "$output")" = '{"AGM_AGENT":"opencode","DSM_AGENT":"opencode"}' ]
+  [ "$(jq -c .env <<< "$output")" = '{"ANFS_ACTOR":"opencode"}' ]
 }
 
 @test "the adapter: hooks sync links the plugin into opencode's plugins; check; a person's file is kept; remove" {

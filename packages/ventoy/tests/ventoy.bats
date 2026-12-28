@@ -36,8 +36,8 @@ setup() {
   local lib="${ANFS_TEST_LIB:-${ANFS_LIB:-$(a=$(command -v anfs) && a=$(readlink -f "$a") && echo "${a%/*/*}/lib/anfs")}}"
   [[ -f "$lib/bash.sh" && -f "$lib/table.sh" && -f "$lib/iso.sh" ]] || skip "anfs's libraries are not installed at $lib"
   mkdir -p "$BATS_TEST_TMPDIR/home/.local/lib" "$BATS_TEST_TMPDIR/bin"
-  ln -s "$(cd "$lib" && pwd -P)" "$BATS_TEST_TMPDIR/home/.local/lib/anfs"
-  export ANFS_LIB="$(cd -P "$BATS_TEST_TMPDIR/home/.local/lib/anfs" && pwd)"
+  ln -s "$(cd "$lib" && pwd -P)" "$BATS_TEST_TMPDIR/home/.anfs-lib"
+  export ANFS_LIB="$(cd -P "$BATS_TEST_TMPDIR/home/.anfs-lib" && pwd)"
   HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
   XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
@@ -240,7 +240,7 @@ EOF
   [ "$status" -eq 64 ]
   run "$VENTOY" __complete copy ""
   [[ "$output" == *$'\n'"store:debian"$'\n'* && "$output" == *$'\n'"store:arch"* ]]
-  local iso="$(cd -P "$HOME/.local/lib/anfs" && pwd)/../../../packages/anfs/home/.local/bin/iso"
+  local iso="$(cd -P "$HOME/.anfs-lib" && pwd)/../../../packages/anfs/home/.local/bin/iso"
   [[ -x "$iso" ]] || skip "no iso beside the libraries"
   touch "$STORE/debian-13.iso" "$STORE/stray.iso"
   echo sum > "$STORE/debian-13.iso.sha256"
@@ -506,7 +506,7 @@ STUB
 }
 
 @test "ventoy config: list, set and get on a temp home (core's lib/anfs/config.sh)" {
-  [[ -f "$HOME/.local/lib/anfs/config.sh" ]] || skip "this core's lib/anfs has no config.sh"
+  [[ -f "$HOME/.anfs-lib/config.sh" ]] || skip "this core's lib/anfs has no config.sh"
   mkdir -p "$XDG_CONFIG_HOME/anfs/tools/ventoy"
   cp "$BATS_TEST_DIRNAME/../home/.config/anfs/tools/ventoy/ventoy.env" "$XDG_CONFIG_HOME/anfs/tools/ventoy/"
   run "$VENTOY" config list

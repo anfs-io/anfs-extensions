@@ -10,7 +10,7 @@ set -uo pipefail
 # which may find macOS's 3.2. The library as every tool finds it: ANFS_LIB, else the anfs on PATH's
 _anfs_lib=${ANFS_LIB:-}
 if [ -z "$_anfs_lib" ] && _anfs_lib=$(command -v anfs); then
-  while [ ! -d "${_anfs_lib%/*/*}/lib/anfs" ] && [ -L "$_anfs_lib" ]; do
+  while [ ! -f "${_anfs_lib%/*/*}/lib/anfs/paths.sh" ] && [ -L "$_anfs_lib" ]; do
     _anfs_l=$(readlink "$_anfs_lib"); case $_anfs_l in /*) _anfs_lib=$_anfs_l ;; *) _anfs_lib=${_anfs_lib%/*}/$_anfs_l ;; esac
   done
   _anfs_lib=${_anfs_lib%/*/*}/lib/anfs

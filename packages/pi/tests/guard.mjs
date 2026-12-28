@@ -3,7 +3,7 @@
 // --experimental-strip-types). Prints one JSON object.
 //
 //   node guard.mjs pi <file> edit <tool> <path> <cwd>       tool_call, then tool_result
-//   node guard.mjs pi <file> env                            AGM_AGENT, DSM_AGENT once loaded
+//   node guard.mjs pi <file> env                            ANFS_ACTOR once loaded
 //   node guard.mjs opencode <file> <dir> edit <tool> <input JSON>   execute.before, then .after
 //   node guard.mjs opencode <file> <dir> env                shell.hook("create.before")
 
@@ -31,7 +31,7 @@ if (harness === "pi") {
 		if (!call?.block) result = (await run("tool_result", { type: "tool_result", toolName: tool, toolCallId: "t1", input: { path }, content: [{ type: "text", text: "done" }], isError: false }, ctx(cwd))) ?? null;
 		out({ call: call ?? null, result, notified, handlers: Object.keys(handlers).sort() });
 	} else if (op === "env") {
-		out({ AGM_AGENT: process.env.AGM_AGENT ?? null, DSM_AGENT: process.env.DSM_AGENT ?? null });
+		out({ ANFS_ACTOR: process.env.ANFS_ACTOR ?? null });
 	}
 } else {
 	const [directory, op, ...a] = rest;

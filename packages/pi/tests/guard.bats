@@ -37,7 +37,7 @@ e() { g edit "$1" "$2" "$HOME/r"; }
   [ "$(jf "$output" .call)" = null ] && [ ! -s "$BATS_TEST_TMPDIR/calls" ]
 }
 
-@test "agm failing or missing: the edit goes on, the agent told; Pi's environment gets AGM_AGENT and DSM_AGENT" {
+@test "agm failing or missing: the edit goes on, the agent told; Pi's environment gets ANFS_ACTOR" {
   printf '#!/bin/sh\nexit 3\n' > "$BATS_TEST_TMPDIR/bin/agm"
   e write main/a.rb
   [ "$(jf "$output" .call)" = null ]
@@ -46,7 +46,7 @@ e() { g edit "$1" "$2" "$HOME/r"; }
   e write main/a.rb
   [[ "$(jf "$output" '.result.content[-1].text')" == *"agm is not installed"* ]]
   g env
-  [ "$(jq -c . <<< "$output")" = '{"AGM_AGENT":"pi","DSM_AGENT":"pi"}' ]
+  [ "$(jq -c . <<< "$output")" = '{"ANFS_ACTOR":"pi"}' ]
 }
 
 @test "the adapter: hooks sync links the extension into pi's extensions; check; a person's file is kept; remove" {

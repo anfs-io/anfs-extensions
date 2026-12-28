@@ -10,10 +10,10 @@ setup() {
   OVM_SH="$BATS_TEST_DIRNAME/../home/.config/sh/20-tools/ovm.sh"
   # anfs.sh is anfs/core's, in the checkout of the libraries ovm_setup linked: distro/lib/anfs ->
   # packages/core/home/.config/sh
-  ANFS_SH="$(cd "$HOME/.local/lib/anfs" && pwd -P)/../../../packages/core/home/.config/sh/10-lib/anfs.sh"
+  ANFS_SH="$(cd "$HOME/.anfs-lib" && pwd -P)/../../../packages/core/home/.config/sh/10-lib/anfs.sh"
 }
 
-need_anfs_sh() { [[ -f "$ANFS_SH" ]] || skip "core's sh/10-lib/anfs.sh is not next to $HOME/.local/lib/anfs"; }
+need_anfs_sh() { [[ -f "$ANFS_SH" ]] || skip "core's sh/10-lib/anfs.sh is not next to $HOME/.anfs-lib"; }
 
 @test "cd: in help, needs the shell function, completes a vault" {
   vault notes

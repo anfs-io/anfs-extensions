@@ -27,8 +27,8 @@ ovm_setup() {
   export HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
   export ANFS_LOG=off   # no log file from tests (lib/anfs/log.sh)
   mkdir -p "$HOME/.local/lib"
-  ln -s "$(cd "$lib" && pwd -P)" "$HOME/.local/lib/anfs"
-  export ANFS_LIB="$(cd -P "$HOME/.local/lib/anfs" && pwd)"
+  ln -s "$(cd "$lib" && pwd -P)" "$HOME/.anfs-lib"
+  export ANFS_LIB="$(cd -P "$HOME/.anfs-lib" && pwd)"
   VAULTS="$HOME/vaults"
 
   export WSM_LEVELS="$BATS_TEST_TMPDIR/levels"
@@ -48,6 +48,7 @@ STUB
   # ovm's library (~/.local/lib/anfs/tools/ovm): the package's skeleton and fixture pins, and curl a stub that
   # serves the fixture releases and logs each URL. No test reaches the network.
   _ovm_fixture_lib
+  mkdir -p "$HOME/.local/lib/anfs/tools"
   ln -s "$BATS_FILE_TMPDIR/ovm-fixture/lib" "$HOME/.local/lib/anfs/tools/ovm"
   export OVM_RELEASES="$BATS_TEST_TMPDIR/releases" CURL_LOG="$BATS_TEST_TMPDIR/curl.log"
   cp -R "$BATS_FILE_TMPDIR/ovm-fixture/releases" "$OVM_RELEASES"

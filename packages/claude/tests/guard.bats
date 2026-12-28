@@ -16,6 +16,7 @@ setup() {
   ln -s "$PKG/home/.local/lib/agm.d/claude" "$HOME/.local/lib/agm.d/claude"
   # agm, its library and settings: claude_setup links them (the messages line's agm); again here
   ln -sfn "$AGM" "$HOME/.local/bin/agm"
+  mkdir -p "$HOME/.local/lib/anfs/tools"
   ln -sfn "$CORE/packages/agm/home/.local/lib/anfs/tools/agm" "$HOME/.local/lib/anfs/tools/agm"
   ln -sfn "$CORE/packages/agm/home/.config/anfs/tools/agm/agm.env" "$HOME/.config/anfs/tools/agm/agm.env"
   GUARD="$HOME/.local/lib/agm.d/claude/hook"
@@ -43,7 +44,7 @@ esac
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/wsm"
   ln -s "$AGM" "$BATS_TEST_TMPDIR/bin/agm"
-  unset AGM_AGENT DSM_AGENT DSM_SESSION
+  unset ANFS_ACTOR
 }
 
 # The hook's entry <entry> with the event <json> on stdin
@@ -85,7 +86,7 @@ edit() { hook before-edit '{"session_id":"s1","cwd":"'"$SP"'","tool_name":"Edit"
   [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
-@test "start: AGM_AGENT, DSM_AGENT and DSM_SESSION into CLAUDE_ENV_FILE, once; the start hook's text as context" {
+@test "start: ANFS_ACTOR into CLAUDE_ENV_FILE, once; the start hook's text as context" {
   export CLAUDE_ENV_FILE="$BATS_TEST_TMPDIR/env"
   hook start '{"session_id":"abc-1","cwd":"'"$SP"'"}'
   [ "$status" -eq 0 ] && [ -z "$output" ]
@@ -96,7 +97,7 @@ edit() { hook before-edit '{"session_id":"s1","cwd":"'"$SP"'","tool_name":"Edit"
   [ "$(jq -r .hookSpecificOutput.hookEventName <<< "$output")" = SessionStart ]
   [ "$(jq -r .hookSpecificOutput.additionalContext <<< "$output")" = $'the notes\n"quoted"' ]
   hook start '{"session_id":"abc-1","cwd":"'"$SP"'"}'
-  [ "$(cat "$CLAUDE_ENV_FILE")" = $'export AGM_AGENT=claude-code\nexport DSM_AGENT=claude-code\nexport DSM_SESSION=abc-1' ]
+  [ "$(cat "$CLAUDE_ENV_FILE")" = 'export ANFS_ACTOR=claude:abc-1' ]
   # an agent's skip, in that shell, is refused
   run bash -c 'source "$1"; cd "$2" && _ANFS_TEST_TERMINAL=1 "$3" skip "please" </dev/null' _ "$CLAUDE_ENV_FILE" "$SP" "$AGM"
   [ "$status" -eq 77 ]

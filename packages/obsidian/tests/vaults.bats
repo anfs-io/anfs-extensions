@@ -247,7 +247,7 @@ YML
       [ -n "$dest" ] || continue
       anfs_link_one "$src" "$HOME/$dest" || exit 1
       echo "$dest -> $src"
-    done <<< "$ANFS_MF_SRCS"' _ "$HOME/.local/lib/anfs" "$BATS_TEST_TMPDIR/layer"
+    done <<< "$ANFS_MF_SRCS"' _ "$HOME/.anfs-lib" "$BATS_TEST_TMPDIR/layer"
   [ "$status" -eq 0 ]
   [ "$output" = "vaults/apex -> $icloud" ]
   [ "$(readlink vaults/apex)" = "../Library/Mobile Documents/iCloud~md~obsidian/Documents/apex" ]
@@ -310,7 +310,7 @@ YML
 }
 
 @test "ovm config: list, set and get on a temp home (core's lib/anfs/config.sh)" {
-  [[ -f "$HOME/.local/lib/anfs/config.sh" ]] || skip "this core's lib/anfs has no config.sh"
+  [[ -f "$HOME/.anfs-lib/config.sh" ]] || skip "this core's lib/anfs has no config.sh"
   mkdir -p "$XDG_CONFIG_HOME/anfs/tools/ovm"
   cp "$BATS_TEST_DIRNAME/../home/.config/anfs/tools/ovm/ovm.env" "$XDG_CONFIG_HOME/anfs/tools/ovm/"
   run "$OVM" config list

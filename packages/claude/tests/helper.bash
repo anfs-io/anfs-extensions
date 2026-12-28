@@ -21,7 +21,7 @@ _CLAUDE_REAL_HOME="${_CLAUDE_REAL_HOME:-$HOME}"
 claude_guard() {
   local tmp out d
   tmp=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
-  out=$(bash -c 'source "$HOME/.local/lib/anfs/paths.sh"
+  out=$(bash -c 'source "$HOME/.anfs-lib/paths.sh"
     printf "%s\n" "$ANFS_STATE_HOME" "$ANFS_CONFIG_HOME" "$ANFS_DATA_HOME" "$ANFS_CACHE_HOME" "$_ANFS_SOURCES_DIR" \
       "${ANFS_WSM_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/wsm}" "${ANFS_WSM_CONFIG_HOME:-$XDG_CONFIG_HOME/anfs/tools/wsm}" "$ANFS_DATA_HOME/organizations" \
       "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
@@ -79,14 +79,15 @@ claude_setup() {
   export _ANFS_MACHINE_DEFAULT=   # no tool's default list: only the sources a test lists (mksource)
   # What ppm links: core's libraries and wsm, this package's lib/wsm.d/claude (one link each)
   mkdir -p "$HOME/.local/lib/wsm.d" "$HOME/.local/bin"
-  ln -s "$lib" "$HOME/.local/lib/anfs"
-  export ANFS_LIB="$(cd -P "$HOME/.local/lib/anfs" && pwd)"
+  ln -s "$lib" "$HOME/.anfs-lib"
+  export ANFS_LIB="$(cd -P "$HOME/.anfs-lib" && pwd)"
   ln -s "$PKG/home/.local/lib/wsm.d/claude" "$HOME/.local/lib/wsm.d/claude"
   ln -s "$WSM" "$HOME/.local/bin/wsm"
   # agm (agm message count, the messages line's: anfsd's summary as agm's watch keeps it), its
   # library and settings, and the bus definitions (anfs/nats's)
   mkdir -p "$HOME/.local/lib/anfs.d" "$XDG_CONFIG_HOME/anfs/tools/agm"
   ln -s "$CORE/packages/agm/home/.local/bin/agm" "$HOME/.local/bin/agm"
+  mkdir -p "$HOME/.local/lib/anfs/tools"
   ln -s "$CORE/packages/agm/home/.local/lib/anfs/tools/agm" "$HOME/.local/lib/anfs/tools/agm"
   ln -s "$CORE/packages/agm/home/.config/anfs/tools/agm/agm.env" "$XDG_CONFIG_HOME/anfs/tools/agm/agm.env"
   ln -s "$CORE/packages/nats/home/.local/lib/anfs.d/nats" "$HOME/.local/lib/anfs.d/nats"

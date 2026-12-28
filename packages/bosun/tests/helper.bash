@@ -47,7 +47,7 @@ _bosun_ruby() {
 bosun_guard() {
   local tmp out d
   tmp=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
-  out=$(bash -c 'source "$HOME/.local/lib/anfs/paths.sh"
+  out=$(bash -c 'source "$HOME/.anfs-lib/paths.sh"
     printf "%s\n" "$ANFS_STATE_HOME" "$ANFS_CONFIG_HOME" "$ANFS_DATA_HOME" "$ANFS_CACHE_HOME" "$_ANFS_SOURCES_DIR" \
       "${ANFS_WSM_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/wsm}" "$ANFS_DATA_HOME/organizations" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
       "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "${XDG_RUNTIME_DIR:-}" "${ANFS_ANFSD_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/anfsd}" "$HOME"') ||
@@ -94,7 +94,7 @@ bosun_setup() {
   # nothing of the session running the tests: its run, actor, harness, settings, keys
   unset ANFS_JOB _ANFS_JOB_SAID ANFS_EVENT_SPOOL_DIR ANFS_RUN ANFS_ACTOR ANFS_AS ANFS_SPACE AI_AGENT _ANFS_TEST
   unset _ANFS_LEASE_NOW ANFS_AGM_COORDINATOR ANFS_AGM_MESSAGE_HINT ANFS_WSM_ANFS ANFS_DEBUG ANFS_JSON ANFS_SCOPE
-  unset "${!CLAUDE@}" "${!ANFS_AGM_@}" "${!ANFS_BOSUN_@}" "${!ANTHROPIC_@}" DSM_AGENT DSM_SESSION
+  unset "${!CLAUDE@}" "${!ANFS_AGM_@}" "${!ANFS_BOSUN_@}" "${!ANTHROPIC_@}" ANFS_ACTOR
   export HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_RUNTIME_DIR ORGS
   export ANFS_CONFIG_HOME ANFS_DATA_HOME ANFS_CACHE_HOME ANFS_STATE_HOME
   export ANFS_WSM_CONFIG_HOME ANFS_WSM_DATA_HOME ANFS_WSM_CACHE_HOME ANFS_WSM_STATE_HOME ANFS_ANFSD_STATE_HOME ANFS_ANFSD_CONFIG_HOME
@@ -102,13 +102,15 @@ bosun_setup() {
   # what ppm links: core's libraries, wsm and agm (its library, settings, anfsd's library), and
   # this package: its launcher, its app and agm's adapter (one link each)
   mkdir -p "$HOME/.local/bin" "$HOME/.local/lib/agm.d" "$XDG_CONFIG_HOME/anfs/tools/agm" "$XDG_CONFIG_HOME/anfs/tools/bosun"
-  ln -s "$lib" "$HOME/.local/lib/anfs"
-  export ANFS_LIB="$HOME/.local/lib/anfs"
+  ln -s "$lib" "$HOME/.anfs-lib"
+  export ANFS_LIB="$HOME/.anfs-lib"
   ln -s "$WSM" "$HOME/.local/bin/wsm"
   ln -s "$AGM" "$HOME/.local/bin/agm"
+  mkdir -p "$HOME/.local/lib/anfs/tools"
   ln -s "$CORE/packages/agm/home/.local/lib/anfs/tools/agm" "$HOME/.local/lib/anfs/tools/agm"
   ln -s "$CORE/packages/agm/home/.config/anfs/tools/agm/agm.env" "$XDG_CONFIG_HOME/anfs/tools/agm/agm.env"
   ln -s "$PKG/home/.local/bin/bosun" "$HOME/.local/bin/bosun"
+  mkdir -p "$HOME/.local/lib/anfs/tools"
   ln -s "$APP" "$HOME/.local/lib/anfs/tools/bosun"
   ln -s "$PKG/home/.local/lib/agm.d/bosun" "$HOME/.local/lib/agm.d/bosun"
   ln -s "$PKG/home/.config/anfs/tools/bosun/bosun.env" "$XDG_CONFIG_HOME/anfs/tools/bosun/bosun.env"

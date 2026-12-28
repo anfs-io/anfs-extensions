@@ -26,6 +26,7 @@ PT=bitwarden
 
 plugin_setup() {
   ln -s "$BW_PKG/home/.local/lib/vsm.d/bitwarden" "$HOME/.local/lib/vsm.d/bitwarden"
+  mkdir -p "$HOME/.local/lib/anfs/tools"
   ln -s "$BW_PKG/home/.local/lib/anfs/tools/bitwarden" "$HOME/.local/lib/anfs/tools/bitwarden"
   # never the real keychain: the library keeps its entries in files here
   export _BITWARDEN_TEST_KEYCHAIN="$BATS_TEST_TMPDIR/keychain" _BITWARDEN_TEST_OS=linux

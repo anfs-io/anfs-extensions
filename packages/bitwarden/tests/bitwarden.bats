@@ -20,14 +20,15 @@ setup() {
   [[ -f "$lib/bash.sh" && -f "$lib/table.sh" && -f "$lib/service.sh" ]] || skip "anfs's libraries are not at $lib"
   T=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
   mkdir -p "$T/home/.local/lib" "$T/home/.local/bin" "$T/home/.config/anfs/tools/bitwarden" "$T/tools" "$T/bwt"
-  ln -s "$(cd -P "$lib" && pwd -P)" "$T/home/.local/lib/anfs"
+  ln -s "$(cd -P "$lib" && pwd -P)" "$T/home/.anfs-lib"
+  mkdir -p "$T/home/.local/lib/anfs/tools"
   ln -s "$PKG/home/.local/lib/anfs/tools/bitwarden" "$T/home/.local/lib/anfs/tools/bitwarden"
   ln -s "$PKG/home/.config/anfs/tools/bitwarden/bitwarden.env" "$T/home/.config/anfs/tools/bitwarden/bitwarden.env"
   ln -s "$TOOL" "$T/home/.local/bin/bitwarden"
   for t in yq; do ln -s "$(command -v "$t")" "$T/tools/$t"; done
   # nothing of the caller's: its settings, its session, its directories, its colour
   unset "${!ANFS_BITWARDEN_@}" "${!ANFS_@}" "${!FNOX_@}" BW_SESSION BW_CLIENTID BW_CLIENTSECRET BITWARDENCLI_APPDATA_DIR
-  export ANFS_LIB="$(cd -P "$T/home/.local/lib/anfs" && pwd)"
+  export ANFS_LIB="$(cd -P "$T/home/.anfs-lib" && pwd)"
   export _ANFS_LIB_DIR="$ANFS_LIB"   # as ppm gives a package hook the library it loaded
   unset NO_COLOR CLICOLOR CLICOLOR_FORCE FORCE_COLOR
   export HOME="$T/home"
