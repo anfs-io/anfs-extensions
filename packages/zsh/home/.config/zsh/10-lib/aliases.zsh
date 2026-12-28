@@ -1,9 +1,9 @@
 # 10-lib/aliases.zsh — zsrc, zsh's reload (anfs/zsh)
 #
-# The XDG/BIN_DIR exports, Homebrew on PATH, ensure_path and ANFS_SHELL are .base.zsh's, which
+# The XDG/_BIN_DIR exports, Homebrew on PATH, ensure_path and ANFS_CLI_SHELL are .base.zsh's, which
 # sets them before it sources any snippet. The helpers every snippet may call as it loads
 # (anfs_complete, os, load_conf) are anfs/core's ~/.config/sh/10-lib/anfs-shell.sh, in both shells;
-# xt is anfs/cli's. $PPM_FPATH, where anfs_complete writes in zsh, is set and put on fpath in
+# xt is anfs/cli's. $_PPM_FPATH, where anfs_complete writes in zsh, is set and put on fpath in
 # 00-env/zsh.zsh.
 
 # Re-source every snippet, in .zshrc's order (core's loader, anfs_shell_load), then run compinit again so completion
@@ -27,7 +27,7 @@ zsrc() {
 
   # If -c was passed, regenerate the completion file: zsrc -c <cmd> [generator args...]
   if (( run_compinit && $# > 0 )); then
-    rm -f "$PPM_FPATH/_$1"
+    rm -f "$_PPM_FPATH/_$1"
     anfs_complete "$@"
   fi
 

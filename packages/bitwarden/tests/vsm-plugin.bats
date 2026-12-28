@@ -2,7 +2,7 @@
 # vsm's Bitwarden plugin (~/.local/lib/vsm.d/bitwarden/bitwarden.sh), against a stubbed `bw`
 # (vsm-plugin.bash) serving bw 2026.11-shaped JSON from files in a temp HOME. No Bitwarden account,
 # no network, no keychain: the real bw is never on PATH (anfs/vsm's tests/helper.bash builds it),
-# and the library keeps its keychain entries in files (BITWARDEN_TEST_KEYCHAIN).
+# and the library keeps its keychain entries in files (_BITWARDEN_TEST_KEYCHAIN).
 # Run: bats packages/bitwarden/tests/vsm-plugin.bats </dev/null
 
 load ../../vsm/tests/helper
@@ -106,7 +106,7 @@ EOF
   [[ "$output" == *"account ACC1ROTEOH is locked: bitwarden unlock --profile ACC1ROTEOH"* ]]
   # what `bitwarden unlock` keeps: the keychain's entry and the record beside it
   source "$BW_PKG/home/.local/lib/bitwarden/session.sh"
-  export BITWARDEN_TEST_BOOT_ID=boot1
+  export _BITWARDEN_TEST_BOOT_ID=boot1
   printf 'sess-KEPT' | bitwarden_kc_set BW_SESSION
   bitwarden_state_write ACC1ROTEOH $(( $(date +%s) + 3600 ))
   run "$VSM" item ls rj-dev
@@ -121,13 +121,13 @@ EOF
   bitwarden_state_write ACC1ROTEOH $(( $(date +%s) - 1 ))
   run "$VSM" item ls rj-dev
   [[ "$output" == *"session has ended (timeout)"* ]]
-  [ "$(cat "$BITWARDEN_TEST_KEYCHAIN/BW_SESSION")" = locked ]
+  [ "$(cat "$_BITWARDEN_TEST_KEYCHAIN/BW_SESSION")" = locked ]
   [ ! -e "$XDG_STATE_HOME/bitwarden/session" ]
   grep -q '^bw lock$' "$BWLOG"
   # made in another boot
   printf 'sess-KEPT' | bitwarden_kc_set BW_SESSION
   bitwarden_state_write ACC1ROTEOH 0
-  BITWARDEN_TEST_BOOT_ID=boot2 run "$VSM" item ls rj-dev
+  _BITWARDEN_TEST_BOOT_ID=boot2 run "$VSM" item ls rj-dev
   [[ "$output" == *"(restart)"* ]]
 }
 
@@ -195,7 +195,7 @@ EOF
   purpose: dev
   collection: C-P Shared
 EOF
-  VSM_CACHE_TTL=30m run "$VSM" account ls
+  ANFS_VSM_CACHE_TTL=30m run "$VSM" account ls
   [ "$status" -eq 0 ]
   local f="$XDG_STATE_HOME/fnox/imports.d/vsm.toml"
   not grep -q '^\[providers.roteoh\]$' "$f"

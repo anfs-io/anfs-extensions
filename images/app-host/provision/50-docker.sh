@@ -31,4 +31,4 @@ apt-get update -q
 apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin
 systemctl enable docker.service containerd.service
 
-usermod -aG docker "${ANFS_IMAGE_USER:-pmm}"
+usermod -aG docker "${ANFS_PMM_IMAGE_USER:-pmm}"

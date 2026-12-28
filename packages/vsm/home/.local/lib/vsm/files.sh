@@ -35,8 +35,8 @@ vsm_duration_ok() {
   [[ "$1" =~ ^([0-9]+[smhd])+$ && "$1" =~ [1-9] ]]
 }
 
-vsm_accounts_file() { REPLY="$VSM_CONFIG_HOME/accounts.yml"; }
-vsm_vaults_file() { REPLY="$VSM_CONFIG_HOME/vaults.yml"; }
+vsm_accounts_file() { REPLY="$ANFS_VSM_CONFIG_HOME/accounts.yml"; }
+vsm_vaults_file() { REPLY="$ANFS_VSM_CONFIG_HOME/vaults.yml"; }
 
 # The YAML type of a file's top node, into REPLY (!!null: no file, or empty). Stops on a file that
 # is not YAML.

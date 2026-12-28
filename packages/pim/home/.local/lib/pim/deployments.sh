@@ -95,7 +95,7 @@ pim_deployment() {
     break
   done <<< "$_PIM_DEPLOYMENTS"
   [[ -n "$PIM_D_ADDR" ]] || { PIM_ERR="deployment '$want' not found"; return 1; }
-  PIM_D_STATE="$PIM_STATE_HOME/$PIM_D_ADDR"
+  PIM_D_STATE="$ANFS_PIM_STATE_HOME/$PIM_D_ADDR"
   out=$(yq -o json -I0 '.' "$PIM_D_FILE" 2>&1) || { PIM_ERR="$(anfs_display "$PIM_D_FILE"): ${out%%$'\n'*}"; return 1; }
   [[ "$out" == "{"* ]] || { PIM_ERR="$(anfs_display "$PIM_D_FILE"): not a map"; return 1; }
   extra=$(K="$PIM_D_KEYS" yq -p json -r 'keys - (strenv(K) | split(" ")) | join(", ")' <<< "$out")

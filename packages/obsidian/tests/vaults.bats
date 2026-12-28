@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Vaults: the entries of ~/vaults (OVM_VAULTS_HOME), each a directory or a link to one with a
+# Vaults: the entries of ~/vaults (ANFS_OVM_VAULTS_DIR), each a directory or a link to one with a
 # vault.yml, named by the entry. No registry, no scan.
 # Run: bats packages/obsidian/tests/
 
@@ -73,7 +73,7 @@ setup() { ovm_setup; }
 @test "a vault does not hold another" {
   mkdir -p big/vaults/inner
   printf 'id: aaaaaaaaaa\n' > big/vault.yml
-  OVM_VAULTS_HOME="$HOME/big/vaults" run ovm init big/vaults/inner
+  ANFS_OVM_VAULTS_DIR="$HOME/big/vaults" run ovm init big/vaults/inner
   [ "$status" -eq 73 ]
   [[ "$output" == *"inside the vault at ~/big"* ]]
   [ ! -e big/vaults/inner/vault.yml ]
@@ -126,16 +126,16 @@ setup() { ovm_setup; }
   [[ "$output" == *"old"$'\t'"-"$'\t'"not a vault"$'\t'"~/vaults/old"* ]]
 }
 
-@test "no ~/vaults is no vaults; OVM_VAULTS_HOME moves it, from the environment or ovm.local.env" {
+@test "no ~/vaults is no vaults; ANFS_OVM_VAULTS_DIR moves it, from the environment or ovm.local.env" {
   run ovm ls
   [ "$status" -eq 0 ]
   [ -z "$output" ]
   mkdir -p notes/one
   printf 'id: dddddddddd\n' > notes/one/vault.yml
-  OVM_VAULTS_HOME="$HOME/notes" run ovm ls
+  ANFS_OVM_VAULTS_DIR="$HOME/notes" run ovm ls
   [ "$output" = "one"$'\t'"dddddddddd"$'\t'"ok"$'\t'"~/notes/one" ]
   mkdir -p .config/anfs/tools/ovm
-  echo 'OVM_VAULTS_HOME=~/notes' > .config/anfs/tools/ovm/ovm.local.env
+  echo 'ANFS_OVM_VAULTS_DIR=~/notes' > .config/anfs/tools/ovm/ovm.local.env
   run ovm path one
   [ "$output" = "$HOME/notes/one" ]
   run ovm create two
@@ -266,7 +266,7 @@ YML
   [[ "$output" == *"-d, --debug"* && "$output" == *"ovm help vaults"* ]]
   run ovm help vaults
   [[ "$output" == *"~/.config/anfs/tools/ovm/links.yml"* ]]
-  [[ "$output" == *"~/.local/share/anfs/tools/ovm/vaults (OVM_VAULTS_HOME)"* ]]
+  [[ "$output" == *"~/.local/share/anfs/tools/ovm/vaults (ANFS_OVM_VAULTS_DIR)"* ]]
   [[ "$output" != *scan* && "$output" != *prune* && "$output" != *egistry* ]]
   run ovm nope
   [ "$status" -eq 64 ]
@@ -315,10 +315,10 @@ YML
   cp "$BATS_TEST_DIRNAME/../home/.config/anfs/tools/ovm/ovm.env" "$XDG_CONFIG_HOME/anfs/tools/ovm/"
   run "$OVM" config list
   [ "$status" -eq 0 ]
-  [[ "$output" == *"OVM_PROBE_SECONDS"$'\t'"3"$'\t'"default"* ]]
-  run "$OVM" config set OVM_PROBE_SECONDS=9
+  [[ "$output" == *"ANFS_OVM_PROBE_SECONDS"$'\t'"3"$'\t'"default"* ]]
+  run "$OVM" config set ANFS_OVM_PROBE_SECONDS=9
   [ "$status" -eq 0 ]
-  grep -qx "OVM_PROBE_SECONDS=9" "$XDG_CONFIG_HOME/anfs/tools/ovm/ovm.local.env"
-  run "$OVM" config show OVM_PROBE_SECONDS
+  grep -qx "ANFS_OVM_PROBE_SECONDS=9" "$XDG_CONFIG_HOME/anfs/tools/ovm/ovm.local.env"
+  run "$OVM" config show ANFS_OVM_PROBE_SECONDS
   [ "$output" = "9" ]
 }

@@ -31,11 +31,11 @@ _bundle() {
 
 @test "the launcher: __check says where the gems go; no Ruby: 69, said; an unknown __ command: 64" {
   L="$BATS_TEST_DIRNAME/../home/.local/bin/bosun"
-  run env HOME="$BATS_TEST_TMPDIR" XDG_DATA_HOME="$BATS_TEST_TMPDIR/data" BOSUN_RUBY="$RUBY" "$L" __check
+  run env HOME="$BATS_TEST_TMPDIR" XDG_DATA_HOME="$BATS_TEST_TMPDIR/data" _BOSUN_RUBY="$RUBY" "$L" __check
   [ "$status" -eq 0 ] && [[ "$output" == *"bosun's gems in ~/data/bosun/bundle"* ]] || { echo "$output"; false; }
-  run env HOME="$BATS_TEST_TMPDIR" BOSUN_RUBY=/nonexistent "$L" --help
+  run env HOME="$BATS_TEST_TMPDIR" _BOSUN_RUBY=/nonexistent "$L" --help
   [ "$status" -eq 69 ] && [[ "$output" == *"no Ruby"* ]]
-  run env HOME="$BATS_TEST_TMPDIR" BOSUN_RUBY="$RUBY" "$L" __nope
+  run env HOME="$BATS_TEST_TMPDIR" _BOSUN_RUBY="$RUBY" "$L" __nope
   [ "$status" -eq 64 ]
   # __uninstall takes its bundle away, and nothing else
   mkdir -p "$BATS_TEST_TMPDIR/data/bosun/bundle/x" "$BATS_TEST_TMPDIR/data/other"
@@ -44,7 +44,7 @@ _bundle() {
 }
 
 @test "the launcher runs the app: --help on its bundle" {
-  run env HOME="$BATS_TEST_TMPDIR" BOSUN_RUBY="$RUBY" BOSUN_BUNDLE_PATH="$BUNDLE" "$BATS_TEST_DIRNAME/../home/.local/bin/bosun" --help
+  run env HOME="$BATS_TEST_TMPDIR" _BOSUN_RUBY="$RUBY" _BOSUN_BUNDLE_PATH="$BUNDLE" "$BATS_TEST_DIRNAME/../home/.local/bin/bosun" --help
   [ "$status" -eq 0 ] && [[ "$output" == *"--headless"* ]] || { echo "$output"; false; }
 }
 

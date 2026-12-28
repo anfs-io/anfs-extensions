@@ -50,14 +50,14 @@ services:
       # The shared postgres's and valkey's bindings, read by the omnibus config below through
       # ENV (no quoting of a password inside Ruby source). Also seen by a later
       # `pcm exec gitlab -- gitlab-ctl reconfigure`, which runs with the container's env.
-      PCM_POSTGRES_HOST: ${PCM_POSTGRES_HOST}
-      PCM_POSTGRES_PORT: ${PCM_POSTGRES_PORT}
-      PCM_POSTGRES_USER: ${PCM_POSTGRES_USER}
-      PCM_POSTGRES_PASSWORD: ${PCM_POSTGRES_PASSWORD}
-      PCM_POSTGRES_DATABASE: ${PCM_POSTGRES_DATABASE}
-      PCM_VALKEY_HOST: ${PCM_VALKEY_HOST}
-      PCM_VALKEY_PORT: ${PCM_VALKEY_PORT}
-      PCM_VALKEY_DATABASE: ${PCM_VALKEY_DATABASE}
+      ANFS_PCM_POSTGRES_HOST: ${ANFS_PCM_POSTGRES_HOST}
+      ANFS_PCM_POSTGRES_PORT: ${ANFS_PCM_POSTGRES_PORT}
+      ANFS_PCM_POSTGRES_USER: ${ANFS_PCM_POSTGRES_USER}
+      ANFS_PCM_POSTGRES_PASSWORD: ${ANFS_PCM_POSTGRES_PASSWORD}
+      ANFS_PCM_POSTGRES_DATABASE: ${ANFS_PCM_POSTGRES_DATABASE}
+      _PCM_VALKEY_HOST: ${_PCM_VALKEY_HOST}
+      _PCM_VALKEY_PORT: ${_PCM_VALKEY_PORT}
+      _PCM_VALKEY_DATABASE: ${_PCM_VALKEY_DATABASE}
       GITLAB_OMNIBUS_CONFIG: |
         external_url '${GITLAB_EXTERNAL_URL}'
         # external_url's host and port are the proxy's; nginx keeps listening on 80 in the
@@ -85,18 +85,18 @@ services:
         postgresql['enable'] = false
         gitlab_rails['db_adapter'] = 'postgresql'
         gitlab_rails['db_encoding'] = 'unicode'
-        gitlab_rails['db_host'] = ENV.fetch('PCM_POSTGRES_HOST')
-        gitlab_rails['db_port'] = ENV.fetch('PCM_POSTGRES_PORT').to_i
-        gitlab_rails['db_username'] = ENV.fetch('PCM_POSTGRES_USER')
-        gitlab_rails['db_password'] = ENV.fetch('PCM_POSTGRES_PASSWORD')
-        gitlab_rails['db_database'] = ENV.fetch('PCM_POSTGRES_DATABASE')
+        gitlab_rails['db_host'] = ENV.fetch('ANFS_PCM_POSTGRES_HOST')
+        gitlab_rails['db_port'] = ENV.fetch('ANFS_PCM_POSTGRES_PORT').to_i
+        gitlab_rails['db_username'] = ENV.fetch('ANFS_PCM_POSTGRES_USER')
+        gitlab_rails['db_password'] = ENV.fetch('ANFS_PCM_POSTGRES_PASSWORD')
+        gitlab_rails['db_database'] = ENV.fetch('ANFS_PCM_POSTGRES_DATABASE')
 
         # The shared pcm valkey, GitLab's own logical db (docs.gitlab.com/administration/redis/standalone;
         # Valkey is GA as GitLab's Redis since 19.0).
         redis['enable'] = false
-        gitlab_rails['redis_host'] = ENV.fetch('PCM_VALKEY_HOST')
-        gitlab_rails['redis_port'] = ENV.fetch('PCM_VALKEY_PORT').to_i
-        gitlab_rails['redis_database'] = ENV.fetch('PCM_VALKEY_DATABASE').to_i
+        gitlab_rails['redis_host'] = ENV.fetch('_PCM_VALKEY_HOST')
+        gitlab_rails['redis_port'] = ENV.fetch('_PCM_VALKEY_PORT').to_i
+        gitlab_rails['redis_database'] = ENV.fetch('_PCM_VALKEY_DATABASE').to_i
 
         # Memory-constrained profile (GitLab's docs, linked above).
         puma['worker_processes'] = ${GITLAB_PUMA_WORKERS}
@@ -131,9 +131,9 @@ services:
       # The image's three VOLUMEs. No :U: omnibus runs as root in the container and chowns its
       # own trees to its users (git, gitlab-www...) on every reconfigure; :U would chown them all
       # back to the container's root on each start.
-      - ${PCM_VOLUMES_HOME}/gitlab/config:/etc/gitlab
-      - ${PCM_VOLUMES_HOME}/gitlab/logs:/var/log/gitlab
-      - ${PCM_VOLUMES_HOME}/gitlab/data:/var/opt/gitlab
+      - ${ANFS_PCM_VOLUMES_DIR}/gitlab/config:/etc/gitlab
+      - ${ANFS_PCM_VOLUMES_DIR}/gitlab/logs:/var/log/gitlab
+      - ${ANFS_PCM_VOLUMES_DIR}/gitlab/data:/var/opt/gitlab
     # Healthy only once GitLab answers AND this release's database migrations are done: the
     # image's own check (/-/health) passes as soon as Puma is up, which can be before
     # reconfigure's migrations end. The second test is omnibus' own record of a finished

@@ -11,7 +11,7 @@ package.yml
 install.sh                           the ppm callback that keeps $XDG_STATE_HOME/fnox/wraps (declared wraps)
 home/.config/fnox/config.toml        settings for every host: [daemon]; no secrets
 home/.config/sh/20-tools/fnox.sh     the generated config (with imports.d/), fnox_wrap, the declared wraps,
-                                     fnox.loaded; fnox activate $ANFS_SHELL, its completion, fconf (bash and zsh)
+                                     fnox.loaded; fnox activate $ANFS_CLI_SHELL, its completion, fconf (bash and zsh)
 home/.config/mise/conf.d/fnox-tool.toml   fnox from mise (latest); not fnox.toml (Precedence 5)
 tests/wrap.bats                      fnox.sh under bash 5.2+ and zsh, with a stub fnox
 tests/wraps.bats                     the declared wraps: install.sh's rebuild and callback (a fake tracker
@@ -101,11 +101,11 @@ cache.
 
 **The cache** (fnox 1.52, `tests/cache.bats`; anfs-dev `units/secrets/03-values/log.md`):
 - With no lifetime set, a value is kept until the daemon exits (`idle_timeout`, 8h here, fnox's
-  default too, and `VSM_CACHE_TTL`'s: so vsm's lifetime decides, not the daemon exiting first;
+  default too, and `ANFS_VSM_CACHE_TTL`'s: so vsm's lifetime decides, not the daemon exiting first;
   `tests/cache.bats` pins the pair). `cache_ttl` on a provider is sliding (each read restarts it), `max_cache_ttl`
   absolute from the fetch; either expiring means the next read fetches. Both are fnox's keys on
   any provider (and `[daemon]`, and a secret); vsm writes them on the providers it generates
-  (`VSM_CACHE_TTL`, default 8h; `VSM_MAX_CACHE_TTL`; an account's own in `accounts.yml`). A value
+  (`ANFS_VSM_CACHE_TTL`, default 8h; `ANFS_VSM_MAX_CACHE_TTL`; an account's own in `accounts.yml`). A value
   fnox does not take (`0s`, `1w`, `30min`) fails every call through the daemon, so vsm checks it.
 - Entries are keyed on the config set (a directory with a project `fnox.toml` has its own: the
   first wrapped run in each project fetches), on the config files' content (an edit, or vsm
@@ -233,10 +233,10 @@ another program get no secret; a script that needs one calls `fnox get` or `fnox
 with the generated config: a values file read alone (`fnox --config <file>`) has no provider: the
 providers come from vsm's `imports.d/vsm.toml` ("No providers configured"). A script that may
 run before any shell (onboarding) sources `fnox.sh` in a child bash first, which writes the
-generated config and points fnox at it, and activates nothing without `ANFS_SHELL`:
+generated config and points fnox at it, and activates nothing without `ANFS_CLI_SHELL`:
 
 ```bash
-ANFS_SHELL='' "$BASH" --norc --noprofile -c \
+ANFS_CLI_SHELL='' "$BASH" --norc --noprofile -c \
   '. "$1" && exec fnox --if-missing error get GH_TOKEN' _ "$XDG_CONFIG_HOME/sh/20-tools/fnox.sh"
 ```
 

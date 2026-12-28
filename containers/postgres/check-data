@@ -5,7 +5,7 @@
 # image's own docker-entrypoint.sh.
 #
 # Looks for PG_VERSION under /var/lib/postgresql: pcm's postgres 17 kept its cluster at pgdata/
-# (PGDATA=/var/lib/postgresql/data/pgdata, the host's $PCM_VOLUMES_HOME/postgres/pgdata); 18 at
+# (PGDATA=/var/lib/postgresql/data/pgdata, the host's $ANFS_PCM_VOLUMES_DIR/postgres/pgdata); 18 at
 # 18/docker/. A directory moved aside under another name (pgdata-17.old) is not looked at.
 set -eu
 major="${PG_MAJOR:?the image sets PG_MAJOR}"
@@ -15,7 +15,7 @@ for f in "$root"/pgdata/PG_VERSION "$root"/data/pgdata/PG_VERSION "$root"/*/dock
   found=$(cat "$f")
   [ "$found" = "$major" ] && continue
   dir=${f%/PG_VERSION}
-  host="\$PCM_VOLUMES_HOME/postgres${dir#$root}"
+  host="\$ANFS_PCM_VOLUMES_DIR/postgres${dir#$root}"
   cat >&2 <<MSG
 pcm postgres: a PostgreSQL $found cluster is at $host; this is PostgreSQL $major, which cannot
 read it, and will not start beside it.
@@ -23,7 +23,7 @@ read it, and will not start beside it.
 Dev data is throwaway. Either:
   - start fresh, deleting every database in it:   pcm reset -y postgres
     (then pcm up each dependent: its database and role are made again, empty)
-  - or keep it, moved aside out of pcm's way:     mv $host \$PCM_VOLUMES_HOME/postgres/pgdata-$found.old
+  - or keep it, moved aside out of pcm's way:     mv $host \$ANFS_PCM_VOLUMES_DIR/postgres/pgdata-$found.old
     (Linux, rootless podman: podman unshare mv ...). To carry its data over into $major:
     pcm upgrade postgres --from <that directory> --from-tag $found-alpine (its tag)
 Then pcm up postgres. stack/containers/postgres/README.md has the detail.

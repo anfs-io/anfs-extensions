@@ -6,7 +6,7 @@
 #
 #   bats packages/git/tests/account.bats
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 bats_require_minimum_version 1.5.0
 
@@ -26,7 +26,7 @@ setup() {
   ln -s "$pkgs/ssh/home/.local/bin/ssh-key" "$BATS_TEST_TMPDIR/home/.local/bin/ssh-key"
   HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
   unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME SSH_AUTH_SOCK GH_TOKEN ANFS_JSON ANFS_DEBUG
-  export HOME ANFS_LOG=off ANFS_TABLE=tsv GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$HOME/gitconfig"
+  export HOME ANFS_LOG=off _ANFS_TABLE=tsv GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL="$HOME/gitconfig"
   export ST="$BATS_TEST_TMPDIR/st"
   mkdir -p "$ST/keys"
   : > "$ST/curl.log"; : > "$ST/gh.log"
@@ -211,7 +211,7 @@ gitlab.com/ada	no key here	0" ]
   [ "$output" = "github.com/octo	key on account	2
 gitlab.com/ada	key not on account	0" ]
 
-  ANFS_TABLE= run "$ACCOUNT" list --json
+  _ANFS_TABLE= run "$ACCOUNT" list --json
   [ "$(yq -p json -r '.[0] | keys | join(" ")' <<< "$output")" = "account status keys host user" ]
   [ "$(yq -p json -r '.[1].status' <<< "$output")" = "key not on account" ]
 
@@ -238,7 +238,7 @@ gitlab.com/ada	unreachable	-" ]
   run "$ACCOUNT" ls --keys=0
   [ "$output" = "gitlab.com/ada	no key here	0" ]
   : > "$ST/curl.log"
-  ANFS_LIST_COMPLETING=1 run "$ACCOUNT" ls
+  _ANFS_LIST_COMPLETING=1 run "$ACCOUNT" ls
   [ "${#lines[@]}" -eq 2 ] && [ ! -s "$ST/curl.log" ]
   run "$ACCOUNT" ls --bogus=x
   [ "$status" -eq 64 ]
@@ -263,13 +263,13 @@ gitlab.com/ada	unreachable	-" ]
   mkdir -m 700 "$HOME/.ssh"
   mykey
   on_account gitlab.com ada mine
-  ANFS_TEST_TERMINAL=1 run "$ACCOUNT" create -i < <(printf 'gitlab.com\nada\n')
+  _ANFS_TEST_TERMINAL=1 run "$ACCOUNT" create -i < <(printf 'gitlab.com\nada\n')
   [ "$status" -eq 0 ]
   [[ "$output" == *"git host"*"user name"* ]]
   [ "$(git config --global account.gitlab.com.user)" = ada ]
 
   # Again: Enter takes the host recorded (the only one) and its user
-  ANFS_TEST_TERMINAL=1 run "$ACCOUNT" create -i < <(printf '\n\n')
+  _ANFS_TEST_TERMINAL=1 run "$ACCOUNT" create -i < <(printf '\n\n')
   [ "$status" -eq 0 ]
   [[ "$output" == *"[ada]"* ]]
   [[ "$output" =~ "~/.ssh/id_ed25519.pub"\ +keep\ +done\ +"$(fp) on gitlab.com/ada" ]]

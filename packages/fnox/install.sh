@@ -16,7 +16,7 @@
 # Installing fnox wraps what is installed already. The callback runs again at the end of this run,
 # with every package it installed in place.
 post_install() {
-  anfs_callback_register ppm "$PPM_CURRENT_PACKAGE" fnox_ppm_changed
+  anfs_callback_register ppm "$_PPM_CURRENT_PACKAGE" fnox_ppm_changed
   fnox_wraps_build || ppm_fail "anfs/fnox could not write its wraps file (above)" || true
 }
 

@@ -173,7 +173,7 @@ pim_plan_one() {
   # (nothing planned) until the dependency is applied
   while IFS=$'\t' read -r key dep out; do
     [[ -n "$key" ]] || continue
-    local dstate="$PIM_STATE_HOME/$dep" dval fp=""
+    local dstate="$ANFS_PIM_STATE_HOME/$dep" dval fp=""
     if [[ -f "$dstate/outputs.json" ]]; then
       O="$out" yq -p json -oy -e 'has(strenv(O))' "$dstate/outputs.json" >/dev/null 2>&1 ||
         _pim_fail "input '$key': $dep has no output '$out' (its last apply's outputs: $(yq -p json -oy -r 'keys | join(", ")' "$dstate/outputs.json"))" || return 1
@@ -263,7 +263,7 @@ pim_plan_one() {
   local i
   for (( i = 0; i < ${#secret_refs[@]}; i += 2 )); do
     key="${secret_refs[$i]}" v="${secret_refs[$((i + 1))]}"
-    if [[ "$v" =~ $PIM_REF_RE && -f "$PIM_STATE_HOME/${v%.*}/outputs.json" ]]; then
+    if [[ "$v" =~ $PIM_REF_RE && -f "$ANFS_PIM_STATE_HOME/${v%.*}/outputs.json" ]]; then
       continue  # a dependency's sensitive output: read below, never resolved
     fi
     pairs+=("TF_VAR_$key" "$v")
@@ -292,8 +292,8 @@ _pim_dep_secrets() {
   while [[ $# -ge 2 ]]; do
     key="$1" v="$2"
     shift 2
-    [[ "$v" =~ $PIM_REF_RE && -f "$PIM_STATE_HOME/${v%.*}/outputs.json" ]] || continue
-    val=$(O="${v##*.}" yq -p json -oy -r '.[strenv(O)].value' "$PIM_STATE_HOME/${v%.*}/outputs.json")
+    [[ "$v" =~ $PIM_REF_RE && -f "$ANFS_PIM_STATE_HOME/${v%.*}/outputs.json" ]] || continue
+    val=$(O="${v##*.}" yq -p json -oy -r '.[strenv(O)].value' "$ANFS_PIM_STATE_HOME/${v%.*}/outputs.json")
     PIM_ENV+=("TF_VAR_$key=$val")
   done
   val=""
@@ -346,7 +346,7 @@ pim_apply_ready() {
   # the references' outputs as they were planned
   while IFS=$'\t' read -r key from ofp; do
     [[ -n "$key" ]] || continue
-    anfs_sha256 "$PIM_STATE_HOME/${from%.*}/outputs.json" 2>/dev/null || REPLY=""
+    anfs_sha256 "$ANFS_PIM_STATE_HOME/${from%.*}/outputs.json" 2>/dev/null || REPLY=""
     [[ "$REPLY" == "$ofp" ]] || { PIM_RESULT=refused PIM_DETAIL="${from%.*} was applied again since the plan: pim deployment apply -n $addr"; return 1; }
   done < <(yq -r '.references // [] | .[] | .input + "	" + .from + "	" + (.outputs // "" | tostring)' "$rec")
   pim_target "$(yq -r '.target' "$rec")" || _pim_fail "$PIM_ERR" || return 1

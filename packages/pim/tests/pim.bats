@@ -12,7 +12,7 @@ bats_require_minimum_version 1.5.0
 # register's (lib/anfs/kinds.sh), declared here as the installed package's are (its cache).
 #   ANFS_TEST_LIB=~/work/pim-kernel/distro/lib/anfs timeout 900 bats tests/pim.bats </dev/null
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 setup_file() {
   # OpenTofu, found once before HOME moves (mise's installs are the person's): its binary
@@ -47,7 +47,7 @@ setup() {
   mkdir -p "$T/home/.config/anfs/tools/pim" "$T/bin"
   ln -s "$PKG/home/.config/anfs/tools/pim/pim.env" "$T/home/.config/anfs/tools/pim/pim.env"
   # nothing of the caller's: its settings, its directories, its colour, an agent harness's
-  unset $(for _p in ${ANFS_TEST_UNSET:-}; do compgen -v "$_p"; done) $(compgen -v PCM_) "${!PIM_@}" "${!ANFS_@}" NO_COLOR CLICOLOR CLICOLOR_FORCE FORCE_COLOR TF_CLI_ARGS TF_DATA_DIR
+  unset $(for _p in ${_ANFS_TEST_UNSET:-}; do compgen -v "$_p"; done) $(compgen -v PCM_) "${!ANFS_PIM_@}" "${!ANFS_@}" NO_COLOR CLICOLOR CLICOLOR_FORCE FORCE_COLOR TF_CLI_ARGS TF_DATA_DIR
   export HOME="$T/home"
   export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
@@ -56,8 +56,8 @@ setup() {
   mkdir -p "$XDG_STATE_HOME/anfs/kinds"
   printf '%s\n' "blueprints resource blueprint pim blueprint.yml package=anfs/pim" \
     "targets resource target pim target.yml package=anfs/pim" > "$XDG_STATE_HOME/anfs/kinds/declared"
-  export PIM_LIB_DIR="$PKG/home/.local/lib/pim"
-  [[ -z "${TEST_PIM_TOFU:-}" ]] || export PIM_TOFU="$TEST_PIM_TOFU"
+  export ANFS_PIM_LIB_HOME="$PKG/home/.local/lib/pim"
+  [[ -z "${TEST_PIM_TOFU:-}" ]] || export _PIM_TOFU="$TEST_PIM_TOFU"
   # the organisations: lgat (the fixtures' targets), lab (the tests' blueprints and target, a
   # copy: a test changes it), anfs (this source, its blueprints)
   local s="$XDG_DATA_HOME/anfs/sources"
@@ -81,7 +81,7 @@ EOF
   STATE="$XDG_STATE_HOME/anfs/tools/pim"
 }
 
-needs_tofu() { [[ -n "${PIM_TOFU:-}" ]] || skip "no OpenTofu (mise x opentofu@1.13.9)"; }
+needs_tofu() { [[ -n "${_PIM_TOFU:-}" ]] || skip "no OpenTofu (mise x opentofu@1.13.9)"; }
 
 # The widest line of $output
 widest() { local l w=0; while IFS= read -r l; do (( ${#l} <= w )) || w=${#l}; done <<< "$output"; echo "$w"; }
@@ -151,10 +151,10 @@ PROVIDERS='terraform {
   [ "$status" -eq 64 ]
 }
 
-@test "settings: PIM_RESOLVER is declared, empty by default" {
+@test "settings: ANFS_PIM_RESOLVER is declared, empty by default" {
   run "$TOOL" config list
   [ "$status" -eq 0 ]
-  [[ "$output" == *PIM_RESOLVER*default* ]]
+  [[ "$output" == *ANFS_PIM_RESOLVER*default* ]]
 }
 
 # --- blueprints ------------------------------------------------------------------------------------
@@ -174,7 +174,7 @@ PROVIDERS='terraform {
   run "$TOOL" list --json
   [ "$(yq -p json -r '.[] | select(.blueprint == "anfs/static-site") | .provider | join(",")' <<< "$output")" = cloudflare,digitalocean ]
   [ "$(yq -p json -r '.[] | select(.blueprint == "anfs/static-site") | .source' <<< "$output")" = anfs/extensions ]
-  ANFS_TABLE=aligned ANFS_TABLE_WIDTH=80 run "$TOOL" list
+  _ANFS_TABLE=aligned _ANFS_TABLE_WIDTH=80 run "$TOOL" list
   [[ "${lines[0]}" == BLUEPRINT*PROVIDERS*CATEGORIES*DESCRIPTION ]]
   (( $(widest) <= 80 ))
 }
@@ -237,7 +237,7 @@ EOF
 @test "blueprint validate is static: no OpenTofu here is a skip row (never fetched), the contract still read" {
   printf '#!/bin/sh\nexit 1\n' > "$T/bin/mise"
   chmod +x "$T/bin/mise"
-  PIM_TOFU= run "$TOOL" validate anfs/static-site --json
+  _PIM_TOFU= run "$TOOL" validate anfs/static-site --json
   [ "$status" -eq 0 ]
   [ "$(yq -p json -r '.[] | select(.thing == "anfs/static-site") | .status' <<< "$output")" = ok ]
   [ "$(yq -p json -r '.[] | select(.thing == "anfs/static-site/cloudflare") | .rule + " " + .status + " " + .fix' <<< "$output")" = "hcl skip mise install opentofu@1.13.9" ]
@@ -389,7 +389,7 @@ EOF
 
 @test "apply -n, credentials resolved (the fake resolver): saved plans; no value of theirs in any file" {
   needs_tofu
-  export PIM_RESOLVER="$FX/fake-resolver"
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
   run --separate-stderr "$TOOL" deployment apply -n lgat/next/site lgat/next/www
   [ "$status" -eq 1 ]
   [[ "${lines[1]}" == "lgat/next/site  create  plan     digitalocean: saved plan" ]]
@@ -439,7 +439,7 @@ EOF
 
 @test "apply: the saved plan, in order; a reference's outputs reach the next plan; a sensitive input never in a file" {
   needs_tofu
-  export PIM_RESOLVER="$FX/fake-resolver"
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
   run "$TOOL" deployment apply -n lab/test/origin lab/test/pointer
   [ "$status" -eq 1 ]
   [[ "$output" == *"lab/test/pointer  create  refused  "*"waiting for lab/test/origin.host"* ]]
@@ -485,7 +485,7 @@ EOF
 
 @test "apply refuses a plan whose blueprint moved since, or whose reference was applied again" {
   needs_tofu
-  export PIM_RESOLVER="$FX/fake-resolver"
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
   "$TOOL" deployment apply -n lab/test/origin >/dev/null
   echo '# a change' >> "$T/lab/blueprints/origin/terraform/main.tf"
   run "$TOOL" deployment apply -y lab/test/origin
@@ -523,15 +523,15 @@ EOF
 
 @test "apply's plan (each saved plan applied, or refused and why) before the question: nothing changed, no tofu run; no terminal, no -y: 77" {
   needs_tofu
-  export PIM_RESOLVER="$FX/fake-resolver"
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
   run "$TOOL" deployment apply -n lab/test/origin lab/test/pointer
   [ "$status" -eq 1 ]
   # tofu recorded from here: the plan runs none; every file's sum (bats's own stderr files aside)
   snap() { (cd "$T" && find . \( -path ./tofu.calls -o -name 'separate-stderr-*' \) -prune -o -type f -print0 | LC_ALL=C sort -z | xargs -0 shasum); }
-  local calls="$T/tofu.calls" real="$PIM_TOFU" before
+  local calls="$T/tofu.calls" real="$_PIM_TOFU" before
   printf '#!/usr/bin/env bash\necho "tofu $*" >> %q\nexec %q "$@"\n' "$calls" "$real" > "$T/tofu"
   chmod +x "$T/tofu"
-  export PIM_TOFU="$T/tofu"
+  export _PIM_TOFU="$T/tofu"
   : > "$calls"
   before=$(snap)
   run --separate-stderr "$TOOL" deployment apply lab/test/origin lab/test/pointer
@@ -563,9 +563,9 @@ EOF
   for d in "$SRC"/blueprints/*/*/; do
     compgen -G "$d*.tf" >/dev/null || continue
     rm -rf "$T/v" && mkdir -p "$T/v" && cp "$d"*.tf "$T/v/"
-    run "$PIM_TOFU" -chdir="$T/v" init -backend=false -input=false -no-color
+    run "$_PIM_TOFU" -chdir="$T/v" init -backend=false -input=false -no-color
     [ "$status" -eq 0 ] || { echo "$d: $output"; return 1; }
-    run "$PIM_TOFU" -chdir="$T/v" validate -no-color
+    run "$_PIM_TOFU" -chdir="$T/v" validate -no-color
     [ "$status" -eq 0 ] || { echo "$d: $output"; return 1; }
     n=$((n + 1))
   done

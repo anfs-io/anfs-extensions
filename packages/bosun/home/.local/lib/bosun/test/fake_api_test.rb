@@ -35,7 +35,7 @@ module Bosun
 
     test "streams a plain reply to the agent" do
       start_api(text("Hello from the fake API, streamed in pieces.", usage: {input_tokens: 120, output_tokens: 9}))
-      budget = agent_run(BOSUN_MODEL: "claude-test-model")
+      budget = agent_run(ANFS_BOSUN_MODEL: "claude-test-model")
       assert_equal "ai> Hello from the fake API, streamed in pieces.\n", @shown
       assert_equal "steps 1 · in 120 · out 9 · cache r 0 w 0", budget.to_s
 
@@ -81,7 +81,7 @@ module Bosun
                  usage: {input_tokens: 0, output_tokens: 0,
                          iterations: [{type: "compaction", input_tokens: 4000, output_tokens: 200}]}}
       start_api(tool_use(["list_files", {}], usage: {input_tokens: 5000}), summary, text("Carried on after the summary."))
-      budget = agent_run(BOSUN_COMPACT_AT: 1000)
+      budget = agent_run(ANFS_BOSUN_COMPACT_AT: 1000)
       assert_includes @shown, "compacted context: 5.0k → 50 tokens"
       assert_includes @shown, "ai> Carried on after the summary."
       assert_equal 2, budget.steps

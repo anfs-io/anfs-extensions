@@ -126,7 +126,7 @@ pcm unbind --as partitia/shop authentik slug=shop
 ```
 
 How it works: `bind` writes the blueprint `pcm-<slug>.yaml` into
-`${PCM_VOLUMES_HOME}/authentik/blueprints/` (mounted on the worker at
+`${ANFS_PCM_VOLUMES_DIR}/authentik/blueprints/` (mounted on the worker at
 `/blueprints/custom`) and applies it synchronously with
 `podman exec <worker> ak apply_blueprint custom/pcm-<slug>.yaml`. The blueprint
 defines a public or confidential OAuth2/OpenID provider (`client_id` = slug, the
@@ -149,7 +149,7 @@ by username, else by its one user with that email, else created; a password set 
 `check_password` says it differs (on 2026.11 a password is a `PasswordDevice`; before, a field
 of the user: the hook does either); a group `get_or_create`d and the missing members added.
 Re-running changes nothing. The blueprint holds a confidential client's secret: it is in
-`${PCM_VOLUMES_HOME}/authentik/blueprints/`, this machine's pcm data. The hooks reach that directory
+`${ANFS_PCM_VOLUMES_DIR}/authentik/blueprints/`, this machine's pcm data. The hooks reach that directory
 through [`volume.sh`](./volume.sh): with rootless podman on Linux, `:U` gives it to the container's
 user, a subuid on the host (uid 1000 inside is 100999 outside), so the host user cannot create a
 file there; they read and write it through `podman unshare` (as postgres's `upgrade` and pcm's
@@ -215,7 +215,7 @@ is the host's:
   behind it). A value set there wins, and nothing is generated.
 - **A dev host:** with none set, the schema runs `./secret <NAME>` (`exec(...)`), which makes
   each on first use (hex from `/dev/urandom`) and records it in
-  `$PCM_STATE_HOME/containers/authentik/state.env` (`~/.local/state/anfs/tools/pcm/...`, mode 0600 in a 0700
+  `$ANFS_PCM_STATE_HOME/containers/authentik/state.env` (`~/.local/state/anfs/tools/pcm/...`, mode 0600 in a 0700
   directory), the file pcm records a service's state in (postgres's role passwords are in its
   own). pcm exports it on every later run; `pcm remove authentik` deletes it with the database.
   Any pcm command that resolves the schema (`installation validate` too; `pcm validate` is static and runs nothing) makes them if they are missing.
@@ -281,8 +281,8 @@ The **embedded outpost** (proxy and LDAP providers, e.g. traefik forward-auth) r
 `server` container on ports 9000/9443: it needs no container socket and no root, and works as
 this resource is. What is off here is authentik deploying **managed outposts** as separate
 containers, which needs the container socket in the worker (and root). To enable that, add
-`${PCM_PODMAN_SOCKET}` to `x-pcm.allow_mounts`, mount it at `/var/run/docker.sock` on the worker,
-set `user: root` there, and declare `PCM_PODMAN_SOCKET` (`@required`) in the schema, as `dockge`
+`${ANFS_PCM_PODMAN_SOCKET}` to `x-pcm.allow_mounts`, mount it at `/var/run/docker.sock` on the worker,
+set `user: root` there, and declare `ANFS_PCM_PODMAN_SOCKET` (`@required`) in the schema, as `dockge`
 does. Outposts must run the same version as authentik.
 
 ## Tests

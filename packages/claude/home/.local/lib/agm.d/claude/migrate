@@ -5,7 +5,7 @@
 #
 #   migrate [-n] [--check]
 #
-# with ANFS_MIGRATE_MAP (the directories moved, "<old> TAB <new>" a line) and ANFS_MIGRATE_DRY.
+# with _ANFS_MIGRATE_MAP (the directories moved, "<old> TAB <new>" a line) and _ANFS_MIGRATE_DRY.
 # Claude Code's own directory is $CLAUDE_CONFIG_DIR, else ~/.claude (its .claude.json beside it
 # there, else ~/.claude.json). What it keys by path, and what follows:
 #   projects/<key>/      a directory's sessions and memory, <key> the absolute path launched in with
@@ -44,19 +44,19 @@ source "$_anfs_lib/bash.sh"
 # shellcheck source=/dev/null
 source "$_anfs_lib/paths.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/log.sh"
+source "$_ANFS_LIB_DIR/log.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/migrate.sh"
+source "$_ANFS_LIB_DIR/migrate.sh"
 
 CHECK=false
 for a in "$@"; do
   case "$a" in
-    -n|--dry-run) export ANFS_MIGRATE_DRY=true ;;
+    -n|--dry-run) export _ANFS_MIGRATE_DRY=true ;;
     --check) CHECK=true ;;
     *) echo "claude migrate: usage: migrate [-n] [--check]" >&2; exit 64 ;;
   esac
 done
-: "${ANFS_MIGRATE_DRY:=false}"
+: "${_ANFS_MIGRATE_DRY:=false}"
 
 CC="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 if [[ -n "${CLAUDE_CONFIG_DIR:-}" ]]; then CJ="$CLAUDE_CONFIG_DIR/.claude.json"; else CJ="$HOME/.claude.json"; fi
@@ -68,8 +68,8 @@ cc_key() { REPLY="${1//[^A-Za-z0-9]/-}"; }
 _old_places() {
   local o n
   OLD=()
-  if [[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]]; then
-    while IFS=$'\t' read -r o n; do [[ -n "$o" ]] && OLD+=("$o"); done < "$ANFS_MIGRATE_MAP"
+  if [[ -n "${_ANFS_MIGRATE_MAP:-}" && -s "$_ANFS_MIGRATE_MAP" ]]; then
+    while IFS=$'\t' read -r o n; do [[ -n "$o" ]] && OLD+=("$o"); done < "$_ANFS_MIGRATE_MAP"
   else
     for o in "$ANFS_DATA_HOME/spaces" "$ANFS_DATA_HOME/jobs" "$ANFS_CACHE_HOME/jobs"; do [[ -d "$o" ]] && OLD+=("$o"); done
   fi
@@ -132,7 +132,7 @@ declare -A BYNAME=() BYNAME_READ=()
 _project_by_name() {
   local name="$1" o n k base d
   REPLY=""
-  [[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || return 1
+  [[ -n "${_ANFS_MIGRATE_MAP:-}" && -s "$_ANFS_MIGRATE_MAP" ]] || return 1
   while IFS=$'\t' read -r o n; do
     [[ -n "$o" && -z "${BYNAME_READ[$o]:-}" ]] || continue
     cc_key "$o"; k="$REPLY"
@@ -144,7 +144,7 @@ _project_by_name() {
     while IFS= read -r d; do
       [[ -d "$d" ]] && _by_name_add "$o${d#"$base"}"
     done < <(find -H "$base" -mindepth 1 -maxdepth 6 \( -name .git -o -name node_modules \) -prune -o \( -type d -o -type l \) -print 2>/dev/null)
-  done < "$ANFS_MIGRATE_MAP"
+  done < "$_ANFS_MIGRATE_MAP"
   REPLY="${BYNAME[$name]:-}"
   [[ -n "$REPLY" ]]
 }
@@ -275,7 +275,7 @@ do_projects() {
 # The map as JSON pairs, the longest old place first (jq's)
 _map_json() {
   jq -R -s -c 'split("\n") | map(select(length > 0) | split("\t") | select(length == 2))
-    | sort_by(.[0] | length) | reverse' < "$ANFS_MIGRATE_MAP"
+    | sort_by(.[0] | length) | reverse' < "$_ANFS_MIGRATE_MAP"
 }
 
 # shellcheck disable=SC2016
@@ -321,7 +321,7 @@ do_history() {
 }
 
 if $CHECK; then do_check; exit $?; fi
-[[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || exit 0
+[[ -n "${_ANFS_MIGRATE_MAP:-}" && -s "$_ANFS_MIGRATE_MAP" ]] || exit 0
 command -v jq >/dev/null 2>&1 || { echo "claude migrate: jq is not installed" >&2; exit 69; }
 rc=0
 do_projects || rc=1

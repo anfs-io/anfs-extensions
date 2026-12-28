@@ -3,7 +3,7 @@
 #
 # A vault is a directory of markdown documents with a vault.yml at its root: an Obsidian vault, or
 # any directory of markdown, Obsidian's or not (a plain tree, a git repo of docs). "Obsidian" is
-# the name, not a restriction. Vaults are the entries of the vaults home ($OVM_VAULTS_HOME), as spaces
+# the name, not a restriction. Vaults are the entries of the vaults home ($ANFS_OVM_VAULTS_DIR), as spaces
 # are the spaces home's: a directory there, or a link to one (a vault stored on iCloud is a link, declared
 # by a package's links: entry), with a vault.yml, which carries the vault's id. `ovm ls` is
 # the list; a vault is named by its entry. A vault space is any folder under the vault's
@@ -53,39 +53,39 @@ fi
 source "$_anfs_lib/bash.sh"
 # shellcheck source=/dev/null
 source "$_anfs_lib/paths.sh"
-if [[ ! -f "$ANFS_LIB_DIR/table.sh" ]]; then
-  echo "ovm: $ANFS_LIB_DIR is out of date: upgrade anfs, or set ANFS_LIB" >&2
+if [[ ! -f "$_ANFS_LIB_DIR/table.sh" ]]; then
+  echo "ovm: $_ANFS_LIB_DIR is out of date: upgrade anfs, or set ANFS_LIB" >&2
   exit 69
 fi
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/log.sh"
+source "$_ANFS_LIB_DIR/log.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/cli.sh"
+source "$_ANFS_LIB_DIR/cli.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/table.sh"
+source "$_ANFS_LIB_DIR/table.sh"
 # The config group (lib/anfs/config.sh), when core has it
 # shellcheck source=/dev/null
-if [[ -f "$ANFS_LIB_DIR/config.sh" ]]; then source "$ANFS_LIB_DIR/config.sh"; fi
+if [[ -f "$_ANFS_LIB_DIR/config.sh" ]]; then source "$_ANFS_LIB_DIR/config.sh"; fi
 # The links into vaults are made as every link the toolkit makes: relative (lib/anfs/link.sh)
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/link.sh"
+source "$_ANFS_LIB_DIR/link.sh"
 
 anfs_tool_paths ovm
 # Where vaults are: ovm's DATA (anfs-46eb9: nothing in home outside XDG), or ~/vaults, the old
 # default, while a machine's vaults are still there (a directory, no link, and none at the default):
-# move them (mv ~/vaults "$OVM_DATA_HOME/vaults"), or set OVM_VAULTS_HOME=~/vaults to keep them
-if [[ -z "${OVM_VAULTS_HOME:-}" ]]; then
-  OVM_VAULTS_HOME="$OVM_DATA_HOME/vaults"
-  if [[ ! -e "$OVM_VAULTS_HOME" && -d "$HOME/vaults" && ! -L "$HOME/vaults" ]]; then OVM_VAULTS_HOME="$HOME/vaults"; fi
+# move them (mv ~/vaults "$ANFS_OVM_DATA_HOME/vaults"), or set ANFS_OVM_VAULTS_DIR=~/vaults to keep them
+if [[ -z "${ANFS_OVM_VAULTS_DIR:-}" ]]; then
+  ANFS_OVM_VAULTS_DIR="$ANFS_OVM_DATA_HOME/vaults"
+  if [[ ! -e "$ANFS_OVM_VAULTS_DIR" && -d "$HOME/vaults" && ! -L "$HOME/vaults" ]]; then ANFS_OVM_VAULTS_DIR="$HOME/vaults"; fi
 fi
-OVM_VAULTS_HOME="${OVM_VAULTS_HOME%/}"
-OVM_LOCK="$OVM_STATE_HOME/links.lock"
+ANFS_OVM_VAULTS_DIR="${ANFS_OVM_VAULTS_DIR%/}"
+OVM_LOCK="$ANFS_OVM_STATE_HOME/links.lock"
 # The symlinks ovm made: what `space.removed` events and `space list`'s orphans work from
-OVM_LINKS="$OVM_STATE_HOME/links"
+OVM_LINKS="$ANFS_OVM_STATE_HOME/links"
 # Which vault spaces are linked into which wsm spaces: the person's (their repository's layer may
 # ship it), and this machine's additions beside it
-OVM_LINKS_YML="$OVM_CONFIG_HOME/links.yml"
-OVM_LINKS_LOCAL="$OVM_CONFIG_HOME/links.local.yml"
+OVM_LINKS_YML="$ANFS_OVM_CONFIG_HOME/links.yml"
+OVM_LINKS_LOCAL="$ANFS_OVM_CONFIG_HOME/links.local.yml"
 OVM_CONFIG=vault.yml
 OVM_HOME=$(cd "$HOME" && pwd -P)
 
@@ -210,7 +210,7 @@ cli_topic task-lines "What ovm task list finds, and its --json"
 
 topic_vaults() {
   cat <<TOPIC
-A vault is an entry of $(_display "$OVM_VAULTS_HOME") (OVM_VAULTS_HOME), a
+A vault is an entry of $(_display "$ANFS_OVM_VAULTS_DIR") (ANFS_OVM_VAULTS_DIR), a
 directory or a link to one, with a vault.yml; it is named by its entry, its id
 or a unique id prefix (4+ characters). A vault stored elsewhere is a link
 there.
@@ -232,7 +232,7 @@ TOPIC
 topic_plugins() {
   cat <<TOPIC
 The Obsidian plugins ~/.local/lib/ovm/plugins.yml pins are downloaded once
-into $(_display "$OVM_CACHE_HOME/plugins"), sha256-checked. As psm does it:
+into $(_display "$ANFS_OVM_CACHE_HOME/plugins"), sha256-checked. As psm does it:
 ovm apply places the ones a vault is missing and enables them, never touching a
 plugin, a setting, a template or vault.yml that is there; ovm upgrade brings
 the plugins there to the pins. ovm init copies the settings and templates of
@@ -454,14 +454,14 @@ _find_root() {
   done
 }
 
-# Whether <dir>/vault.yml can be read within OVM_PROBE_SECONDS (3): a vault on a hung iCloud or
+# Whether <dir>/vault.yml can be read within ANFS_OVM_PROBE_SECONDS (3): a vault on a hung iCloud or
 # network mount blocks every read of it, so ovm looks once, in a process an alarm can end, and
 # leaves the vault alone after that. Remembered per path for the run.
 declare -A OVM_REACH=()
 _reachable() {
   local dir="$1"
   if [[ -z "${OVM_REACH[$dir]:-}" ]]; then
-    if perl -e 'alarm shift; stat $ARGV[0]; exit 0' "${OVM_PROBE_SECONDS:-3}" "$dir/$OVM_CONFIG" 2>/dev/null
+    if perl -e 'alarm shift; stat $ARGV[0]; exit 0' "${ANFS_OVM_PROBE_SECONDS:-3}" "$dir/$OVM_CONFIG" 2>/dev/null
     then OVM_REACH[$dir]=yes
     else OVM_REACH[$dir]=no
     fi
@@ -469,16 +469,16 @@ _reachable() {
   [[ "${OVM_REACH[$dir]}" == yes ]]
 }
 
-# --- The vaults: the entries of $OVM_VAULTS_HOME -------------------------------------------
+# --- The vaults: the entries of $ANFS_OVM_VAULTS_DIR -------------------------------------------
 #
 # An entry (a directory, or a link to one) with a vault.yml is a vault, named by the entry. There
 # is no other list: a vault stored elsewhere (iCloud) is a link there, declared by a package's
 # links: entry.
 
-# The entry names of $OVM_VAULTS_HOME, one per line, hidden ones left out. Reads nothing in them.
+# The entry names of $ANFS_OVM_VAULTS_DIR, one per line, hidden ones left out. Reads nothing in them.
 _entries() {
   local e
-  for e in "$OVM_VAULTS_HOME"/*; do
+  for e in "$ANFS_OVM_VAULTS_DIR"/*; do
     [[ -e "$e" || -L "$e" ]] && printf '%s\n' "${e##*/}"
   done
   return 0
@@ -494,7 +494,7 @@ _vaults_load() {
   E_NAME=() E_STATE=() E_ID=() E_ROOT=()
   while IFS= read -r name; do
     [[ -n "$name" ]] || continue
-    e="$OVM_VAULTS_HOME/$name"
+    e="$ANFS_OVM_VAULTS_DIR/$name"
     E_NAME+=("$name")
     if [[ -L "$e" && ! -e "$e" ]] || ! _reachable "$e"; then
       E_STATE+=(unreachable) E_ID+=("")
@@ -508,26 +508,26 @@ _vaults_load() {
   E_LOADED=true
 }
 
-# The name of the entry of $OVM_VAULTS_HOME that is the directory <root> (canonical), or return 1
+# The name of the entry of $ANFS_OVM_VAULTS_DIR that is the directory <root> (canonical), or return 1
 _entry_of() {
   local root="$1" name e
   # The common case first: the entry has the directory's name
-  e="$OVM_VAULTS_HOME/${root##*/}"
+  e="$ANFS_OVM_VAULTS_DIR/${root##*/}"
   if [[ -d "$e" ]] && _reachable "$e" && [[ "$e" -ef "$root" ]]; then printf '%s\n' "${root##*/}"; return 0; fi
   while IFS= read -r name; do
-    e="$OVM_VAULTS_HOME/$name"
+    e="$ANFS_OVM_VAULTS_DIR/$name"
     [[ -d "$e" ]] && _reachable "$e" && [[ "$e" -ef "$root" ]] && { printf '%s\n' "$name"; return 0; }
   done < <(_entries)
   return 1
 }
 
 # The vault holding <dir>: VA_ROOT (its canonical root) and VA_NAME (its entry). Returns 1 when no
-# vault.yml holds <dir>; fails when the one that does is not an entry of $OVM_VAULTS_HOME.
+# vault.yml holds <dir>; fails when the one that does is not an entry of $ANFS_OVM_VAULTS_DIR.
 VA_ROOT="" VA_NAME=""
 _vault_of() {
   VA_ROOT=$(_find_root "$1") || return 1
   VA_NAME=$(_entry_of "$VA_ROOT") ||
-    fail "$EX_NOTFOUND" "$(_display "$VA_ROOT") is not in $(_display "$OVM_VAULTS_HOME"): link it there (ln -s '$VA_ROOT' $(_display "$OVM_VAULTS_HOME")/<name>)"
+    fail "$EX_NOTFOUND" "$(_display "$VA_ROOT") is not in $(_display "$ANFS_OVM_VAULTS_DIR"): link it there (ln -s '$VA_ROOT' $(_display "$ANFS_OVM_VAULTS_DIR")/<name>)"
 }
 
 # The vault you are in, or die
@@ -574,7 +574,7 @@ _vault_named() {
   _vaults_load
   _vault_resolve "$1" || rc=$?
   [[ $rc -ne 2 ]] || _ambiguous "$1"
-  [[ $rc -eq 0 ]] || fail "$EX_NOTFOUND" "no vault '$1' in $(_display "$OVM_VAULTS_HOME") (ovm list)"
+  [[ $rc -eq 0 ]] || fail "$EX_NOTFOUND" "no vault '$1' in $(_display "$ANFS_OVM_VAULTS_DIR") (ovm list)"
   [[ "${E_STATE[$V_I]}" == ok ]] || anfs_fail_next "$EX_STALE" "ovm list" "${E_NAME[$V_I]} is ${E_STATE[$V_I]}"
 }
 
@@ -620,7 +620,7 @@ _lock_try() {
 _lock_acquire() {
   local created now
   $OVM_LOCK_HELD && return 0
-  mkdir -p "$OVM_STATE_HOME" || fail "$EX_LOCK" "cannot create $OVM_STATE_HOME"
+  mkdir -p "$ANFS_OVM_STATE_HOME" || fail "$EX_LOCK" "cannot create $ANFS_OVM_STATE_HOME"
   _lock_try && return 0
   created=$(cat -- "$OVM_LOCK/created" 2>/dev/null) || created=0
   [[ "$created" =~ ^[0-9]+$ ]] || created=0
@@ -645,12 +645,12 @@ _lock_release() {
 # skeleton. The skeleton is copied by init into a fresh vault only (no .obsidian/ yet), each file
 # where it is missing (lib/anfs/files.sh), so once there it is the person's and a deleted one does
 # not come back. A plugin is its release's files in .obsidian/plugins/<id>/, downloaded once into
-# $OVM_CACHE_HOME/plugins (CACHE: rebuildable) and checked against its pinned sha256s. psm's
+# $ANFS_OVM_CACHE_HOME/plugins (CACHE: rebuildable) and checked against its pinned sha256s. psm's
 # convention: apply places the missing ones and leaves the rest as they are; upgrade brings the
 # ones there to the pin. These are ovm's only network calls.
 
 OVM_SHELLCMD_DATA=.obsidian/plugins/obsidian-shellcommands/data.json
-OVM_SHELLCMD="PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:\$PATH\" ANFS_TABLE=aligned ovm validate"
+OVM_SHELLCMD="PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:\$PATH\" _ANFS_TABLE=aligned ovm validate"
 
 # The library, into OVM_LIB: ~/.local/lib/ovm, else the package's own beside this script's real
 # path (a checkout). Returns 1 when neither has plugins.yml and vault/.
@@ -726,7 +726,7 @@ _older() { [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n
 FETCH_ERR=""
 _fetch() {
   local i="$1" asset="$2" sha="$3" dir f url got
-  dir="$OVM_CACHE_HOME/plugins/${PIN_ID[$i]}/${PIN_VER[$i]}" f="$dir/$asset"
+  dir="$ANFS_OVM_CACHE_HOME/plugins/${PIN_ID[$i]}/${PIN_VER[$i]}" f="$dir/$asset"
   REPLY="$f"
   if [[ -f "$f" ]] && [[ "$(_sha256 "$f")" == "$sha" ]]; then return 0; fi
   url="https://github.com/${PIN_REPO[$i]}/releases/download/${PIN_VER[$i]}/$asset"
@@ -824,8 +824,8 @@ _skeleton_apply() {
   local -a inway=()
   if ! declare -F anfs_files_apply >/dev/null; then
     # shellcheck source=/dev/null
-    [[ -f "$ANFS_LIB_DIR/files.sh" ]] && source "$ANFS_LIB_DIR/files.sh" ||
-      { warn "settings and templates: $ANFS_LIB_DIR/files.sh is missing: upgrade anfs"; return "$EX_UNAVAIL"; }
+    [[ -f "$_ANFS_LIB_DIR/files.sh" ]] && source "$_ANFS_LIB_DIR/files.sh" ||
+      { warn "settings and templates: $_ANFS_LIB_DIR/files.sh is missing: upgrade anfs"; return "$EX_UNAVAIL"; }
   fi
   list=$(mktemp "${TMPDIR:-/tmp}/ovm-skeleton.XXXXXX")
   (cd "$OVM_LIB/vault" && find . -type f ! -name .DS_Store | sed 's|^\./||' | LC_ALL=C sort) > "$list"
@@ -970,7 +970,7 @@ cmd_init() {
   root=$(_canon "${dir:-.}") || fail "$EX_NOTFOUND" "no such directory: ${dir:-.}"
   file="$root/$OVM_CONFIG"
   name=$(_entry_of "$root") ||
-    fail "$EX_NOTFOUND" "$(_display "$root") is not in $(_display "$OVM_VAULTS_HOME"), where vaults are: ovm create NAME, or link it there (ln -s '$root' $(_display "$OVM_VAULTS_HOME")/<name>) and ovm init that"
+    fail "$EX_NOTFOUND" "$(_display "$root") is not in $(_display "$ANFS_OVM_VAULTS_DIR"), where vaults are: ovm create NAME, or link it there (ln -s '$root' $(_display "$ANFS_OVM_VAULTS_DIR")/<name>) and ovm init that"
   if [[ "$root" != / && "$root" != "$OVM_HOME" ]] && parent=$(_find_root "$(dirname -- "$root")"); then
     fail "$EX_EXISTS" "$(_display "$root") is inside the vault at $(_display "$parent"); a vault does not hold another"
   fi
@@ -990,7 +990,7 @@ cmd_init() {
     id=$(_new_id)
     $OVM_DRY || cat > "$file" <<CFG
 # An ovm vault (ovm help). The id is this vault's identity: do not change it. The vault's name is
-# its entry in the vaults home (OVM_VAULTS_HOME).
+# its entry in the vaults home (ANFS_OVM_VAULTS_DIR).
 id: $id
 spaces_path: spaces              # the folder whose folders are the vault spaces (. the root; ovm space create PATH)
 exclude: [_templates]            # what doc list and validate skip: path patterns (.obsidian/, .trash/ always)
@@ -1051,8 +1051,8 @@ CFG
 cmd_create() {
   local name="$1" dir
   [[ -n "$name" && "$name" != */* && "$name" != .* ]] ||
-    fail "$EX_USAGE" "a vault's name is an entry of $(_display "$OVM_VAULTS_HOME"), not a path: $name"
-  dir="$OVM_VAULTS_HOME/$name"
+    fail "$EX_USAGE" "a vault's name is an entry of $(_display "$ANFS_OVM_VAULTS_DIR"), not a path: $name"
+  dir="$ANFS_OVM_VAULTS_DIR/$name"
   [[ ! -e "$dir" && ! -L "$dir" ]] || fail "$EX_EXISTS" "already exists: $(_display "$dir") (ovm init $(_display "$dir") makes it a vault)"
   mkdir -p -- "$dir" || die "cannot create $dir"
   cmd_init "$dir"
@@ -1067,7 +1067,7 @@ _work_vaults() {
   if [[ $# -eq 0 ]]; then
     _live_vaults
     WV_ROOT=("${LIVE[@]}") WV_NAME=("${LIVE_NAME[@]}") WV_ID=("${LIVE_ID[@]}")
-    [[ ${#WV_ROOT[@]} -gt 0 ]] || anfs_info "no vaults in $(_display "$OVM_VAULTS_HOME") (ovm create NAME)"
+    [[ ${#WV_ROOT[@]} -gt 0 ]] || anfs_info "no vaults in $(_display "$ANFS_OVM_VAULTS_DIR") (ovm create NAME)"
     return 0
   fi
   for q in "$@"; do
@@ -1229,7 +1229,7 @@ cmd_path() {
   [[ $rc -ne 2 ]] || _ambiguous "$1"
   if [[ $rc -eq 0 ]]; then
     path="${E_ROOT[$V_I]}"
-    [[ "${E_STATE[$V_I]}" == ok ]] || path="$OVM_VAULTS_HOME/${E_NAME[$V_I]}"
+    [[ "${E_STATE[$V_I]}" == ok ]] || path="$ANFS_OVM_VAULTS_DIR/${E_NAME[$V_I]}"
     if anfs_json_on; then anfs_result path "$path" kind vault; else printf '%s\n' "$path"; fi
     if [[ "${E_STATE[$V_I]}" != ok ]]; then
       warn "${E_NAME[$V_I]} is ${E_STATE[$V_I]} (ovm list)"
@@ -1265,7 +1265,7 @@ _scope() {
       if [[ -z "${LIVE_IX[${K_VAULT[$i]}]+x}" ]]; then
         # An unreachable vault was warned about by _live_vaults
         for j in "${!E_NAME[@]}"; do [[ "${E_NAME[$j]}" != "${K_VAULT[$i]}" || "${E_STATE[$j]}" != unreachable ]] || continue 2; done
-        warn "${K_VAULT[$i]}/${K_SPACE[$i]} skipped: no vault ${K_VAULT[$i]} in $(_display "$OVM_VAULTS_HOME") ($(_display "${K_FILE[$i]}"))"
+        warn "${K_VAULT[$i]}/${K_SPACE[$i]} skipped: no vault ${K_VAULT[$i]} in $(_display "$ANFS_OVM_VAULTS_DIR") ($(_display "${K_FILE[$i]}"))"
         continue
       fi
       v=${LIVE_IX[${K_VAULT[$i]}]}
@@ -1545,7 +1545,7 @@ _pairs_read() {
       case "$key" in vault|space|to|as) ;; *) _pairs_bad "$where: unknown key '$key' (vault, space, to, as)"; return 1 ;; esac
     done
     [[ "${F[2]:-}" == "!!str" && -n "${F[3]:-}" && "${F[3]}" != */* ]] ||
-      { _pairs_bad "$where: vault is the name of an entry of $(_display "$OVM_VAULTS_HOME")"; return 1; }
+      { _pairs_bad "$where: vault is the name of an entry of $(_display "$ANFS_OVM_VAULTS_DIR")"; return 1; }
     while [[ "${F[5]:-}" == ?*/ ]]; do F[5]="${F[5]%/}"; done
     where+=" (${F[3]}/${F[5]:-})"
     [[ "${F[4]:-}" == "!!str" ]] && _space_path_ok "${F[5]:-}" ||
@@ -1834,7 +1834,7 @@ _space_arg() {
     fi
   elif [[ -n "$need" ]]; then
     [[ $rc -ne 0 ]] || anfs_fail_next "$EX_STALE" "ovm list" "${E_NAME[$V_I]} is ${E_STATE[$V_I]}"
-    fail "$EX_NOTFOUND" "no vault '$SP_VAULT' in $(_display "$OVM_VAULTS_HOME") (ovm list)"
+    fail "$EX_NOTFOUND" "no vault '$SP_VAULT' in $(_display "$ANFS_OVM_VAULTS_DIR") (ovm list)"
   fi
   if [[ "$need" == folder && ! -d "$SP_DIR" ]]; then
     fail "$EX_NOTFOUND" "no folder $(_display "$SP_DIR"): ovm space create $SP_VAULT/$SP_SPACE"
@@ -2543,7 +2543,7 @@ _ovm_closed() { awk 'NR == 1 { next } /^---[ \t\r]*$/ { f = 1; exit } END { exit
 complete_vault() {
   local name
   while IFS= read -r name; do
-    printf '%s\t%s\n' "$name" "$(anfs_display "$OVM_VAULTS_HOME/$name")"
+    printf '%s\t%s\n' "$name" "$(anfs_display "$ANFS_OVM_VAULTS_DIR/$name")"
   done < <(_entries)
 }
 complete_vault_or_doc() { complete_vault; }
@@ -2597,8 +2597,8 @@ complete_space() {
   local name root
   if root=$(_find_root "$PWD" 2>/dev/null); then _complete_spaces_of "$root" ""; fi
   while IFS= read -r name; do
-    [[ -d "$OVM_VAULTS_HOME/$name" ]] && _reachable "$OVM_VAULTS_HOME/$name" || continue
-    _complete_spaces_of "$OVM_VAULTS_HOME/$name" "$name/"
+    [[ -d "$ANFS_OVM_VAULTS_DIR/$name" ]] && _reachable "$ANFS_OVM_VAULTS_DIR/$name" || continue
+    _complete_spaces_of "$ANFS_OVM_VAULTS_DIR/$name" "$name/"
   done < <(_entries)
   _complete_linked
 }

@@ -3,7 +3,7 @@
 # then Ruby, Rails, the pg gem, psql and Node as the image's user, in a login shell (as a
 # machine's user gets them)
 set -uo pipefail
-u="${ANFS_IMAGE_USER:-pmm}" rc=0
+u="${ANFS_PMM_IMAGE_USER:-pmm}" rc=0
 ok()   { echo "ok  $*"; }
 bad()  { echo "not ok  $*"; rc=1; }
 as()   { su -l "$u" -c "bash -lc $(printf '%q' "$1")" </dev/null 2>&1; }

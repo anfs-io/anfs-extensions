@@ -19,7 +19,7 @@
 # $XDG_STATE_HOME/bitwarden/keychain/), so the entry is the one fnox reads, made by fnox: macOS lets
 # its maker read it without asking, and on Linux fnox speaks the Secret Service itself. fnox cannot
 # delete an entry: an ended one is overwritten with the word `locked`, which reads as none.
-# BITWARDEN_TEST_KEYCHAIN (a directory; tests only) keeps the entries in files there instead, so
+# _BITWARDEN_TEST_KEYCHAIN (a directory; tests only) keeps the entries in files there instead, so
 # no test reaches the real keychain.
 
 BITWARDEN_KC_SERVICE=anfs-bitwarden
@@ -27,7 +27,7 @@ BITWARDEN_KC_ENDED=locked
 
 # bw's own data directory (its default, as bw computes it), into REPLY
 bitwarden_base() {
-  case "${BITWARDEN_TEST_OS:-$OSTYPE}" in
+  case "${_BITWARDEN_TEST_OS:-$OSTYPE}" in
     darwin*|macos) REPLY="$HOME/Library/Application Support/Bitwarden CLI" ;;
     *) REPLY="${XDG_CONFIG_HOME:-$HOME/.config}/Bitwarden CLI" ;;
   esac
@@ -126,9 +126,9 @@ _bitwarden_kc_fnox() {
 # An entry's value on stdout; 1 when there is none (or it ended). Usage: bitwarden_kc_get <NAME>
 bitwarden_kc_get() {
   local v
-  if [[ -n "${BITWARDEN_TEST_KEYCHAIN:-}" ]]; then
-    [[ -f "$BITWARDEN_TEST_KEYCHAIN/$1" ]] || return 1
-    v=$(< "$BITWARDEN_TEST_KEYCHAIN/$1")
+  if [[ -n "${_BITWARDEN_TEST_KEYCHAIN:-}" ]]; then
+    [[ -f "$_BITWARDEN_TEST_KEYCHAIN/$1" ]] || return 1
+    v=$(< "$_BITWARDEN_TEST_KEYCHAIN/$1")
   else
     v=$(_bitwarden_kc_fnox --if-missing error get "$1" 2>/dev/null) || return 1
   fi
@@ -138,9 +138,9 @@ bitwarden_kc_get() {
 
 # Keep stdin as an entry's value (never an argument). Usage: bitwarden_kc_set <NAME>
 bitwarden_kc_set() {
-  if [[ -n "${BITWARDEN_TEST_KEYCHAIN:-}" ]]; then
-    mkdir -p "$BITWARDEN_TEST_KEYCHAIN"
-    (umask 077; cat > "$BITWARDEN_TEST_KEYCHAIN/$1")
+  if [[ -n "${_BITWARDEN_TEST_KEYCHAIN:-}" ]]; then
+    mkdir -p "$_BITWARDEN_TEST_KEYCHAIN"
+    (umask 077; cat > "$_BITWARDEN_TEST_KEYCHAIN/$1")
     return
   fi
   _bitwarden_kc_fnox set "$1" --provider keychain >/dev/null
@@ -159,7 +159,7 @@ bitwarden_state_file() { REPLY="${XDG_STATE_HOME:-$HOME/.local/state}/bitwarden/
 
 # This boot's identity, into REPLY (the session's must match)
 bitwarden_boot_id() {
-  if [[ -n "${BITWARDEN_TEST_BOOT_ID:-}" ]]; then REPLY=$BITWARDEN_TEST_BOOT_ID; return 0; fi
+  if [[ -n "${_BITWARDEN_TEST_BOOT_ID:-}" ]]; then REPLY=$_BITWARDEN_TEST_BOOT_ID; return 0; fi
   if [[ -r /proc/sys/kernel/random/boot_id ]]; then
     REPLY=$(< /proc/sys/kernel/random/boot_id)
   else

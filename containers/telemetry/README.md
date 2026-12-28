@@ -61,7 +61,7 @@ unchanged. It takes:
 - **Influx line protocol**, on its own listener (8089, TCP and UDP) or over HTTP (8428).
 - **Graphite**, on its own listener (2003, TCP and UDP): TrueNAS 27 exports Graphite only.
 - **Prometheus scraping**: `vm-scrape.yml` holds the stack's own jobs (VictoriaMetrics, the
-  collector's `:8888`), and every `*.yml` in `$PCM_VOLUMES_HOME/telemetry/scrape.d/` is added (a
+  collector's `:8888`), and every `*.yml` in `$ANFS_PCM_VOLUMES_DIR/telemetry/scrape.d/` is added (a
   list of scrape configs, Prometheus's format, no top-level key), re-read every 30 s. The bind
   hook writes a dependent's there (`scrape=`); cim writes a site's (node_exporter on its hosts).
 
@@ -93,7 +93,7 @@ VictoriaLogs single-node (Apache-2.0) stores every log; Grafana queries it (Logs
 VictoriaLogs plugin, `victoriametrics-logs-datasource` (Apache-2.0, its LICENSE checked; signed
 by Grafana, so no unsigned-plugin setting), pinned by `VL_PLUGIN_VERSION` (0.36.1) and installed
 from grafana.com at Grafana's first start (`GF_PLUGINS_PREINSTALL`, synchronously, kept in
-`$PCM_VOLUMES_HOME/telemetry/grafana-plugins`). It takes:
+`$ANFS_PCM_VOLUMES_DIR/telemetry/grafana-plugins`). It takes:
 
 - **OTLP logs**, through the collector's logs pipeline: `otlp -> batch -> otlphttp` to
   `/insert/opentelemetry/v1/logs`.
@@ -149,7 +149,7 @@ GRAFANA_ANONYMOUS=false
 GRAFANA_ROOT_URL=https://<host>.<tailnet>.ts.net/grafana/
 GRAFANA_SERVE_FROM_SUB_PATH=true
 GRAFANA_AUTH_PROXY=true
-ANFS_UI_OPERATORS=you@example.com       # tailnet logins, comma-separated: Grafana Admins
+_ANFS_UI_OPERATORS=you@example.com       # tailnet logins, comma-separated: Grafana Admins
 ```
 
 and declares the serve entry in `~/.config/tailscale/serve.yml` (anfs/tsm's README,
@@ -168,9 +168,9 @@ core's docs/guides/grafana-on-the-tailnet.md is the walk-through. What it does:
 - `grafana-start` (the entrypoint in front of the image's `/run.sh`; with the proxy off it only
   runs `/run.sh`) turns password login off (no login form, no basic auth: the admin password is
   no way in), checks CSRF on every request (`csrf_always_check`, trusting the root URL's host),
-  and once Grafana answers makes each `ANFS_UI_OPERATORS` login a user, an Admin of the main org
+  and once Grafana answers makes each `_ANFS_UI_OPERATORS` login a user, an Admin of the main org
   and a server admin, through the API on 127.0.0.1 inside the container.
-- `ANFS_UI_OPERATORS` is the ui's operators list (anfs-3u87v), under the same name: set the same
+- `_ANFS_UI_OPERATORS` is the ui's operators list (anfs-3u87v), under the same name: set the same
   value in the ui's `local.env`. Grafana's database is not kept: each recreate applies the list
   to a fresh one, so a login taken off the list is no longer an Admin after the next `pcm up`.
 - `GRAFANA_AUTH_PROXY_WHITELIST` (`127.0.0.1,self`): where the header is believed from. Rootless
@@ -181,7 +181,7 @@ core's docs/guides/grafana-on-the-tailnet.md is the walk-through. What it does:
 ### On a unix socket (a site host)
 
 `GRAFANA_SOCKET=true` puts Grafana on a unix socket, `grafana-run/grafana.sock` under
-`${PCM_VOLUMES_HOME}/telemetry`, and publishes no port: nothing on loopback to forge a header to
+`${ANFS_PCM_VOLUMES_DIR}/telemetry`, and publishes no port: nothing on loopback to forge a header to
 (anfs-sakp8). tailscaled (root) dials the socket. Off by default; a site host's `local.env`:
 
 ```sh
@@ -189,10 +189,10 @@ GRAFANA_SOCKET=true
 GRAFANA_ANONYMOUS=false
 GRAFANA_ROOT_URL=https://<host>.<tailnet>.ts.net/grafana/
 GRAFANA_AUTH_PROXY=true
-ANFS_UI_OPERATORS=you@example.com
+_ANFS_UI_OPERATORS=you@example.com
 ```
 
-with the serve entry `/grafana: unix:<PCM_VOLUMES_HOME>/telemetry/grafana-run/grafana.sock`
+with the serve entry `/grafana: unix:<ANFS_PCM_VOLUMES_DIR>/telemetry/grafana-run/grafana.sock`
 (tailscale 1.94.1 or later has `unix:` targets, 1.104.4 their security fixes; the research for
 anfs-cbis5). What `GRAFANA_SOCKET=true` changes (`grafana-socket.true.yml`, which compose.yml's
 `x-pcm.overrides` merges in place of `grafana-socket.false.yml`, the port; pcm 0.18 or later):
@@ -288,7 +288,7 @@ A pcm resource depends on it (`x-pcm.depends_on: {telemetry: {}}`) and gets
 
 With `token=read` it also makes a Grafana service account of the dependent's, a Viewer
 (`pcm-<dependent>-read`), and prints `GRAFANA_URL` and `GRAFANA_TOKEN` (its token, kept in
-`$PCM_STATE_HOME/containers/telemetry/grafana-<dependent>.token`, 0600, and given again while
+`$ANFS_PCM_STATE_HOME/containers/telemetry/grafana-<dependent>.token`, 0600, and given again while
 Grafana still takes it: its database is not kept across a recreate). `./mcp-grafana [--as
 <dependent>]` runs Grafana's MCP server (`docker.io/grafana/mcp-grafana`, `--disable-write`) on stdio
 with that token, for an agent harness (a space's `mcp:`, wsm).
@@ -328,7 +328,7 @@ anfsd's receiver reads as the event's `route`.
 
 Every alert goes to one webhook contact point, `anfs` (`grafana-alerting-contact.yaml`), at
 `TELEMETRY_ALERT_WEBHOOK`: by default anfsd's receiver (`anfsd hooks url grafana`, when
-`ANFSD_HOOKS_PORT` is set), which puts each on the bus as a `telemetry.alert` event (deduped by the
+`ANFS_ANFSD_HOOKS_PORT` is set), which puts each on the bus as a `telemetry.alert` event (deduped by the
 alert's fingerprint). Both files are provisioned on every start (`grafana-alerts.true.yml`, picked
 by `TELEMETRY_ALERTS`, which is true by itself once there is a webhook): Grafana's database is not
 kept, so the files are the configuration. To change the threshold, edit the rule's query (Grafana
@@ -373,7 +373,7 @@ Two Grafana file providers (`grafana-dashboards.yaml`):
 
 - **dashboards**: a project's, any JSON (folders from the directory structure) in
   `GRAFANA_DASHBOARDS_DIR`, the seam for an app. It defaults to
-  `$PCM_VOLUMES_HOME/telemetry/dashboards`, which pcm creates empty. To load a project's, set it
+  `$ANFS_PCM_VOLUMES_DIR/telemetry/dashboards`, which pcm creates empty. To load a project's, set it
   to that project's store as an absolute path in `local.env`, e.g.
   `GRAFANA_DASHBOARDS_DIR=/Users/you/telemetry/dashboards`. The directory
   must exist before `pcm up` (pcm only creates dirs under its own volumes); it is in

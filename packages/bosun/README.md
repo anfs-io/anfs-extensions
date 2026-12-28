@@ -11,7 +11,7 @@ a space's session and, where the space chooses it, it holds the space's coordina
   settings (`~/.config/anfs/tools/bosun/bosun.local.env`) and sessions (`~/.local/state/anfs/tools/bosun`) stay.
 - **The key.** ANTHROPIC_API_KEY from the environment, never a file: anfs/fnox wraps `bosun`
   with it (`meta.fnox.wrap`). Or `ant auth login`, whose profile the client reads itself.
-- **The launcher**, `~/.local/bin/bosun`, runs the app on Homebrew's Ruby (BOSUN_RUBY to choose
+- **The launcher**, `~/.local/bin/bosun`, runs the app on Homebrew's Ruby (_BOSUN_RUBY to choose
   another) with the bundle, frozen to `Gemfile.lock`, without its test and development groups.
 - **The harness.** `meta.harness` says where it reads what `agm apply` gives it (instructions
   `~/.config/anfs/tools/bosun/AGENTS.md` and the project's `AGENTS.md`; skills from `~/.agents/skills` and
@@ -19,7 +19,7 @@ a space's session and, where the space chooses it, it holds the space's coordina
   the `coordinate` contract at priority 10 (anfs/claude's is 20). agm's adapter,
   `~/.local/lib/agm.d/bosun/adapter`, has nothing to write: its hooks are always in place.
 - **Choosing it as a space's coordinator.** `agm: {coordinator: {harness: bosun}}` in a space's
-  space.yml (or a parent's: the cascade, `agm help coordinators`), or AGM_COORDINATOR_HARNESS=bosun
+  space.yml (or a parent's: the cascade, `agm help coordinators`), or ANFS_AGM_COORDINATOR_HARNESS=bosun
   for the machine; `wsm install` records it. `agm coordinator show <space>` says which harness and
   from where. Then `agm session create bosun --dir <the space's root>` starts it headless: it takes
   the coordinator and waits for the space's events.
@@ -57,9 +57,9 @@ run it as a space's coordinator.
   (`coding.rb`), the skill tools, `run_phase`, and `--toolset tasks` (a to-do list in the
   workspace's `tasks.json`). File paths resolve against the workspace root and cannot leave it;
   `bash` starts in the root and is not sandboxed. Headless adds `ask` (below).
-- **Guardrails.** Each turn has a step limit and a token limit (`BOSUN_MAX_STEPS`,
-  `BOSUN_MAX_TOKENS`), with every pending tool call answered when it stops. Long tool results are
-  cut to their head and tail (`BOSUN_MAX_RESULT`). At a terminal, every destructive call asks first
+- **Guardrails.** Each turn has a step limit and a token limit (`ANFS_BOSUN_MAX_STEPS`,
+  `ANFS_BOSUN_MAX_TOKENS`), with every pending tool call answered when it stops. Long tool results are
+  cut to their head and tail (`ANFS_BOSUN_MAX_RESULT`). At a terminal, every destructive call asks first
   (`y`, `N`, or `a` for the rest of the session; for `bash`, `a` covers only that exact command);
   `--yolo` skips the asking.
 - **agm's guard.** Before `write_file`, `edit_file`, `delete_file` or `create_skill` touches a
@@ -68,11 +68,11 @@ run it as a space's coordinator.
   lets it run with agm's text after the result. No agm, a crash, or any other answer lets it run
   (it fails open, as anfs/claude's hook does). Bash commands are not inspected.
 - **Context.** Cache breakpoints on the tools, the system prompt and the newest block. Past
-  `BOSUN_COMPACT_AT` tokens the conversation is compacted on demand (the `compact-2026-09-04`
+  `ANFS_BOSUN_COMPACT_AT` tokens the conversation is compacted on demand (the `compact-2026-09-04`
   beta): the server's summary block replaces the older history, a new prompt is kept word for
   word, and `/compact` does it at once.
 - **Phases.** For long tasks the lead hands a self-contained goal to `run_phase`: a fresh
-  subagent with its own context and step limit (`BOSUN_PHASE_MAX_STEPS`); only its report comes
+  subagent with its own context and step limit (`ANFS_BOSUN_PHASE_MAX_STEPS`); only its report comes
   back, and its tokens count toward the turn.
 - **Skills.** Folders of instructions loaded only when a task matches, in the shared skill folders
   every harness reads: the project's `<root>/.agents/skills/<name>/SKILL.md` and the person's
@@ -88,18 +88,18 @@ run it as a space's coordinator.
   sessions. Other commands at the terminal: `/usage` (tokens, with an estimated cost), `/clear`,
   `/settings`, `/skills`, `/help`, and `! cmd` (run a command; the model sees it with the next
   message).
-- **Its environment.** Every command its tools run carries `AGM_AGENT=bosun`, `DSM_AGENT=bosun`,
-  `BOSUN=1` and `BOSUN_SESSION_ID` (a UUID for the run): agm refuses a guard skip from an agent,
+- **Its environment.** Every command its tools run carries `ANFS_ACTOR=bosun`,
+  `_BOSUN=1` and `_BOSUN_SESSION_ID` (a UUID for the run): agm refuses a guard skip from an agent,
   and events name the actor bosun.
 
 ### Headless
 
 `bosun --headless`, or any run whose stdin is not a terminal. Flags: `--root DIR`, `--model M`
-(the run's `BOSUN_MODEL`; agm session create passes it), `--toolset tasks`, `--yolo`.
+(the run's `ANFS_BOSUN_MODEL`; agm session create passes it), `--toolset tasks`, `--yolo`.
 
 - It never prompts: every tool runs without asking (it says so once on stderr), file edits still
   pass agm's guard, and slash commands and `!` lines are text for the model.
-- An input is what arrives on stdin until `BOSUN_INPUT_QUIET` seconds (0.3) pass with nothing more,
+- An input is what arrives on stdin until `_BOSUN_INPUT_QUIET` seconds (0.3) pass with nothing more,
   so a message delivered as several lines is one input. Each input is one turn; the reply goes to
   stdout (the session's log) and the session is saved after every turn. An API error is printed
   and the turn dropped; the run goes on.
@@ -119,7 +119,7 @@ run it as a space's coordinator.
   closed and saved, the listener is stopped, `agm coordinator release --claim <id> --reason
   session-end` runs, and bosun exits 0.
 
-`agm` and `wsm` are found on PATH; `BOSUN_AGM` and `BOSUN_WSM` name others.
+`agm` and `wsm` are found on PATH; `_BOSUN_AGM` and `_BOSUN_WSM` name others.
 
 ### Settings
 
@@ -132,14 +132,14 @@ environment wins over both files, `bosun.local.env` over `bosun.env`, and `--mod
 
 | Setting | What it does | Default |
 |---|---|---|
-| `BOSUN_MODEL` | The model | `claude-haiku-5-5` |
-| `BOSUN_MAX_STEPS` | Model calls per turn | `25` |
-| `BOSUN_PHASE_MAX_STEPS` | Model calls per phase | `12` |
-| `BOSUN_MAX_TOKENS` | Tokens per turn, phases included | `300000` |
-| `BOSUN_COMPACT_AT` | Context size (tokens) that triggers compaction | `90000` |
-| `BOSUN_MAX_RESULT` | Longest tool result (characters) | `20000` |
-| `BOSUN_MAX_OUTPUT` | Longest reply (tokens) | `32000` |
-| `BOSUN_LOG` | Log every request and response (`on`/`off`) | `off` |
+| `ANFS_BOSUN_MODEL` | The model | `claude-haiku-5-5` |
+| `ANFS_BOSUN_MAX_STEPS` | Model calls per turn | `25` |
+| `ANFS_BOSUN_PHASE_MAX_STEPS` | Model calls per phase | `12` |
+| `ANFS_BOSUN_MAX_TOKENS` | Tokens per turn, phases included | `300000` |
+| `ANFS_BOSUN_COMPACT_AT` | Context size (tokens) that triggers compaction | `90000` |
+| `ANFS_BOSUN_MAX_RESULT` | Longest tool result (characters) | `20000` |
+| `ANFS_BOSUN_MAX_OUTPUT` | Longest reply (tokens) | `32000` |
+| `ANFS_BOSUN_LOG` | Log every request and response (`on`/`off`) | `off` |
 | `ANTHROPIC_BASE_URL` | The API's endpoint | the client's |
 
 The API key is never a setting: the client takes `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`,
@@ -151,7 +151,7 @@ warning; with no credential at all bosun stops with one line saying so.
 Nothing is written in the workspace but what the tools write. Each workspace's state is under
 `${XDG_STATE_HOME:-~/.local/state}/anfs/tools/bosun`, keyed by a filename-safe slug of its root
 (`/Users/me/proj` is `Users-me-proj`): `sessions/<key>/<YYYYmmdd-HHMMSS>.json`, the request logs
-`logs/<key>/<session>.jsonl` (with `BOSUN_LOG` on), and the input history `history/<key>`.
+`logs/<key>/<session>.jsonl` (with `ANFS_BOSUN_LOG` on), and the input history `history/<key>`.
 
 ### Running the tests
 

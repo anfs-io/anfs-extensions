@@ -2,6 +2,6 @@
 # 20-tools/cli.sh.
 
 # key bindings (ctrl-r, ctrl-t) and completion: fzf prints a script for the shell, to be sourced
-if [ -n "${ANFS_SHELL:-}" ] && command -v fzf >/dev/null 2>&1; then
-  eval "$(fzf --"$ANFS_SHELL")"
+if [ -n "${ANFS_CLI_SHELL:-}" ] && command -v fzf >/dev/null 2>&1; then
+  eval "$(fzf --"$ANFS_CLI_SHELL")"
 fi

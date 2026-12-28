@@ -12,7 +12,7 @@ DEF="$BATS_TEST_DIRNAME/.."
 setup() {
   T=$(cd "$BATS_TEST_TMPDIR" && pwd -P)
   mkdir -p "$T/bin"
-  export STUB_DIR="$T" ANFS_GRAFANA_RUN="$T/run.sh"
+  export STUB_DIR="$T" TELEMETRY_GRAFANA_RUN="$T/run.sh"
   # /run.sh's stand-in: the environment Grafana would start with
   cat > "$T/run.sh" <<'STUB'
 #!/bin/sh
@@ -50,13 +50,13 @@ exit 0
 STUB
   chmod +x "$T/run.sh" "$T/bin/hostname" "$T/bin/curl"
   export PATH="$T/bin:$PATH"
-  unset ANFS_AUTH_PROXY ANFS_OPERATORS GF_SERVER_ROOT_URL GF_SERVER_SERVE_FROM_SUB_PATH \
+  unset TELEMETRY_AUTH_PROXY TELEMETRY_OPERATORS GF_SERVER_ROOT_URL GF_SERVER_SERVE_FROM_SUB_PATH \
     GF_AUTH_PROXY_WHITELIST GF_AUTH_PROXY_HEADER_NAME GF_SECURITY_ADMIN_USER \
     GF_SERVER_PROTOCOL GF_SERVER_SOCKET GF_SERVER_SOCKET_MODE
 }
 
 proxy_on() {
-  export ANFS_AUTH_PROXY=true GF_AUTH_PROXY_HEADER_NAME=Tailscale-User-Login GF_SECURITY_ADMIN_USER=admin
+  export TELEMETRY_AUTH_PROXY=true GF_AUTH_PROXY_HEADER_NAME=Tailscale-User-Login GF_SECURITY_ADMIN_USER=admin
   export GF_SERVER_ROOT_URL=https://mac.tail1.ts.net/grafana/ GF_SERVER_SERVE_FROM_SUB_PATH=true
   export GF_AUTH_PROXY_WHITELIST=127.0.0.1,self
 }
@@ -97,7 +97,7 @@ calls() {
 
 @test "on: each operator made an Admin and server admin, through the header as admin, under the sub path" {
   proxy_on
-  export ANFS_OPERATORS="known, new@example.com"
+  export TELEMETRY_OPERATORS="known, new@example.com"
   run --separate-stderr sh "$DEF/grafana-start"
   [ "$status" -eq 0 ]
   calls 8
@@ -114,7 +114,7 @@ calls() {
 
 @test "on, no sub path: the API at the root" {
   proxy_on
-  export GF_SERVER_SERVE_FROM_SUB_PATH=false ANFS_OPERATORS=known
+  export GF_SERVER_SERVE_FROM_SUB_PATH=false TELEMETRY_OPERATORS=known
   run --separate-stderr sh "$DEF/grafana-start"
   calls 3
   grep -q '^PATCH http://127.0.0.1:3000/api/org/users/7 ' "$T/calls"
@@ -151,7 +151,7 @@ socket_on() {
 @test "socket, proxy on: the whitelist stays empty, the operators synced over the socket at the root" {
   proxy_on
   socket_on
-  export ANFS_OPERATORS=known
+  export TELEMETRY_OPERATORS=known
   run --separate-stderr sh "$DEF/grafana-start"
   [ "$status" -eq 0 ]
   grep -qx 'GF_AUTH_PROXY_WHITELIST=' "$T/env"

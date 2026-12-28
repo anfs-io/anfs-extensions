@@ -7,13 +7,13 @@
 # kept in the keychain stays: bitwarden apikey remove forgets it.
 #
 # The package's own library is sourced from this checkout, not from ~/.local/lib (post_remove runs
-# after the unstow); core's is the one this run loaded (ppm's ANFS_LIB_DIR).
+# after the unstow); core's is the one this run loaded (ppm's _ANFS_LIB_DIR).
 
 _bitwarden_pkg() {
   local here core
   here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   # core's library: the one this run loaded (ppm's)
-  core="$ANFS_LIB_DIR"
+  core="$_ANFS_LIB_DIR"
   # shellcheck source=/dev/null
   source "$core/paths.sh"
   # shellcheck source=/dev/null

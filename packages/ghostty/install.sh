@@ -27,7 +27,7 @@ ghostty_ppm_changed() { ghostty_config_d_index; }
 
 post_install() {
   ! declare -F anfs_callback_register >/dev/null ||
-    anfs_callback_register ppm "$PPM_CURRENT_PACKAGE" ghostty_ppm_changed
+    anfs_callback_register ppm "$_PPM_CURRENT_PACKAGE" ghostty_ppm_changed
   ghostty_config_d_index
 }
 

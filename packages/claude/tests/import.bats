@@ -12,7 +12,7 @@
 # the installed anfs's.
 #   bats packages/claude/tests/import.bats </dev/null
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 setup() {
   PKG="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -36,7 +36,7 @@ setup() {
   done
   fakes
   # nothing of the caller's: its settings, its directories, its colour, a harness's
-  unset $(for _p in ${ANFS_TEST_UNSET:-}; do compgen -v "$_p"; done) "${!CLAUDE_IMPORT_@}" "${!ANFS_@}" "${!CLAUDE@}" \
+  unset $(for _p in ${_ANFS_TEST_UNSET:-}; do compgen -v "$_p"; done) "${!ANFS_CLAUDE_IMPORT_@}" "${!ANFS_@}" "${!CLAUDE@}" \
     NO_COLOR CLICOLOR CLICOLOR_FORCE FORCE_COLOR SSH_AUTH_SOCK
   export PATH="$T/bin:/usr/bin:/bin:/usr/sbin:/sbin"
   # this Mac
@@ -48,7 +48,7 @@ setup() {
   mkdir -p "$XDG_CONFIG_HOME/anfs/tools/claude-import" "$HOME/code/app"
   ln -s "$PKG/home/.config/anfs/tools/claude-import/claude-import.env" "$XDG_CONFIG_HOME/anfs/tools/claude-import/claude-import.env"
   # claude is looked for only in each Mac's ~/.local/bin; the first name is known ahead
-  export CLAUDE_IMPORT_PATH="~/.local/bin" CLAUDE_IMPORT_NAME_TRY="falcon"
+  export ANFS_CLAUDE_IMPORT_DIR="~/.local/bin" _CLAUDE_IMPORT_NAME_TRY="falcon"
   export ANFS_LIB="$lib" ANFS_LOG=off ANFS_EVENT_LOG=off COLUMNS=80
   # the old Mac
   export THERE="$T/there" THERE_CLAUDE="$T/there/.claude"
@@ -663,7 +663,7 @@ port() { [[ -d "$IMPORTS/falcon" ]] || plan; run "$TOOL" run falcon "$@"; }
   printf 'Host *.wild\n  User x\nHost sapphire there\n  User me\n' > "$HOME/.ssh/config"
   # there (2), the directory here (Enter), the project (1), the second session only (its number,
   # newest first: 1), yes
-  ANFS_TEST_TERMINAL=1 run "$TOOL" create -i <<< $'2\n\n1\n1\ny'
+  _ANFS_TEST_TERMINAL=1 run "$TOOL" create -i <<< $'2\n\n1\n1\ny'
   [ "$status" -eq 0 ]
   [[ "$output" == *"1) sapphire"* && "$output" == *"2) there"* ]]
   [[ "$output" != *"wild"* ]]
@@ -675,7 +675,7 @@ port() { [[ -d "$IMPORTS/falcon" ]] || plan; run "$TOOL" run falcon "$@"; }
   grep -qx "to=~/code/app" "$IMPORTS/falcon/plan"
   grep -qx "sessions=$SID2" "$IMPORTS/falcon/plan"
   # no at the confirmation: nothing saved
-  ANFS_TEST_TERMINAL=1 run "$TOOL" create there --from '~/code/app' --name heron -i <<< $'\n\nn'
+  _ANFS_TEST_TERMINAL=1 run "$TOOL" create there --from '~/code/app' --name heron -i <<< $'\n\nn'
   [ "$status" -eq 1 ]
   [ ! -e "$IMPORTS/heron" ]
 }
@@ -703,7 +703,7 @@ linux_there() {
   mkdir -p "$THERE/spaces/lib" "$THERE/.local/share/mise/shims" "$THERE/.local/bin"
   THERE_DIR="$THERE/spaces"
   TSESS="$THERE_CLAUDE/projects/$(enc "$THERE_DIR")" TMEM="$THERE_CLAUDE/projects/$(enc "$THERE_DIR")/memory"
-  export CLAUDE_IMPORT_PATH="~/.local/share/mise/shims:~/.local/bin"
+  export ANFS_CLAUDE_IMPORT_DIR="~/.local/share/mise/shims:~/.local/bin"
   fake_claude
   mv "$THERE/.local/bin/claude" "$THERE/.local/share/mise/shims/claude"
 }
@@ -846,7 +846,7 @@ EOF
   linux_session "$SID"
   memory "- x"
   # the directory here (Enter), the project (1), every conversation (Enter), yes
-  ANFS_TEST_TERMINAL=1 run "$TOOL" create node2 -i --name falcon <<< $'\n1\n\ny'
+  _ANFS_TEST_TERMINAL=1 run "$TOOL" create node2 -i --name falcon <<< $'\n1\n\ny'
   [ "$status" -eq 0 ]
   [[ "$output" == *"~/spaces"* ]]
   grep -qx "from=~/spaces" "$IMPORTS/falcon/plan"

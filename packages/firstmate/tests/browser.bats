@@ -9,7 +9,7 @@ setup() {
   PKG=$(cd "$BATS_TEST_DIRNAME/.." && pwd -P)
   HOME=$(mkdir -p "$BATS_TEST_TMPDIR/home" && cd "$BATS_TEST_TMPDIR/home" && pwd -P)
   export HOME XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$HOME/.config"
-  unset XDG_STATE_HOME XDG_CACHE_HOME FM_HOME CHROME_DEVTOOLS_AXI_EXECUTABLE_PATH CHROME_DEVTOOLS_AXI_IDLE_TIMEOUT_MS
+  unset XDG_STATE_HOME XDG_CACHE_HOME _FM_HOME CHROME_DEVTOOLS_AXI_EXECUTABLE_PATH CHROME_DEVTOOLS_AXI_IDLE_TIMEOUT_MS
   FMH="$XDG_DATA_HOME/anfs/tools/firstmate"
   CHROME=$(yq -r .meta.firstmate.chrome "$PKG/package.yml")
   BROWSERS=$(yq -r .meta.firstmate.browsers "$PKG/package.yml")

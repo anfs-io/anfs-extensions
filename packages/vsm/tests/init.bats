@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # vsm setup: accounts.yml from the backends, the source's package the first time, fnox's providers.
-# Answers "at a terminal" are piped in with ANFS_TEST_TERMINAL=1 (core's convention for -i), and
+# Answers "at a terminal" are piped in with _ANFS_TEST_TERMINAL=1 (core's convention for -i), and
 # -y answers the last confirmation.
 # Run: bats packages/vsm/tests </dev/null
 
@@ -57,7 +57,7 @@ personal $PT ACC2PERSONAL my.1password.com $(test_remote individual | cut -d' ' 
 @test "the answers at a terminal: add each? its short name, then the default" {
   # roteoh: yes, keep the suggestion; my.1password.com: yes, nothing suggested, a bad name, then
   # personal; the default: roteoh
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<'EOF'
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<'EOF'
 y
 
 y
@@ -74,7 +74,7 @@ personal false" ]
 }
 
 @test "at a terminal, an account can be left out; the answers end: nothing done" {
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<'EOF'
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<'EOF'
 n
 y
 work
@@ -84,7 +84,7 @@ EOF
   # one account: no default asked for
   [ "$(yq -r '.accounts[0].default // "none"' "$SRC_FILES/accounts.yml")" = none ]
   rm -rf "$SRC/packages/vsm"
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<< "y"
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<< "y"
   [ "$status" -eq 1 ]
   [[ "$output" == *"nothing done"* ]]
 }
@@ -95,7 +95,7 @@ EOF
   vsm_link_files
   printf '# a comment of mine\n' >> "$SRC_FILES/accounts.yml"
   # nothing new to say yes to but personal
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<'EOF'
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<'EOF'
 y
 personal
 roteoh
@@ -131,7 +131,7 @@ EOF
   [ "$(yq -r '.accounts[].id' "$SRC_FILES/accounts.yml")" = ACC2PERSONAL ]
 }
 
-@test "the source: the one of machine.yml; several need --source or VSM_SOURCE (64, naming them)" {
+@test "the source: the one of machine.yml; several need --source or ANFS_VSM_SOURCE (64, naming them)" {
   printf '[{"source":"me/anfs","layer":"machine","path":"%s"},{"source":"work/anfs","layer":"machine","path":"%s"},{"source":"anfs/extensions","layer":"default","path":"%s"}]\n' \
     "$SRC" "$XDG_DATA_HOME/anfs/sources/work/anfs" "$XDG_DATA_HOME/anfs/sources/anfs/extensions" > "$ANFS_SRC_JSON"
   run "$VSM" setup -y --add roteoh
@@ -140,7 +140,7 @@ EOF
   run "$VSM" setup -y --add roteoh --source nosuch
   [ "$status" -eq 1 ]
   [[ "$output" == *"no source nosuch"* ]]
-  VSM_SOURCE=me run "$VSM" setup -y --add roteoh
+  ANFS_VSM_SOURCE=me run "$VSM" setup -y --add roteoh
   [ "$status" -eq 0 ]
   [ -f "$SRC_FILES/accounts.yml" ]
   # once the files are linked, they say where the source is
@@ -172,7 +172,7 @@ EOF
   [ "$status" -eq 0 ]
   vsm_link_files
   # at a terminal: no to my.1password.com
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<< "n"
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<< "n"
   [ "$status" -eq 0 ]
   row "account my.1password.com" update done "declined: not offered again (vsm setup --all)"
   [ "$(yq -r '.ignore | join(" ")' "$SRC_FILES/accounts.yml")" = ACC2PERSONAL ]
@@ -182,7 +182,7 @@ EOF
   [[ "$output" == *"Declined before, not offered (vsm setup --all offers them): my.1password.com"* ]]
   [[ "$output" == *"No new accounts"* ]]
   # --all asks again; declined again, the list is as it was
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup --all -y <<< "n"
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup --all -y <<< "n"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Add my.1password.com"* ]]
   [ "$(yq -r '.ignore | join(" ")' "$SRC_FILES/accounts.yml")" = ACC2PERSONAL ]
@@ -200,7 +200,7 @@ EOF
   run "$VSM" account ls
   [ "$status" -eq 0 ]
   [ "$(field roteoh 2)" = "signed in" ]
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<< "n"
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<< "n"
   [ "$status" -eq 0 ]
   [ "$(head -1 "$SRC_FILES/accounts.yml")" = "# my accounts" ]
   [ "$(yq -r '.accounts[].name' "$SRC_FILES/accounts.yml")" = roteoh ]
@@ -211,7 +211,7 @@ EOF
 }
 
 @test "the first time, a declined account is not recorded (there is no accounts.yml yet)" {
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<< "n
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<< "n
 n"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Not recorded as declined: there is no accounts.yml yet"* ]]
@@ -242,7 +242,7 @@ EOF
   vsm_link_files
   [ "$(yq -r '.accounts[0].default // "none"' "$SRC_FILES/accounts.yml")" = none ]
   # -n: asked, the plan shown, nothing written
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -n <<'EOF2'
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -n <<'EOF2'
 y
 
 
@@ -256,7 +256,7 @@ EOF2
   row "account personal" update plan "the default: used when a command names none"
   [ "$(yq -r '[.accounts[] | select(.default)] | length' "$SRC_FILES/accounts.yml")" = 0 ]
   # -y takes the first, the account there before, unasked
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<'EOF2'
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<'EOF2'
 y
 
 EOF2
@@ -268,7 +268,7 @@ EOF2
   run "$VSM" setup -y --add personal=ACC2PERSONAL
   [ "$status" -eq 0 ]
   vsm_link_files
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -n <<'EOF2'
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -n <<'EOF2'
 y
 
 roteoh
@@ -278,15 +278,15 @@ EOF2
   [[ "$output" == *"; nothing is changed (-n)"* ]]
   [ "$(yq -r '[.accounts[] | select(.default)] | length' "$SRC_FILES/accounts.yml")" = 0 ]
   # without -y and without a terminal for the confirmation: refused (77), nothing written
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup --default personal --add roteoh
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup --default personal --add roteoh
   [ "$status" -eq 77 ]
   row "account personal" update plan "the default"
   [ "$(yq -r '[.accounts[] | select(.default)] | length' "$SRC_FILES/accounts.yml")" = 0 ]
   # a default set: adding another account asks nothing about it and leaves it
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -y --default personal <<< "n"
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -y --default personal <<< "n"
   [ "$status" -eq 0 ]
   backend_account ACC3BW bitwarden.com me@bw.example individual
-  ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<'EOF2'
+  _ANFS_TEST_TERMINAL=1 run "$VSM" setup -y <<'EOF2'
 y
 
 EOF2

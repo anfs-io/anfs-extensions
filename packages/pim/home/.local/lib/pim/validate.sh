@@ -110,17 +110,17 @@ _pim_validate_cats() {
   local dir="$1" index="$2" f
   if (( index >= 0 )); then pim_categories "$index" | cut -f1; return 0; fi
   f="${dir%/*}/categories.yml"
-  [[ -f "$f" || -z "${ANFS_VALIDATE_TREE:-}" ]] || f="${f/#"$ANFS_VALIDATE_TREE"/$ANFS_VALIDATE_REAL}"
+  [[ -f "$f" || -z "${_ANFS_VALIDATE_TREE:-}" ]] || f="${f/#"$_ANFS_VALIDATE_TREE"/$ANFS_VALIDATE_REAL}"
   { [[ ! -f "$f" ]] || yq -r '.categories // {} | keys | .[]' "$f" 2>/dev/null || true
     pim_categories 0 | cut -f1; } | awk '!seen[$0]++'
 }
 
-# The pinned OpenTofu's binary, never fetched (a validate is static): PIM_TOFU's, or mise's install
+# The pinned OpenTofu's binary, never fetched (a validate is static): _PIM_TOFU's, or mise's install
 # of the pin; 1 when it is not installed
 _pim_tofu_static() {
   local d b
   [[ ${#TOFU[@]} -eq 0 ]] || return 0
-  if [[ -n "${PIM_TOFU:-}" ]]; then read -r -a TOFU <<< "$PIM_TOFU"; return 0; fi
+  if [[ -n "${_PIM_TOFU:-}" ]]; then read -r -a TOFU <<< "$_PIM_TOFU"; return 0; fi
   command -v mise >/dev/null 2>&1 && d=$(mise where "opentofu@$PIM_PIN_TOFU" 2>/dev/null) || return 1
   for b in "$d/bin/tofu" "$d/tofu"; do
     [[ ! -x "$b" ]] || { TOFU=("$b"); return 0; }

@@ -5,29 +5,29 @@
 #
 # pcm runs it from this directory under varlock (the POSTGRES_* of .env.schema and local.env)
 # with the service stopped, its volume backed up and <new-tag> already pinned, and with
-#   PCM_UPGRADE_DATA         the volume: $PCM_VOLUMES_HOME/postgres, mounted at /var/lib/postgresql
-#   PCM_UPGRADE_BACKUP       this run's backup dir: the dump and the restore's log are kept there
-#   PCM_UPGRADE_SOURCE       the old cluster, when it was moved aside (pcm upgrade --from); empty:
+#   ANFS_PCM_UPGRADE_DATA         the volume: $ANFS_PCM_VOLUMES_DIR/postgres, mounted at /var/lib/postgresql
+#   ANFS_PCM_UPGRADE_BACKUP       this run's backup dir: the dump and the restore's log are kept there
+#   ANFS_PCM_UPGRADE_SOURCE       the old cluster, when it was moved aside (pcm upgrade --from); empty:
 #                            it is in the volume
-#   PCM_UPGRADE_FROM_IMAGE   the old image (<repo>:<old-tag>)
-#   PCM_UPGRADE_TO_IMAGE     the new one
+#   ANFS_PCM_UPGRADE_FROM_IMAGE   the old image (<repo>:<old-tag>)
+#   ANFS_PCM_UPGRADE_TO_IMAGE     the new one
 #
 # The same major (18-alpine to 18.7-alpine): nothing; the new image reads the cluster as it is.
 # A new major cannot read an older one's cluster, so:
-#   1. the old cluster is found: PCM_UPGRADE_SOURCE, else in the volume at <old>/docker (18 on),
+#   1. the old cluster is found: ANFS_PCM_UPGRADE_SOURCE, else in the volume at <old>/docker (18 on),
 #      pgdata (pcm's 17), data/pgdata or data; its PG_VERSION must be the old major
 #   2. a temporary container of the old image (no network, unique name) runs on a copy of it in
 #      the backup dir (the cluster itself is never started, so never changed), and pg_dumpall
-#      dumps every role and database (PCM_UPGRADE_BACKUP/dumpall-<old>.sql)
+#      dumps every role and database (ANFS_PCM_UPGRADE_BACKUP/dumpall-<old>.sql)
 #   3. a temporary container of the new image on the volume, mounted as compose mounts it,
 #      initialises the new cluster where that image keeps it (<new>/docker from 18 on, data
 #      before) and the dump is restored into it ("already exists" is expected: the superuser,
 #      the admin database; any other error fails the hook)
-#   4. bind's role and ownership step for each database (./bind with PCM_POSTGRES_CONTAINER):
+#   4. bind's role and ownership step for each database (./bind with _PCM_POSTGRES_CONTAINER):
 #      a role named for it owns it and what is in it, with its password from pcm's state.env, as
 #      at every dependent's up
 #   5. the old cluster, when it was in the volume, is moved aside to pgdata-<old>.old (check-data
-#      refuses to start beside it); PCM_UPGRADE_SOURCE is left as it is. Nothing is deleted
+#      refuses to start beside it); ANFS_PCM_UPGRADE_SOURCE is left as it is. Nothing is deleted
 #      but the copy step 2 made
 # The temporary containers are removed on exit, whatever happens; a failure exits non-zero and
 # pcm puts the backup back.
@@ -47,12 +47,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 user="${POSTGRES_USER:?not set; run via pcm (varlock resolves it from .env.schema)}"
 admin_db="${POSTGRES_DB:?not set; run via pcm}"
 : "${POSTGRES_PASSWORD:?not set; run via pcm}"
-data="${PCM_UPGRADE_DATA:?not set; run via pcm upgrade}"
-from_image="${PCM_UPGRADE_FROM_IMAGE:?not set; run via pcm upgrade}"
-to_image="${PCM_UPGRADE_TO_IMAGE:?not set; run via pcm upgrade}"
-source_dir="${PCM_UPGRADE_SOURCE:-}"
-backup="${PCM_UPGRADE_BACKUP:-}"
-$check || [ -n "$backup" ] || { echo "upgrade: PCM_UPGRADE_BACKUP is not set; run via pcm upgrade" >&2; exit 1; }
+data="${ANFS_PCM_UPGRADE_DATA:?not set; run via pcm upgrade}"
+from_image="${ANFS_PCM_UPGRADE_FROM_IMAGE:?not set; run via pcm upgrade}"
+to_image="${ANFS_PCM_UPGRADE_TO_IMAGE:?not set; run via pcm upgrade}"
+source_dir="${ANFS_PCM_UPGRADE_SOURCE:-}"
+backup="${ANFS_PCM_UPGRADE_BACKUP:-}"
+$check || [ -n "$backup" ] || { echo "upgrade: ANFS_PCM_UPGRADE_BACKUP is not set; run via pcm upgrade" >&2; exit 1; }
 
 old_major="${from%%[!0-9]*}"
 new_major="${to%%[!0-9]*}"
@@ -115,7 +115,7 @@ if $check; then
   exit 0
 fi
 
-tag="pcm-upgrade-${PCM_SERVICE:-postgres}-$$"
+tag="pcm-upgrade-${ANFS_PCM_SERVICE:-postgres}-$$"
 c_old="$tag-old" c_new="$tag-new"
 work="$backup/work"
 cleanup() {
@@ -182,7 +182,7 @@ dbs=$(podman exec "$c_new" psql -U "$user" -d "$admin_db" -tAX -c \
   "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> '$admin_db' ORDER BY 1")
 for db in $dbs; do
   say "bind database=$db"
-  if ! PCM_POSTGRES_CONTAINER="$c_new" PCM_DEPENDENT="$db" "$here/bind" "database=$db" >/dev/null; then
+  if ! _PCM_POSTGRES_CONTAINER="$c_new" ANFS_PCM_DEPENDENT="$db" "$here/bind" "database=$db" >/dev/null; then
     say "bind refused database $db: it is restored as it was, its owner unchanged"
   fi
 done

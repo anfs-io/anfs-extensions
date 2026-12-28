@@ -3,7 +3,7 @@
 # repos and links follow the directories anfs moved. Here because this is anfs/ruby's one linked
 # directory (~/.local/lib/ppm.d/ruby, live); declared in package.yml (meta: migrate, order 85).
 #
-#   migrate [-n] [--check]      ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
+#   migrate [-n] [--check]      _ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
 #
 #   $RUBY_LOCAL_GEMS_CONFIG     (~/.config/ruby/local-gems) each repo line naming a moved place
 #                               names the new, written as it was (~/ kept)
@@ -25,22 +25,22 @@ source "$_anfs_lib/bash.sh"
 # shellcheck source=/dev/null
 source "$_anfs_lib/paths.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/log.sh"
+source "$_ANFS_LIB_DIR/log.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/migrate.sh"
+source "$_ANFS_LIB_DIR/migrate.sh"
 
 CHECK=false
 for a in "$@"; do
   case "$a" in
-    -n|--dry-run) export ANFS_MIGRATE_DRY=true ;;
+    -n|--dry-run) export _ANFS_MIGRATE_DRY=true ;;
     --check) CHECK=true ;;
     *) echo "${0##*/}: usage: migrate [-n] [--check]" >&2; exit 64 ;;
   esac
 done
-: "${ANFS_MIGRATE_DRY:=false}"
+: "${_ANFS_MIGRATE_DRY:=false}"
 
 $CHECK && exit 0
-[[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || exit 0
+[[ -n "${_ANFS_MIGRATE_MAP:-}" && -s "$_ANFS_MIGRATE_MAP" ]] || exit 0
 GEMS="${RUBY_LOCAL_GEMS_HOME:-$XDG_DATA_HOME/gems}"
 CONF="${RUBY_LOCAL_GEMS_CONFIG:-$XDG_CONFIG_HOME/ruby/local-gems}"
 rc=0

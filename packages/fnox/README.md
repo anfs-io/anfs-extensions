@@ -108,12 +108,12 @@ imports after your values files. These are the only providers: a secret names it
 fnox's daemon keeps each value it fetched in memory, never on disk. A value stays until the
 daemon exits, which it does after eight hours with no request (`idle_timeout` in
 `~/.config/fnox/config.toml`), or until a lifetime on its provider runs out. vsm sets those
-(anfs/vsm's README, "fnox's cache"): `VSM_CACHE_TTL`, default `8h`, drops a value nothing has
+(anfs/vsm's README, "fnox's cache"): `ANFS_VSM_CACHE_TTL`, default `8h`, drops a value nothing has
 read for that long. The two are a pair: with both at 8h, the value's lifetime decides when it is
 fetched again, not the daemon exiting first (a shorter `idle_timeout` would end every value at
-the first idle stretch, overnight or a long break, whatever vsm set); `VSM_MAX_CACHE_TTL` (default none) bounds how long any value is kept, so a
+the first idle stretch, overnight or a long break, whatever vsm set); `ANFS_VSM_MAX_CACHE_TTL` (default none) bounds how long any value is kept, so a
 changed vault item is seen by then; an account's `cache_ttl:` in `accounts.yml` beats both.
-`vsm config set VSM_CACHE_TTL=4h` writes the providers again.
+`vsm config set ANFS_VSM_CACHE_TTL=4h` writes the providers again.
 
 A wrapped command fetches again, and may ask 1Password, when:
 - its value is not cached for this directory: a directory with a project `fnox.toml` has its own

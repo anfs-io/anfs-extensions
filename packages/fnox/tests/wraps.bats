@@ -43,8 +43,8 @@ pkg() {
 # ppm's library (lib/ppm/installed.sh) loaded as ppm has them, the temp HOME
 in_install() {
   env -i PATH="$PATH" HOME="$T/home" XDG_CONFIG_HOME="$T/config" XDG_STATE_HOME="$T/state" \
-    XDG_DATA_HOME="$T/data" XDG_CACHE_HOME="$T/cache" ANFS_MACHINE_DEFAULT= ANFS_LOG=off ANFS_EVENT_LOG=off \
-    PPM_CURRENT_PACKAGE=anfs/fnox bash -c '
+    XDG_DATA_HOME="$T/data" XDG_CACHE_HOME="$T/cache" _ANFS_MACHINE_DEFAULT= ANFS_LOG=off ANFS_EVENT_LOG=off \
+    _PPM_CURRENT_PACKAGE=anfs/fnox bash -c '
       source "$3/paths.sh"; source "$3/log.sh"; source "$3/sources.sh"; source "$3/resolve.sh"
       source "$3/../ppm/installed.sh"
       anfs_gitsrc_env

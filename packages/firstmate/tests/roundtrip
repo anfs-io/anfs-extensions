@@ -11,7 +11,7 @@
 #
 # Uses the anfs test harness and its `bootstrap` snapshot (built by the anfs repo's
 # tests/roundtrip on first use). The sources anfs/kernel and anfs/extensions are copied from
-# $ANFS_SOURCES_HOME/anfs/ (working tree, uncommitted edits included) and mounted read-only at
+# $_ANFS_SOURCES_DIR/anfs/ (working tree, uncommitted edits included) and mounted read-only at
 # /src/anfs/<name>, the sources dir's layout. Claude is not authenticated in the
 # box: the first mate is only checked to start and be detected by herdr.
 set -euo pipefail
@@ -19,7 +19,7 @@ set -euo pipefail
 keep=false
 [[ "${1:-}" == --keep ]] && { keep=true; shift; }
 distro="${1:-debian}"
-SRC="${ANFS_SOURCES_HOME:-$HOME/.local/share/anfs/sources}"
+SRC="${_ANFS_SOURCES_DIR:-$HOME/.local/share/anfs/sources}"
 H="$SRC/anfs/anfs/tests/harness"
 DEPS="herdr claude node git python"
 
@@ -46,7 +46,7 @@ podman rm -f "anfs-test-$distro" >/dev/null 2>&1 || true
 "$H" start "$distro" --from bootstrap "${srcs[@]}" >/dev/null
 
 box() {
-  "$H" exec "$distro" -- bash -c '[ -x /home/linuxbrew/.linuxbrew/bin/brew ] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"; export PMM_INSTALL=validate; '"$1"
+  "$H" exec "$distro" -- bash -c '[ -x /home/linuxbrew/.linuxbrew/bin/brew ] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"; export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"; export ANFS_PMM_INSTALL=validate; '"$1"
 }
 
 echo "== install.sh"
@@ -83,13 +83,13 @@ check "firstmate up --headless"                 'firstmate up --headless'
 check "herdr sees the first mate (claude)"      'herdr --session firstmate agent list | jq -e ".result.agents[] | select(.name == \"firstmate\" and .agent == \"claude\")"'
 check "up again is idempotent (one agent)"      'firstmate up --headless && test "$(herdr --session firstmate agent list | jq "[.result.agents[] | select(.name == \"firstmate\")] | length")" = 1'
 check "firstmate down"                          'firstmate down'
-check "no processes reference FM_HOME or the session" '! pgrep -f "[f]irstmate/home|[s]ession firstmate"'
+check "no processes reference _FM_HOME or the session" '! pgrep -f "[f]irstmate/home|[s]ession firstmate"'
 check "the firstmate session is gone"           '! herdr session list --json | jq -e ".sessions[] | select(.name == \"firstmate\")"'
 
 echo "== ppm remove anfs/firstmate"
 box 'ppm remove -y anfs/firstmate' >/dev/null 2>&1 || { echo "!! ppm remove anfs/firstmate failed"; status=1; }
 check "firstmate launcher unstowed"             '! command -v firstmate'
-check "repo and FM_HOME removed"                '! test -e ~/.local/share/anfs/tools/firstmate'
+check "repo and _FM_HOME removed"                '! test -e ~/.local/share/anfs/tools/firstmate'
 
 after=$(snapshot_home)
 added=$(comm -13 <(echo "$before") <(echo "$after") | grep -Ev "$IGNORE_RE" || true)

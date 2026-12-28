@@ -12,11 +12,11 @@ setup() {
   [ -x /opt/homebrew/bin/bash ] && BASH_BIN=/opt/homebrew/bin/bash
 }
 
-# <shell> <ANFS_SHELL> <script>: both snippets sourced, then the script, PATH the stubs and /usr/bin:/bin
+# <shell> <ANFS_CLI_SHELL> <script>: both snippets sourced, then the script, PATH the stubs and /usr/bin:/bin
 in_shell() {
   local sh=$1 name=$2 script=$3
   env -i HOME="$BATS_TEST_TMPDIR" PATH="$STUB:/usr/bin:/bin" "$sh" -c \
-    "ANFS_SHELL=$name; . '$PKG/home/.config/sh/20-tools/cli.sh'; . '$PKG/home/.config/sh/30-ui/cli.sh'; $script"
+    "ANFS_CLI_SHELL=$name; . '$PKG/home/.config/sh/20-tools/cli.sh'; . '$PKG/home/.config/sh/30-ui/cli.sh'; $script"
 }
 
 @test "no tools: both snippets load in bash and zsh, set nothing and say nothing" {

@@ -21,7 +21,7 @@ V="~/.config/anfs/tools/vsm/vaults.yml"
   [ "$status" -eq 0 ]
   run "$VSM" status
   [ "$(field accounts 2)" = warn ]
-  run env -u ANFS_TABLE "$VSM" validate --json
+  run env -u _ANFS_TABLE "$VSM" validate --json
   [ "$(yq -p json -r '.[] | select(.rule == "committed") | .status + " " + .fix' <<< "$output")" = "warn vsm setup" ]
 }
 

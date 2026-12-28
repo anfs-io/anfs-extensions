@@ -26,10 +26,10 @@ setup() {
   DATA="$T/vol"
   mkdir -p "$DATA" "$T/backup" "$T/state"
   export POSTGRES_USER=postgres POSTGRES_PASSWORD=pw-test POSTGRES_DB=postgres
-  export PCM_SERVICE="$NAME" PCM_PROJECT="$NAME" PCM_STATE_HOME="$T/state"
-  export PCM_UPGRADE_DATA="$DATA" PCM_UPGRADE_BACKUP="$T/backup" PCM_UPGRADE_SOURCE=""
-  export PCM_UPGRADE_FROM_IMAGE="$OLD_IMAGE" PCM_UPGRADE_TO_IMAGE="$NEW_IMAGE"
-  unset PCM_POSTGRES_CONTAINER
+  export ANFS_PCM_SERVICE="$NAME" ANFS_PCM_PROJECT="$NAME" ANFS_PCM_STATE_HOME="$T/state"
+  export ANFS_PCM_UPGRADE_DATA="$DATA" ANFS_PCM_UPGRADE_BACKUP="$T/backup" ANFS_PCM_UPGRADE_SOURCE=""
+  export ANFS_PCM_UPGRADE_FROM_IMAGE="$OLD_IMAGE" ANFS_PCM_UPGRADE_TO_IMAGE="$NEW_IMAGE"
+  unset _PCM_POSTGRES_CONTAINER
 }
 
 teardown() {
@@ -131,10 +131,10 @@ upgrade_in_volume() {
   upgrade_in_volume
 }
 
-@test "upgrade 17 -> 18 from a cluster moved aside (PCM_UPGRADE_SOURCE): it is left as it was" {
+@test "upgrade 17 -> 18 from a cluster moved aside (ANFS_PCM_UPGRADE_SOURCE): it is left as it was" {
   floor_bash
   seed17 "$T/moved"
-  export PCM_UPGRADE_SOURCE="$T/moved/pgdata"
+  export ANFS_PCM_UPGRADE_SOURCE="$T/moved/pgdata"
   local before
   before=$(cd "$T/moved/pgdata" && find . -type f | sort | wc -l)
   run "$DEF/upgrade_check" 17-alpine 18-alpine </dev/null

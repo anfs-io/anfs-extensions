@@ -2,7 +2,7 @@
 #
 # pcm service: uses the shared pcm postgres and valkey. Start with `pcm up glitchtip`,
 # which starts them if needed, creates the `glitchtip` database, allocates a valkey
-# db and injects PCM_POSTGRES_URL and PCM_VALKEY_URL.
+# db and injects _PCM_POSTGRES_URL and ANFS_PCM_VALKEY_URL.
 # Every variable, with its default, lives in .env.schema.
 # Its secrets are generated once per machine (./secret, .env.schema), unless set.
 #
@@ -21,8 +21,8 @@ services:
     ports:
       - "${GLITCHTIP_LISTEN}:${GLITCHTIP_PORT}:8000"
     environment:
-      DATABASE_URL: ${PCM_POSTGRES_URL}
-      VALKEY_URL: ${PCM_VALKEY_URL}
+      DATABASE_URL: ${_PCM_POSTGRES_URL}
+      VALKEY_URL: ${ANFS_PCM_VALKEY_URL}
       SECRET_KEY: ${GLITCHTIP_SECRET_KEY}
       EMAIL_URL: ${GLITCHTIP_EMAIL_URL}
       GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN}
@@ -37,7 +37,7 @@ services:
     restart: unless-stopped
     volumes:
       # :U chowns the host dir to the image's non-root `app` user (rootless podman)
-      - ${PCM_VOLUMES_HOME}/glitchtip/uploads:/code/uploads:U
+      - ${ANFS_PCM_VOLUMES_DIR}/glitchtip/uploads:/code/uploads:U
     # pcm waits on this before running bind. /_health/ only answers once the
     # startup migrations are done and granian is serving; the script ships in the image.
     healthcheck:

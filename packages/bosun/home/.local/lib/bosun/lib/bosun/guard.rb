@@ -18,7 +18,7 @@ module Bosun
     end
     NONE = Verdict.new(:none, "").freeze
 
-    # +run+ runs a command (Exec.run's signature); +agm+ names agm (BOSUN_AGM, or agm on PATH).
+    # +run+ runs a command (Exec.run's signature); +agm+ names agm (_BOSUN_AGM, or agm on PATH).
     def initialize(run: Exec.method(:run), agm: -> { Exec.agm })
       @run = run
       @agm = agm
@@ -27,7 +27,7 @@ module Bosun
     # agm's verdict on changing +path+ (absolute, real).
     def check(path)
       result = @run.call([@agm.call, "hook", "run", "before-edit", "--json", "--", path],
-                         env: {"AGM_AGENT" => "bosun"}, timeout: 60)
+                         env: {"ANFS_ACTOR" => ENV.fetch("ANFS_ACTOR", "bosun")}, timeout: 60)
       return NONE unless result.ran?
 
       answer = parse(result.out)

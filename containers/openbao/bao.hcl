@@ -2,7 +2,7 @@
 # and self-initialization. The TLS listener is tls.hcl, added once its certificate exists
 # (openbao-pcm, which runs the server). Paths are the container's (compose.yml mounts them):
 #
-#   /openbao/raft     the Raft data                     ${PCM_VOLUMES_HOME}/openbao/raft
+#   /openbao/raft     the Raft data                     ${ANFS_PCM_VOLUMES_DIR}/openbao/raft
 #   /openbao/state    seal.key, root-token, snapshot-token, tls/ (0700, the files 0600)
 #   /openbao/audit    the file audit device's log, rotated daily
 #   /openbao/run      bao.sock, the listener the sidecar and the healthcheck use

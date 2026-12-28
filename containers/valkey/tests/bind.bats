@@ -17,7 +17,7 @@ case "$1" in
 esac
 STUB
   chmod +x "$T/bin/podman"
-  export PATH="$T/bin:$PATH" VALKEY_DATABASES=16 PCM_DEPENDENT=app PCM_PROJECT=valkey
+  export PATH="$T/bin:$PATH" VALKEY_DATABASES=16 ANFS_PCM_DEPENDENT=app ANFS_PCM_PROJECT=valkey
 }
 
 @test "the host has no underscore, and the URL is on it" {

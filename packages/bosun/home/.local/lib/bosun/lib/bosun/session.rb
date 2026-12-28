@@ -9,7 +9,7 @@ require_relative "state"
 module Bosun
   # A saved conversation: one JSON file in the workspace's sessions folder (State.sessions_dir,
   # under ${XDG_STATE_HOME:-~/.local/state}/anfs/tools/bosun), rewritten after every turn, so a session can
-  # be picked up again with /resume. With BOSUN_LOG on, every request and response also goes to
+  # be picked up again with /resume. With ANFS_BOSUN_LOG on, every request and response also goes to
   # the workspace's logs folder, <session>.jsonl.
   class Session
     TITLE_LENGTH = 60

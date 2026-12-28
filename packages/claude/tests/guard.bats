@@ -76,7 +76,7 @@ edit() { hook before-edit '{"session_id":"s1","cwd":"'"$SP"'","tool_name":"Edit"
   [ "$(jq -r '.hookSpecificOutput | has("permissionDecision")' <<< "$output")" = false ]
   [[ "$(jq -r .hookSpecificOutput.additionalContext <<< "$output")" == "agm guard: warning: "* ]]
   printf 'agm: {hooks: {before-edit: {guard: block}}}\n' > "$SP/space.yml"
-  ( cd "$SP" && ANFS_TEST_TERMINAL=1 "$AGM" skip "a release" </dev/null >/dev/null )
+  ( cd "$SP" && _ANFS_TEST_TERMINAL=1 "$AGM" skip "a release" </dev/null >/dev/null )
   edit "$SP/app/README.md"
   [[ "$(jq -r .hookSpecificOutput.additionalContext <<< "$output")" == *"the person's exception"* ]]
   # no agm: the hook does nothing (the guard is not this machine's)
@@ -98,7 +98,7 @@ edit() { hook before-edit '{"session_id":"s1","cwd":"'"$SP"'","tool_name":"Edit"
   hook start '{"session_id":"abc-1","cwd":"'"$SP"'"}'
   [ "$(cat "$CLAUDE_ENV_FILE")" = $'export AGM_AGENT=claude-code\nexport DSM_AGENT=claude-code\nexport DSM_SESSION=abc-1' ]
   # an agent's skip, in that shell, is refused
-  run bash -c 'source "$1"; cd "$2" && ANFS_TEST_TERMINAL=1 "$3" skip "please" </dev/null' _ "$CLAUDE_ENV_FILE" "$SP" "$AGM"
+  run bash -c 'source "$1"; cd "$2" && _ANFS_TEST_TERMINAL=1 "$3" skip "please" </dev/null' _ "$CLAUDE_ENV_FILE" "$SP" "$AGM"
   [ "$status" -eq 77 ]
 }
 
@@ -120,10 +120,10 @@ edit() { hook before-edit '{"session_id":"s1","cwd":"'"$SP"'","tool_name":"Edit"
   local jobs="$XDG_DATA_HOME/anfs/organizations/acme/jobs" P="$XDG_STATE_HOME/anfs/tools/agm/presence"
   mkdir -p "$jobs/navy/app" "$jobs/dory/app"
   for j in navy dory; do printf 'branch: %s\nnumber: 1\nrepos: []\n' "$j" > "$jobs/$j/.job.yml"; git -C "$jobs/$j/app" init -q; done
-  unset ANFS_ACTOR AGM_SESSION_NAME CLAUDECODE CLAUDE_CODE_SESSION_ID
+  unset ANFS_ACTOR ANFS_AGM_SESSION_NAME CLAUDECODE CLAUDE_CODE_SESSION_ID
   # the session (its directory the space) edits in navy; its subagent in dory (no guard cache: the
   # adapter runs agm for a path in a git work tree; agm's cache here lists no repository)
-  local cache="${AGM_CACHE_HOME:-$XDG_CACHE_HOME/anfs/tools/agm}/guard.tsv"
+  local cache="${ANFS_AGM_CACHE_HOME:-$XDG_CACHE_HOME/anfs/tools/agm}/guard.tsv"
   hook before-edit '{"session_id":"abcdef1234567","cwd":"'"$SP"'","tool_name":"Edit","tool_input":{"file_path":"'"$jobs"'/navy/app/x"}}'
   rm -f "$cache"
   hook before-edit '{"session_id":"abcdef1234567","agent_id":"a77f00ba11","cwd":"'"$SP"'","tool_name":"Write","tool_input":{"file_path":"'"$jobs"'/dory/app/y"}}'

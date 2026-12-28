@@ -4,7 +4,7 @@
 # there (nested virtualization: the test machine runs with -cpu host; on a host whose kvm_amd or
 # kvm_intel nested parameter is off it is missing)
 set -uo pipefail
-u="${ANFS_IMAGE_USER:-pmm}" rc=0
+u="${ANFS_PMM_IMAGE_USER:-pmm}" rc=0
 ok()  { echo "ok  $*"; }
 bad() { echo "not ok  $*"; rc=1; }
 

@@ -4,7 +4,7 @@
 #
 #   bats packages/go/tests </dev/null
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 setup() {
   PKG="$BATS_TEST_DIRNAME/.."

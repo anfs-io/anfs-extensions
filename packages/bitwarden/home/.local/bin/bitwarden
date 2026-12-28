@@ -6,7 +6,7 @@
 # library, ~/.local/lib/bitwarden/session.sh, and the package's README. anfs-dev's
 # units/vsm/05-bitwarden has the decisions (6, 7): the master password is typed to bw itself, once
 # a session, and never kept; the session is kept in the OS keychain until `bitwarden lock`, its
-# timeout (BITWARDEN_SESSION_TTL), logout or a restart; the API key, for logging in again without
+# timeout (ANFS_BITWARDEN_SESSION_TTL), logout or a restart; the API key, for logging in again without
 # 2FA, is kept there too, never in a file.
 set -euo pipefail
 # lib/anfs: ANFS_LIB when set, else the installed anfs's: <prefix>/lib/anfs beside the anfs on PATH,
@@ -32,7 +32,7 @@ source "$_anfs_lib/bash.sh"
 source "$_anfs_lib/paths.sh"
 for _lib in log.sh cli.sh table.sh config.sh; do
   # shellcheck source=/dev/null
-  source "$ANFS_LIB_DIR/$_lib"
+  source "$_ANFS_LIB_DIR/$_lib"
 done
 unset _lib
 # shellcheck source=/dev/null
@@ -46,7 +46,7 @@ CLI_TOOL=bitwarden
 CLI_DESCRIPTION="Your Bitwarden login and its session, for vsm and fnox"
 CLI_COMMON="status unlock lock login"
 
-_bw_profile_opt=(--opt "--profile PROFILE: bw's login to use (default: BITWARDEN_PROFILE, else default)")
+_bw_profile_opt=(--opt "--profile PROFILE: bw's login to use (default: ANFS_BITWARDEN_PROFILE, else default)")
 _bw_dry_opt=(--opt "-n --dry-run: Print the plan: what it would end, keep or log in to; change nothing")
 cli_cmd status "Locked or unlocked, and until when
 
@@ -60,7 +60,7 @@ cli_cmd unlock "Unlock: bw asks your master password; kept until it ends
 
 bw itself asks for the master password (never kept). Its session is kept in this
 machine's keychain, where fnox and vsm read it, until bitwarden lock, its
-timeout (BITWARDEN_SESSION_TTL, 12h), logout or a restart. Needs a terminal;
+timeout (ANFS_BITWARDEN_SESSION_TTL, 12h), logout or a restart. Needs a terminal;
 -n does not (the plan: what it would end and keep, nothing asked)." \
   "${_bw_profile_opt[@]}" "${_bw_dry_opt[@]}" --changes --example "bitwarden unlock"
 cli_cmd lock "End the session now (bw lock, the keychain's copy)" \
@@ -90,14 +90,14 @@ cli_standard
 
 # --- helpers --------------------------------------------------------------------------------------
 
-_bw_profile() { REPLY=${CLI_OPT[profile]:-${BITWARDEN_PROFILE:-default}}; }
+_bw_profile() { REPLY=${CLI_OPT[profile]:-${ANFS_BITWARDEN_PROFILE:-default}}; }
 
-_bw_terminal() { [[ -t 0 || "${ANFS_TEST_TERMINAL:-}" == 1 ]]; }
+_bw_terminal() { [[ -t 0 || "${_ANFS_TEST_TERMINAL:-}" == 1 ]]; }
 
 # The session's timeout in seconds, into REPLY (0: none)
 _bw_ttl() {
-  local t="${BITWARDEN_SESSION_TTL:-12h}"
-  bitwarden_seconds "$t" || anfs_die "BITWARDEN_SESSION_TTL '$t': a duration like 30m, 12h, 1d (s m h d), or none"
+  local t="${ANFS_BITWARDEN_SESSION_TTL:-12h}"
+  bitwarden_seconds "$t" || anfs_die "ANFS_BITWARDEN_SESSION_TTL '$t': a duration like 30m, 12h, 1d (s m h d), or none"
 }
 
 # A time, for people: today's HH:MM, else the date too
@@ -144,9 +144,9 @@ _bw_status() {
 
 # The service: io.anfs.bitwarden (launchd) or anfs-bitwarden.service (systemd), its state into REPLY
 _bw_agent_state() {
-  if [[ ! -f "$ANFS_LIB_DIR/service.sh" ]]; then REPLY=unknown; return 0; fi
+  if [[ ! -f "$_ANFS_LIB_DIR/service.sh" ]]; then REPLY=unknown; return 0; fi
   # shellcheck source=/dev/null
-  source "$ANFS_LIB_DIR/service.sh"
+  source "$_ANFS_LIB_DIR/service.sh"
   bitwarden_service_spec
   anfs_service_state BITWARDEN_SVC
   case "$REPLY" in
@@ -168,14 +168,14 @@ _bw_keep() {
 }
 
 # Until when a session kept now lasts, for a row's detail, into REPLY: <until> epoch seconds (0:
-# until lock), or none to say it of BITWARDEN_SESSION_TTL
+# until lock), or none to say it of ANFS_BITWARDEN_SESSION_TTL
 _bw_until_text() {
   local until="${1:-}"
   if [[ -z "$until" ]]; then
     _bw_ttl
-    if (( REPLY == 0 )); then REPLY="until bitwarden lock (BITWARDEN_SESSION_TTL=none)"
-    else _bw_left "$REPLY"; REPLY="for $REPLY (BITWARDEN_SESSION_TTL; bitwarden lock ends it sooner)"; fi
-  elif (( until == 0 )); then REPLY="until bitwarden lock (BITWARDEN_SESSION_TTL=none)"
+    if (( REPLY == 0 )); then REPLY="until bitwarden lock (ANFS_BITWARDEN_SESSION_TTL=none)"
+    else _bw_left "$REPLY"; REPLY="for $REPLY (ANFS_BITWARDEN_SESSION_TTL; bitwarden lock ends it sooner)"; fi
+  elif (( until == 0 )); then REPLY="until bitwarden lock (ANFS_BITWARDEN_SESSION_TTL=none)"
   else REPLY="until $(_bw_when "$until") (bitwarden lock ends it sooner)"; fi
 }
 
@@ -320,7 +320,7 @@ cmd_login() {
     return
   fi
   local server="" how
-  [[ -z "${BITWARDEN_SERVER:-}" ]] || server=" on ${BITWARDEN_SERVER#*://}"
+  [[ -z "${ANFS_BITWARDEN_SERVER:-}" ]] || server=" on ${ANFS_BITWARDEN_SERVER#*://}"
   if ${CLI_OPT[apikey]:-false}; then how="with the API key in the keychain; left locked"
   else how="${email:-the email bw asks}, bw asking your master password and 2FA"; fi
   if dry; then
@@ -333,8 +333,8 @@ cmd_login() {
     anfs_changes_plan "Would log in to Bitwarden (profile $p)"
   fi
   [[ "$p" == default ]] || { bitwarden_appdata "$p"; mkdir -p "$REPLY"; }
-  if [[ -n "${BITWARDEN_SERVER:-}" ]]; then
-    bitwarden_bw "$p" --nointeraction config server "$BITWARDEN_SERVER" >/dev/null || anfs_die "bw config server $BITWARDEN_SERVER failed"
+  if [[ -n "${ANFS_BITWARDEN_SERVER:-}" ]]; then
+    bitwarden_bw "$p" --nointeraction config server "$ANFS_BITWARDEN_SERVER" >/dev/null || anfs_die "bw config server $ANFS_BITWARDEN_SERVER failed"
   fi
   if ${CLI_OPT[apikey]:-false}; then
     local id secret
@@ -467,7 +467,7 @@ cmd___agent() {
     anfs_info "a session from before this agent started: locked"
     bitwarden_lock
   fi
-  local tick="${BITWARDEN_AGENT_TICK:-30}"
+  local tick="${_BITWARDEN_AGENT_TICK:-30}"
   while true; do
     sleep "$tick" &
     wait $! || true
@@ -475,7 +475,7 @@ cmd___agent() {
       anfs_info "the session ended ($REPLY): locked"
       bitwarden_lock
     fi
-    [[ -z "${BITWARDEN_AGENT_ONCE:-}" ]] || return 0
+    [[ -z "${_BITWARDEN_AGENT_ONCE:-}" ]] || return 0
   done
 }
 

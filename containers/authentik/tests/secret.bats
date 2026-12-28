@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # authentik's ./secret (the schema's exec() for its @sensitive values) and ./upgrade_check, in a
-# temp PCM_STATE_HOME: nothing of the machine's pcm is read or written.
+# temp ANFS_PCM_STATE_HOME: nothing of the machine's pcm is read or written.
 # Run: bats containers/authentik/tests/secret.bats </dev/null
 
 bats_require_minimum_version 1.5.0
@@ -9,7 +9,7 @@ DEF="$BATS_TEST_DIRNAME/.."
 
 setup() {
   T=$(cd "$BATS_TEST_TMPDIR" && pwd -P)
-  export PCM_STATE_HOME="$T/state"
+  export ANFS_PCM_STATE_HOME="$T/state"
   STATE="$T/state/containers/authentik/state.env"
 }
 
@@ -30,7 +30,7 @@ setup() {
 }
 
 @test "secret: an unknown name is refused" {
-  run "$DEF/secret" PCM_POSTGRES_PASSWORD
+  run "$DEF/secret" ANFS_PCM_POSTGRES_PASSWORD
   [ "$status" -eq 1 ]; [ ! -e "$STATE" ]
 }
 

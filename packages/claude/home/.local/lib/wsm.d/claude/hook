@@ -32,7 +32,7 @@
 # Then it exits 0 unless the directory is in an installed space with an id (the status line: in a
 # space), and, in every entry, when anfs does not act there (agents/06's anfs-key): core's
 # anfs_space_enabled, the space's wsm.anfs as wsm install recorded it, else the machine's
-# WSM_ANFS (wsm's setting); none is nothing at all, as outside the spaces. The space's policy is
+# ANFS_WSM_ANFS (wsm's setting); none is nothing at all, as outside the spaces. The space's policy is
 # the line wsm install recorded beside the coordinator's lease, $ANFS_STATE_HOME/leases/<space id>/
 # coordinator.policy: "claude hooks" (also when there is none: every space has a coordinator by
 # default), "claude task" (the model runs the listener: no listen, the brief and prompt say so) or
@@ -41,7 +41,7 @@
 # The input is the hook's JSON on stdin (session_id, cwd, hook_event_name, source, reason,
 # agent_id), read with bash patterns (no jq). The space is the one at or above cwd (its id is
 # the lease's key). The holder is the session id (agm:<name>/<session id> in a session agm started:
-# AGM_SESSION_NAME, so agm session ls says it holds the coordinator) and the verified Claude Code
+# ANFS_AGM_SESSION_NAME, so agm session ls says it holds the coordinator) and the verified Claude Code
 # process: the first
 # ancestor whose command is claude, or a node running @anthropic-ai/claude-code's cli.js, within
 # six levels (a shell wrapper between is skipped; CLAUDE_PID is not trusted); none: nothing is
@@ -55,8 +55,8 @@
 #
 # Never coordinates, and exits 0 at once: inside a dispatched run (ANFS_RUN; a run loads no
 # settings file anyway, the user's included: --setting-sources=, and agm coordinator claim refuses
-# there), in a subagent's hook (agent_id). With ANFS_COORDINATOR=off or agm.coordinator's
-# harness: none only the messages line is left; ANFS_MESSAGE_HINT=off turns that off. Neither
+# there), in a subagent's hook (agent_id). With ANFS_AGM_COORDINATOR=off or agm.coordinator's
+# harness: none only the messages line is left; ANFS_AGM_MESSAGE_HINT=off turns that off. Neither
 # variable is a setting: each is one session's environment.
 #
 # The messages line comes from `agm message count --json` (agm's fast path: anfsd's summary key,
@@ -207,7 +207,7 @@ _hook_claim() {
     "$ANFS_LEASE_TTL" "$ANFS_LEASE_WORK_TTL" || rc=$?
   case "$rc" in
     0)
-      HOOK_CLAIM="$REPLY" HOOK_FROM="$from" HOOK_PREV="$prev"
+      HOOK_CLAIM="$REPLY" HOOK_FROM="$from" _HOOK_PREV="$prev"
       _hook_session_save lease "$HOOK_SID $HOOK_CLAIM"
       return 0 ;;
     75) return 75 ;;
@@ -238,7 +238,7 @@ _hook_hhmm() { _anfs_lease_epoch "$1" && TZ=UTC printf -v REPLY '%(%H:%M)TZ' "$R
 _hook_brief() {
   local how="$1" taken=""
   if [[ -n "$HOOK_FROM" ]]; then
-    taken=" (taken from ${HOOK_PREV:-nobody}: $HOOK_FROM)"
+    taken=" (taken from ${_HOOK_PREV:-nobody}: $HOOK_FROM)"
     [[ "$HOOK_FROM" != free ]] || taken=""
   fi
   printf 'anfs: this session %s the coordinator of %s (space %s)%s.\n' "$how" "$HOOK_SPATH" "$HOOK_SID" "$taken"
@@ -250,7 +250,7 @@ _hook_brief() {
   fi
   printf -- '- Act on what is yours; tell the person what is theirs (approvals and unhandled work: agm message ls --to person).\n'
   printf -- '- More: wsm event ls (in %s). Who holds the coordinator: agm coordinator show %s. agm coordinator release gives it up (the session goes on).\n' "$HOOK_SDIR" "$HOOK_SPATH"
-  printf -- '- Other sessions in this space do not listen. ANFS_COORDINATOR=off claude starts a session that never coordinates.\n'
+  printf -- '- Other sessions in this space do not listen. ANFS_AGM_COORDINATOR=off claude starts a session that never coordinates.\n'
 }
 
 _hook_holder_line() {
@@ -267,11 +267,11 @@ _hook_free_line() {
 
 # The messages line, when the person has items and it is news to this session
 _hook_messages() {
-  [[ "${ANFS_MESSAGE_HINT:-on}" != off ]] || return 0
+  [[ "${ANFS_AGM_MESSAGE_HINT:-on}" != off ]] || return 0
   local line total here=0 else items="" n=0 s
   # anfsd's summary of what waits, one compact line (agm message count --json: agm's fast path)
-  [[ -x "$ANFS_BIN_DIR/agm" ]] || return 0
-  line=$("$ANFS_BIN_DIR/agm" message count --json </dev/null 2>/dev/null) || return 0
+  [[ -x "$_ANFS_BIN_DIR/agm" ]] || return 0
+  line=$("$_ANFS_BIN_DIR/agm" message count --json </dev/null 2>/dev/null) || return 0
   [[ "$line" =~ ^\{\"v\":1,\"total\":([0-9]+), ]] || return 0
   total="${BASH_REMATCH[1]}"
   if (( total == 0 )); then _hook_session_drop messages; return 0; fi
@@ -369,7 +369,7 @@ _hook_listen() {
   else
     return 0
   fi
-  agm="$ANFS_BIN_DIR/agm"
+  agm="$_ANFS_BIN_DIR/agm"
   [[ -x "$agm" ]] || agm=$(command -v agm) || { _anfs_log warn "listen: no agm"; return 0; }
   cd -- "$HOOK_SDIR" || return 0
   # The hook's timeout (Claude Code enforces it on asyncRewake) ends the listener with it
@@ -429,17 +429,17 @@ _hook_str agent_id && exit 0
 _hook_str session_id || exit 0
 HOOK_SESSION="$REPLY"
 [[ "$HOOK_SESSION" =~ ^[A-Za-z0-9._:@-]{1,128}$ ]] || exit 0
-# Its words in the lease: agm:<name>/<id> in a session agm started (AGM_SESSION_NAME, the session
+# Its words in the lease: agm:<name>/<id> in a session agm started (ANFS_AGM_SESSION_NAME, the session
 # host's name), so agm session ls marks that session the coordinator; else the session id
 HOOK_LSESSION="$HOOK_SESSION"
-[[ ! "${AGM_SESSION_NAME:-}" =~ ^[a-z0-9_-]{1,32}$ ]] || HOOK_LSESSION="agm:$AGM_SESSION_NAME/$HOOK_SESSION"
+[[ ! "${ANFS_AGM_SESSION_NAME:-}" =~ ^[a-z0-9_-]{1,32}$ ]] || HOOK_LSESSION="agm:$ANFS_AGM_SESSION_NAME/$HOOK_SESSION"
 _hook_str hook_event_name; HOOK_EVENT="$REPLY"
 _hook_str cwd || REPLY="$PWD"
 HOOK_CWD="$REPLY"
 anfs_event_space_at "$HOOK_CWD" || exit 0
-HOOK_SID="$ANFS_EV_SID" HOOK_SPATH="$ANFS_EV_SPATH" HOOK_SDIR="${ANFS_EV_SFILE%/*}"
+HOOK_SID="$_ANFS_EV_SID" HOOK_SPATH="$_ANFS_EV_SPATH" HOOK_SDIR="${ANFS_EV_SFILE%/*}"
 [[ -n "$HOOK_SPATH" ]] || HOOK_SPATH="${HOOK_SID:-$(anfs_display "$HOOK_SDIR")}"
-# wsm.anfs: none in this space (or WSM_ANFS=none and the space says nothing): nothing at all
+# wsm.anfs: none in this space (or ANFS_WSM_ANFS=none and the space says nothing): nothing at all
 anfs_space_enabled "$HOOK_SID" || exit 0
 if [[ "$HOOK_ENTRY" == statusline ]]; then _hook_statusline; exit 0; fi
 [[ -n "$HOOK_SID" ]] || exit 0
@@ -454,7 +454,7 @@ HOOK_POLICY=claude HOOK_ARM=hooks
 # A candidate only at the space's root; below it, only this session's own lease is kept (HOOK_BELOW:
 # a session there that is no holder, told who is). The process walk only for those two
 HOOK_COORD=false HOOK_PID="" HOOK_CAND=false HOOK_BELOW=false
-if [[ "$HOOK_POLICY" == claude && "${ANFS_COORDINATOR:-on}" != off ]]; then
+if [[ "$HOOK_POLICY" == claude && "${ANFS_AGM_COORDINATOR:-on}" != off ]]; then
   if _hook_at_root; then HOOK_CAND=true
   elif ! _hook_was_holder; then HOOK_BELOW=true
   fi

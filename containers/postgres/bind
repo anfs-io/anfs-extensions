@@ -14,7 +14,7 @@
 #   large objects; not an extension's own) is reassigned to the role: a database made before
 #   roles (every dependent until 2026-12) keeps working as the role's.
 # - no database: the dependent uses the admin database (POSTGRES_DB), which is shared; the role
-#   is named for the dependent (PCM_DEPENDENT) and gets a schema of its own named for it (first
+#   is named for the dependent (ANFS_PCM_DEPENDENT) and gets a schema of its own named for it (first
 #   on postgres's default search_path), and owns nothing else.
 #
 # Each extension named is created in the database as the superuser first (CREATE EXTENSION IF
@@ -22,7 +22,7 @@
 # contrib ones), and its functions granted to the role (amcheck's are revoked from PUBLIC).
 #
 # The role's password is generated once and kept in what pcm records for postgres on this
-# machine, $PCM_STATE_HOME/containers/postgres/state.env (mode 0600 in a 0700 directory, as
+# machine, $ANFS_PCM_STATE_HOME/containers/postgres/state.env (mode 0600 in a 0700 directory, as
 # ROLE_PASSWORD_<role>=...), so it is the same on every `up`; bind sets it on the role each
 # time, so the two never drift (a data dir reset, or state.env deleted, heals on the next bind).
 # A ROLE_PASSWORD_<role> in the environment (local.env) wins over the recorded one.
@@ -39,7 +39,7 @@ set -euo pipefail
 : "${POSTGRES_PASSWORD:?not set; run via pcm (varlock resolves it from .env.schema)}"
 user="${POSTGRES_USER:?not set; run via pcm (varlock resolves it from .env.schema)}"
 admin_db="${POSTGRES_DB:?not set; run via pcm (varlock resolves it from .env.schema)}"
-state_dir="${PCM_STATE_HOME:?not set; run via pcm}/containers/${PCM_SERVICE:-postgres}"
+state_dir="${ANFS_PCM_STATE_HOME:?not set; run via pcm}/containers/${ANFS_PCM_SERVICE:-postgres}"
 database="$admin_db"
 extensions=""
 
@@ -58,7 +58,7 @@ if [[ ! "$database" =~ $name_re ]]; then
 fi
 
 if [[ "$database" == "$admin_db" ]]; then
-  role="${PCM_DEPENDENT:-external}"
+  role="${ANFS_PCM_DEPENDENT:-external}"
   role="${role//-/_}"
 else
   role="$database"
@@ -72,10 +72,10 @@ if [[ "$role" == "$user" || "$role" == postgres ]]; then
   exit 1
 fi
 
-# PCM_POSTGRES_CONTAINER: another container to bind in (./upgrade's temporary new cluster)
-container="${PCM_POSTGRES_CONTAINER:-}"
+# _PCM_POSTGRES_CONTAINER: another container to bind in (./upgrade's temporary new cluster)
+container="${_PCM_POSTGRES_CONTAINER:-}"
 [ -n "$container" ] || container=$(podman ps \
-  --filter "label=com.docker.compose.project=${PCM_PROJECT:-postgres}" \
+  --filter "label=com.docker.compose.project=${ANFS_PCM_PROJECT:-postgres}" \
   --filter "label=com.docker.compose.service=postgres" \
   --format '{{.Names}}' | head -n1)
 if [[ -z "$container" ]]; then
@@ -126,7 +126,7 @@ else
     "SELECT 1 FROM pg_database WHERE datname = '$database'")
   if [[ "$exists" != "1" ]]; then
     psql_in "$admin_db" <<< "CREATE DATABASE \"$database\" OWNER \"$role\";"
-    echo "bind: created database '$database' owned by '$role' for ${PCM_DEPENDENT:-unknown}" >&2
+    echo "bind: created database '$database' owned by '$role' for ${ANFS_PCM_DEPENDENT:-unknown}" >&2
   else
     psql_in "$admin_db" <<< "ALTER DATABASE \"$database\" OWNER TO \"$role\";"
   fi

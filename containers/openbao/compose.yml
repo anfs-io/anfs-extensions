@@ -33,10 +33,10 @@ services:
       - ./bao.hcl:/openbao/config/bao.hcl:ro
       - ./tls.hcl:/openbao/config/tls.hcl:ro
       - ./bootstrap.hcl:/openbao/config/bootstrap.hcl:ro
-      - ${PCM_VOLUMES_HOME}/openbao/raft:/openbao/raft
-      - ${PCM_VOLUMES_HOME}/openbao/state:/openbao/state
-      - ${PCM_VOLUMES_HOME}/openbao/audit:/openbao/audit
-      - ${PCM_VOLUMES_HOME}/openbao/run:/openbao/run
+      - ${ANFS_PCM_VOLUMES_DIR}/openbao/raft:/openbao/raft
+      - ${ANFS_PCM_VOLUMES_DIR}/openbao/state:/openbao/state
+      - ${ANFS_PCM_VOLUMES_DIR}/openbao/audit:/openbao/audit
+      - ${ANFS_PCM_VOLUMES_DIR}/openbao/run:/openbao/run
     ports:
       - "${OPENBAO_LISTEN}:${OPENBAO_PORT}:8200"
     # Unsealed (exit 0); sealed or uninitialized is 2, so a sealed Bao is unhealthy. The first
@@ -61,7 +61,7 @@ services:
     volumes:
       - ./openbao-pcm:/openbao/pcm/openbao-pcm:ro
       # The seal key and pcm-root for the restore drill; the sidecar's own token for snapshots
-      - ${PCM_VOLUMES_HOME}/openbao/state:/openbao/state:ro
-      - ${PCM_VOLUMES_HOME}/openbao/run:/openbao/run
+      - ${ANFS_PCM_VOLUMES_DIR}/openbao/state:/openbao/state:ro
+      - ${ANFS_PCM_VOLUMES_DIR}/openbao/run:/openbao/run
       - ${OPENBAO_SNAPSHOT_DIR}:/openbao/snapshots
     depends_on: [server]

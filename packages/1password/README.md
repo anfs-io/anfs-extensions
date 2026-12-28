@@ -108,9 +108,9 @@ which wins:
 ```bash
 # ~/.config/anfs/tools/opm/opm.local.env
 # where token items are saved
-OPM_SA_CREDENTIALS_VAULT=Private
+ANFS_OPM_SA_CREDENTIALS_VAULT=Private
 # the cross-cutting vault
-OPM_SHARED_VAULT=shared
+ANFS_OPM_SHARED_VAULT=shared
 ```
 
 ```bash
@@ -160,7 +160,7 @@ and `--icon` — and service accounts are account members, which cannot be tagge
 either. Only *items* support tags and server-side tag filtering.
 
 So the token item is the index. Every one this tool writes is tagged
-`op-provision` (override with `$OPM_TAG`) plus the scope name, and
+`op-provision` (override with `$ANFS_OPM_TAG`) plus the scope name, and
 carries the scope, shared vault, service account name and provisioning date as
 fields. `list` is therefore two calls no matter how many scopes exist:
 `op item list --tags` then `op item get -`, which takes the whole list on stdin.
@@ -283,7 +283,7 @@ the forwarded token remotely.
 | `home/.config/sh/20-tools/op-ssh.sh` | forwards the token: a handler for anfs/ssh's `ssh.connecting` event, in bash and zsh |
 | `home/.local/bin/opm` | vault and service account lifecycle (deprecated for the user scope: vsm) |
 | `home/.local/lib/vsm.d/1password/1password.sh` | vsm's `1password` plugin (one link: `links:` in `package.yml`) |
-| `home/.config/anfs/tools/opm/opm.env` | opm's settings, each with its default (`OPM_*`) |
+| `home/.config/anfs/tools/opm/opm.env` | opm's settings, each with its default (`ANFS_OPM_*`) |
 | `home/.ssh/config.d/99-op.conf` | `IdentityAgent` → 1Password SSH agent (macOS only: `links:` in `package.yml`) |
 | `home/.config/mise/conf.d/op.toml` | installs `op` on Linux (Linux only: `links:` in `package.yml`) |
 | `install.sh` | the sshd `AcceptEnv` drop-in |

@@ -96,6 +96,6 @@ the chain: the wrapper is never its own `_ssh_next`.
 
 - `ssh-key`'s completion, in zsh and bash: `anfs_complete ssh-key` in `ssh.sh`.
 - `install.sh` — optionally fetches `$HOME/.ssh/authorized_keys`:
-  `PPM_SSH_AUTHORIZED_KEYS_URL=https://github.com/USER.keys ppm install ssh`
+  `_PPM_SSH_AUTHORIZED_KEYS_URL=https://github.com/USER.keys ppm install ssh`
 - `tests/` — `wrapper.bats` (the wrapper and its hooks, under bash 5.2+ and zsh),
   `ssh-key.bats`.

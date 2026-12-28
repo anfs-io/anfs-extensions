@@ -1,13 +1,13 @@
 #!/usr/bin/env bats
 # mx: choosing spaces, the windows create makes (idempotent, a live coordinator skipped), the
-# harness's command line (its declaration, --continue, MX_HARNESS_ARGS, --), list's merge, show,
+# harness's command line (its declaration, --continue, ANFS_MX_HARNESS_ARGS, --), list's merge, show,
 # remove's confirm and attach. In a temp HOME with every XDG directory inside it; wsm, agm, ppm,
 # ps and tmux are fakes first on PATH: wsm, agm and ppm answer fixed JSON, tmux keeps its windows
 # in a file and records its argv (one call a line, the words joined by |). No tmux server is
 # reached and no harness runs. The harness is a made-up one (acme), so mx names none.
 #   bats packages/mx/tests/mx.bats </dev/null
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 setup() {
   PKG="$(cd "$BATS_TEST_DIRNAME/.." && pwd)"
@@ -26,7 +26,7 @@ setup() {
   mkdir -p "$T/home/.config/anfs/tools/mx" "$T/bin" "$T/tmux"
   ln -s "$PKG/home/.config/anfs/tools/mx/mx.env" "$T/home/.config/anfs/tools/mx/mx.env"
   # nothing of the caller's: its settings, its directories, its colour, a harness's, its tmux
-  unset $(for _p in ${ANFS_TEST_UNSET:-}; do compgen -v "$_p"; done) "${!MX_@}" "${!ANFS_@}" NO_COLOR CLICOLOR CLICOLOR_FORCE FORCE_COLOR TMUX TMUX_PANE
+  unset $(for _p in ${_ANFS_TEST_UNSET:-}; do compgen -v "$_p"; done) "${!ANFS_MX_@}" "${!ANFS_@}" NO_COLOR CLICOLOR CLICOLOR_FORCE FORCE_COLOR TMUX TMUX_PANE
   export HOME="$T/home"
   export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
@@ -228,8 +228,8 @@ windows() { awk -F'\t' '{ print $1 ":" $3 " " $4 " " $5 }' "$T/tmux/windows" 2>/
   yq -p json -o json '.' <<< "$(head -1 <<< "$output")" >/dev/null
 }
 
-@test "--continue, MX_HARNESS_ARGS, then what follows -- unchanged, each word quoted for the shell" {
-  echo 'MX_HARNESS_ARGS=--model big' > "$XDG_CONFIG_HOME/anfs/tools/mx/mx.local.env"
+@test "--continue, ANFS_MX_HARNESS_ARGS, then what follows -- unchanged, each word quoted for the shell" {
+  echo 'ANFS_MX_HARNESS_ARGS=--model big' > "$XDG_CONFIG_HOME/anfs/tools/mx/mx.local.env"
   run mx session create lgat/next --continue -- --dangerously-skip-permissions --append "two words" '$HOME'
   [ "$status" -eq 0 ]
   grep -qxF 'send-keys|-t|@1|-l|acme-agent --rc lgat/next --title=lgat/next --resume-last --model big --dangerously-skip-permissions --append two\ words \$HOME' "$T/tmux.log"

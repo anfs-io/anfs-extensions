@@ -3,7 +3,7 @@
 # then the static router: packages, forwarding sysctls, the services enabled (dnsmasq not), the
 # default ruleset loaded and keeping ssh open, unattended-upgrades for Debian-Security only
 set -uo pipefail
-u="${ANFS_IMAGE_USER:-pmm}" rc=0
+u="${ANFS_PMM_IMAGE_USER:-pmm}" rc=0
 ok()  { echo "ok  $*"; }
 bad() { echo "not ok  $*"; rc=1; }
 

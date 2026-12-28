@@ -4,7 +4,7 @@
 # checkout: ANFS_TEST_LIB's (stack's convention: a core checkout's distro/lib/anfs), else the core checkout beside
 # this stack one (a job's worktrees, or the anfs space's links), else the installed libraries' source.
 # Every test runs the package's scripts linked into a HOME in the per-test temp directory, as ppm
-# links them, with every XDG_* directory, the anfs and wsm homes and ANFSD_STATE_HOME inside it
+# links them, with every XDG_* directory, the anfs and wsm homes and ANFS_ANFSD_STATE_HOME inside it
 # (so the organisations' root, XDG's: ORGS, an organisation's spaces ORGS/<org>/spaces); claude_guard fails the test if any would still resolve
 # outside it.
 # PATH holds the stubs, bash's, yq's and jq's directories and the system's; no real claude runs.
@@ -22,10 +22,10 @@ claude_guard() {
   local tmp out d
   tmp=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
   out=$(bash -c 'source "$HOME/.local/lib/anfs/paths.sh"
-    printf "%s\n" "$ANFS_STATE_HOME" "$ANFS_CONFIG_HOME" "$ANFS_DATA_HOME" "$ANFS_CACHE_HOME" "$ANFS_SOURCES_HOME" \
-      "${WSM_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/wsm}" "${WSM_CONFIG_HOME:-$XDG_CONFIG_HOME/anfs/tools/wsm}" "$ANFS_DATA_HOME/organizations" \
+    printf "%s\n" "$ANFS_STATE_HOME" "$ANFS_CONFIG_HOME" "$ANFS_DATA_HOME" "$ANFS_CACHE_HOME" "$_ANFS_SOURCES_DIR" \
+      "${ANFS_WSM_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/wsm}" "${ANFS_WSM_CONFIG_HOME:-$XDG_CONFIG_HOME/anfs/tools/wsm}" "$ANFS_DATA_HOME/organizations" \
       "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
-      "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "${XDG_RUNTIME_DIR:-}" "${ANFSD_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/anfsd}" "$HOME"') ||
+      "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "${XDG_RUNTIME_DIR:-}" "${ANFS_ANFSD_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/anfsd}" "$HOME"') ||
     { echo "claude_guard: paths.sh failed" >&2; return 1; }
   while IFS= read -r d; do
     [[ -n "$d" ]] || continue
@@ -59,24 +59,24 @@ claude_setup() {
   mkdir -p -m 700 "$XDG_RUNTIME_DIR"
   ANFS_CONFIG_HOME="$XDG_CONFIG_HOME/anfs" ANFS_DATA_HOME="$XDG_DATA_HOME/anfs"
   ANFS_CACHE_HOME="$XDG_CACHE_HOME/anfs" ANFS_STATE_HOME="$XDG_STATE_HOME/anfs"
-  WSM_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/wsm" WSM_DATA_HOME="$XDG_DATA_HOME/anfs/tools/wsm"
-  WSM_CACHE_HOME="$XDG_CACHE_HOME/anfs/tools/wsm" WSM_STATE_HOME="$XDG_STATE_HOME/anfs/tools/wsm"
+  ANFS_WSM_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/wsm" ANFS_WSM_DATA_HOME="$XDG_DATA_HOME/anfs/tools/wsm"
+  ANFS_WSM_CACHE_HOME="$XDG_CACHE_HOME/anfs/tools/wsm" ANFS_WSM_STATE_HOME="$XDG_STATE_HOME/anfs/tools/wsm"
   # anfsd's STATE: the summary of what waits the hook reads (agm message count)
-  ANFSD_STATE_HOME="$XDG_STATE_HOME/anfs/tools/anfsd" ANFSD_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/anfsd"
-  unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+  ANFS_ANFSD_STATE_HOME="$XDG_STATE_HOME/anfs/tools/anfsd" ANFS_ANFSD_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/anfsd"
+  unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
   # Nothing of the session running the tests: no run's spool, no run, no claimed actor (ANFS_ACTOR),
-  # no Claude Code (CLAUDE*), no machine default for agent sessions (WSM_ANFS)
-  unset ANFS_EVENT_SPOOL ANFS_RUN ANFS_ACTOR ANFS_SPACE AI_AGENT ANFS_TEST ANFS_LEASE_NOW "${!CLAUDE@}"
-  unset ANFS_COORDINATOR ANFS_MESSAGE_HINT WSM_ANFS ANFS_DEBUG ANFS_JSON
+  # no Claude Code (CLAUDE*), no machine default for agent sessions (ANFS_WSM_ANFS)
+  unset ANFS_EVENT_SPOOL_DIR ANFS_RUN ANFS_ACTOR ANFS_SPACE AI_AGENT _ANFS_TEST _ANFS_LEASE_NOW "${!CLAUDE@}"
+  unset ANFS_AGM_COORDINATOR ANFS_AGM_MESSAGE_HINT ANFS_WSM_ANFS ANFS_DEBUG ANFS_JSON
   # the organisations' root, as wsm and the hook find it (core's anfs_space_dir: a space <org>/<rest>
   # is ORGS/<org>/spaces/<rest>; anfs-384f5)
   ORGS="$ANFS_DATA_HOME/organizations"
   export HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_RUNTIME_DIR ORGS
   export ANFS_CONFIG_HOME ANFS_DATA_HOME ANFS_CACHE_HOME ANFS_STATE_HOME
-  export WSM_CONFIG_HOME WSM_DATA_HOME WSM_CACHE_HOME WSM_STATE_HOME ANFSD_STATE_HOME ANFSD_CONFIG_HOME
+  export ANFS_WSM_CONFIG_HOME ANFS_WSM_DATA_HOME ANFS_WSM_CACHE_HOME ANFS_WSM_STATE_HOME ANFS_ANFSD_STATE_HOME ANFS_ANFSD_CONFIG_HOME
   export ANFS_LOG=off   # no log file from tests (lib/anfs/log.sh)
   export ANFS_EVENT_LOG=off   # no event log either (lib/anfs/events.sh); a test about events turns it on
-  export ANFS_MACHINE_DEFAULT=   # no tool's default list: only the sources a test lists (mksource)
+  export _ANFS_MACHINE_DEFAULT=   # no tool's default list: only the sources a test lists (mksource)
   # What ppm links: core's libraries and wsm, this package's lib/wsm.d/claude (one link each)
   mkdir -p "$HOME/.local/lib/wsm.d" "$HOME/.local/bin"
   ln -s "$lib" "$HOME/.local/lib/anfs"

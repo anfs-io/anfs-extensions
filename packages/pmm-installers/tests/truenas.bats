@@ -7,7 +7,7 @@
 
 bats_require_minimum_version 1.5.0
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 setup() {
   PKG="$(cd "$BATS_TEST_DIRNAME/.." && pwd -P)"
@@ -29,7 +29,7 @@ setup() {
   ln -s "$PKG/home/.local/lib/pmm.d/pmm-installers" "$T/home/.local/lib/pmm.d/pmm-installers"
   ln -s "$PKG/home/.config/anfs/tools/pmm/installers/truenas" "$T/home/.config/anfs/tools/pmm/installers/truenas"
   KIND="$T/home/.config/anfs/tools/pmm/installers/truenas"
-  unset "${!ANFS_INSTALL_@}" "${!ANFS_IMAGE_@}" "${!FAKE_@}"
+  unset "${!ANFS_INSTALL_@}" "${!ANFS_PMM_IMAGE_@}" "${!FAKE_@}"
   export HOME="$T/home"
   export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"

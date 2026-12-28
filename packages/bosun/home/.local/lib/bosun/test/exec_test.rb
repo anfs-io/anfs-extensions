@@ -39,10 +39,10 @@ module Bosun
       assert_equal 128 + Signal.list["TERM"], result.status
     end
 
-    test "finds agm and wsm on PATH, or where BOSUN_AGM and BOSUN_WSM say" do
+    test "finds agm and wsm on PATH, or where _BOSUN_AGM and _BOSUN_WSM say" do
       assert_equal File.join(tmp, "bin/agm"), Exec.agm
-      ENV.delete("BOSUN_AGM")
-      ENV["BOSUN_WSM"] = ""
+      ENV.delete("_BOSUN_AGM")
+      ENV["_BOSUN_WSM"] = ""
       assert_equal %w[agm wsm], [Exec.agm, Exec.wsm]
     end
   end

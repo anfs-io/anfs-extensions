@@ -84,7 +84,7 @@ _git_include_remove() {
 
 post_install() {
   ! declare -F anfs_callback_register >/dev/null ||
-    anfs_callback_register ppm "$PPM_CURRENT_PACKAGE" git_ppm_changed
+    anfs_callback_register ppm "$_PPM_CURRENT_PACKAGE" git_ppm_changed
   git_config_d_index
   _git_include_add
 }
@@ -312,8 +312,8 @@ onboard_publish() {
       anfs_die "gh could not create $login/$name. If it exists already: anfs organization remove $org, move ${dir/#$HOME/~} away, and anfs setup repo --repo $url"
     # Listed by its GitHub URL from here on, its owner the organisation's origin: anfs's own
     # commands, in the machine's list
-    { [[ "$login" == "$org" ]] || "$ANFS_DISTRO_BIN/anfs" organization update "$org" "origin=$login"; } >/dev/null &&
-      "$ANFS_DISTRO_BIN/anfs" source update "$org/anfs" "origin=$url" >/dev/null &&
+    { [[ "$login" == "$org" ]] || "$_ANFS_DISTRO_BIN/anfs" organization update "$org" "origin=$login"; } >/dev/null &&
+      "$_ANFS_DISTRO_BIN/anfs" source update "$org/anfs" "origin=$url" >/dev/null &&
       [[ "$(onboard_user_repo_url)" == "$url" ]] ||
       anfs_die "could not list your repo as $url; list it by hand: anfs organization update $org origin=$login; anfs source update $org/anfs origin=$url"
   fi

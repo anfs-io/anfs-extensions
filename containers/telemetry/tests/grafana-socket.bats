@@ -40,13 +40,13 @@ default() { sed -n "s/^$1=//p" "$DEF/.env.schema"; }
   [ "$(yq -r '.services.grafana.environment.GF_SERVER_SOCKET_MODE' "$S")" = 0600 ]
   [ "$(yq -r '.services.grafana.environment.GF_SERVER_SERVE_FROM_SUB_PATH' "$S")" = false ]
   [ "$(yq -r '.services.grafana.environment.GF_AUTH_PROXY_WHITELIST' "$S")" = '' ]
-  [ "$(yq -r '.services.grafana.volumes | join(" ")' "$S")" = '${PCM_VOLUMES_HOME}/telemetry/grafana-run:/run/grafana:U' ]
+  [ "$(yq -r '.services.grafana.volumes | join(" ")' "$S")" = '${ANFS_PCM_VOLUMES_DIR}/telemetry/grafana-run:/run/grafana:U' ]
   [[ "$(yq -r '.services.grafana.healthcheck.test[1]' "$S")" == *"--unix-socket /run/grafana/grafana.sock http://localhost/api/health" ]]
 }
 
 # podman-compose's merge: grafana's ports in the default, none with true
 merged() {
-  (cd "$DEF" && env -i PATH="$PATH" HOME="$BATS_TEST_TMPDIR" PCM_VOLUMES_HOME=/vol TELEMETRY_LISTEN=127.0.0.1 \
+  (cd "$DEF" && env -i PATH="$PATH" HOME="$BATS_TEST_TMPDIR" ANFS_PCM_VOLUMES_DIR=/vol TELEMETRY_LISTEN=127.0.0.1 \
     GRAFANA_PORT=8080 podman-compose -p telemetry -f compose.yml -f "grafana-socket.$1.yml" config 2>/dev/null)
 }
 

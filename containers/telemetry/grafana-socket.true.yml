@@ -19,7 +19,7 @@ services:
       GF_AUTH_PROXY_WHITELIST: ""
     volumes:
       # :U chowns the dir to Grafana's uid 472 (its subuid on the host)
-      - ${PCM_VOLUMES_HOME}/telemetry/grafana-run:/run/grafana:U
+      - ${ANFS_PCM_VOLUMES_DIR}/telemetry/grafana-run:/run/grafana:U
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -o /dev/null --unix-socket /run/grafana/grafana.sock http://localhost/api/health"]
       interval: 10s

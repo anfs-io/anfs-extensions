@@ -37,7 +37,7 @@ EOF
 }
 
 # The script on stdin, after lines that set $hooks and $ssh_sh (the files to source) and source
-# core's anfs-shell.sh, as the rc's 10-lib/ band would (ANFS_SHELL unset: anfs_complete does nothing)
+# core's anfs-shell.sh, as the rc's 10-lib/ band would (ANFS_CLI_SHELL unset: anfs_complete does nothing)
 script() {
   { printf 'hooks=%q; ssh_sh=%q; . %q\n' "$HOOKS" "$SSH_SH" "$SHELL_LIB"; cat; } > "$S"
 }

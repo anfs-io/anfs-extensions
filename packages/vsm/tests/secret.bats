@@ -249,7 +249,7 @@ EOF
   values_file <<'EOF'
 [secrets]
 EOF
-  ANFS_TEST_TERMINAL=1 run "$VSM" secret create OPENAI_API_KEY --vault rj-dev -y <<'EOF'
+  _ANFS_TEST_TERMINAL=1 run "$VSM" secret create OPENAI_API_KEY --vault rj-dev -y <<'EOF'
 t-SECRET9
 t-SECRET9
 EOF
@@ -331,7 +331,7 @@ GH_TOKEN	shadowed	zz.toml	rj-ops/github	-" ]
 [secrets]
 ANTHROPIC_API_KEY = { provider = "$(test_prov roteoh rj-dev)", value = "$(test_ref rj-dev Anthropic)", env = "exec" }
 EOF
-  run env -u ANFS_TABLE "$VSM" secret ls --json
+  run env -u _ANFS_TABLE "$VSM" secret ls --json
   [ "$status" -eq 0 ]
   [ "$(yq -p json -r '.[0] | keys | join(",")' <<< "$output")" = "secret,status,file,item,for,reference,account,scope" ]
   [ "$(yq -p json -o json -I0 '.[0].for' <<< "$output")" = '["opencode","pi"]' ]

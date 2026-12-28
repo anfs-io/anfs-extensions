@@ -79,7 +79,7 @@ Gone	missing	rj-dev	roteoh	-	-	pi.toml:GONE_KEY" ]
 
 @test "item ls --json: the keys, fields and used_by as arrays; no value" {
   person_files
-  run env -u ANFS_TABLE "$VSM" item ls --json
+  run env -u _ANFS_TABLE "$VSM" item ls --json
   [ "$status" -eq 0 ]
   no_secret_in "$output"
   [ "$(yq -p json -r '.[0] | keys | join(",")' <<< "$output")" = "item,status,vault,account,fields,updated,used_by,id,category" ]
@@ -211,7 +211,7 @@ EOF
 }
 
 @test "item create at a terminal: asked twice, hidden; two that differ: nothing done" {
-  ANFS_TEST_TERMINAL=1 run "$VSM" item create OpenAI --vault rj-dev -y <<'EOF'
+  _ANFS_TEST_TERMINAL=1 run "$VSM" item create OpenAI --vault rj-dev -y <<'EOF'
 t-SECRET9
 t-SECRET9
 EOF
@@ -219,7 +219,7 @@ EOF
   [[ "$output" == *"Value for OpenAI (hidden):"* && "$output" == *"Again:"* ]]
   no_secret_in "$output"
   [ "$(backend_value ACC1ROTEOH rj-dev OpenAI)" = t-SECRET9 ]
-  ANFS_TEST_TERMINAL=1 run "$VSM" item create Other --vault rj-dev -y <<'EOF'
+  _ANFS_TEST_TERMINAL=1 run "$VSM" item create Other --vault rj-dev -y <<'EOF'
 a-SECRET9
 b-SECRET9
 EOF

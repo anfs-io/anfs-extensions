@@ -29,14 +29,14 @@ setup() {
   [ "${lines[4]}" = 0 ]
 }
 
-@test "ANFS_SHELL is bash, and not exported" {
-  brun 'echo "$ANFS_SHELL"; env | grep -c "^ANFS_SHELL=" || true'
+@test "ANFS_CLI_SHELL is bash, and not exported" {
+  brun 'echo "$ANFS_CLI_SHELL"; env | grep -c "^ANFS_CLI_SHELL=" || true'
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = bash ]
   [ "${lines[1]}" = 0 ]
   # an exported one from a parent shell is not passed on either
-  run env -i HOME="$HOME" TERM=dumb PATH=/usr/bin:/bin HOMEBREW_PREFIX="$T/no-homebrew" ANFS_SHELL=zsh \
-    "$BASH_BIN" --rcfile "$HOME/.bashrc" -i -c 'echo "$ANFS_SHELL"; env | grep -c "^ANFS_SHELL=" || true' </dev/null
+  run env -i HOME="$HOME" TERM=dumb PATH=/usr/bin:/bin HOMEBREW_PREFIX="$T/no-homebrew" ANFS_CLI_SHELL=zsh \
+    "$BASH_BIN" --rcfile "$HOME/.bashrc" -i -c 'echo "$ANFS_CLI_SHELL"; env | grep -c "^ANFS_CLI_SHELL=" || true' </dev/null
   [ "${lines[-2]}" = bash ]
   [ "${lines[-1]}" = 0 ]
 }

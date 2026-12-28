@@ -1,10 +1,10 @@
 # ssh
 
 post_install() {
-  if [[ -n "${PPM_SSH_AUTHORIZED_KEYS_URL:-}" && ! -f "$HOME/.ssh/authorized_keys" ]]; then
+  if [[ -n "${_PPM_SSH_AUTHORIZED_KEYS_URL:-}" && ! -f "$HOME/.ssh/authorized_keys" ]]; then
     mkdir -p "$HOME/.ssh"
     chmod 700 "$HOME/.ssh"
-    curl -fsSL -o "$HOME/.ssh/authorized_keys" "$PPM_SSH_AUTHORIZED_KEYS_URL"
+    curl -fsSL -o "$HOME/.ssh/authorized_keys" "$_PPM_SSH_AUTHORIZED_KEYS_URL"
     chmod 600 "$HOME/.ssh/authorized_keys"
   fi
   _ssh_include_add

@@ -46,7 +46,7 @@ for pair in "org:$org" "project:$project" "platform:$platform"; do
 done
 
 container=$(podman ps \
-  --filter "label=com.docker.compose.project=${PCM_PROJECT:-glitchtip}" \
+  --filter "label=com.docker.compose.project=${ANFS_PCM_PROJECT:-glitchtip}" \
   --filter "label=com.docker.compose.service=web" \
   --format '{{.Names}}' | head -n1)
 if [[ -z "$container" ]]; then
@@ -86,6 +86,6 @@ log(f"deleted project '{org_slug}/{project_slug}' (id {project.pk}) for {depende
     f"organization '{org_slug}' kept")
 PY
 
-export GT_ORG="$org" GT_PROJECT="$project" GT_DEPENDENT="${PCM_DEPENDENT:-unknown}"
+export GT_ORG="$org" GT_PROJECT="$project" GT_DEPENDENT="${ANFS_PCM_DEPENDENT:-unknown}"
 podman exec -e GT_ORG -e GT_PROJECT -e GT_DEPENDENT \
   "$container" ./manage.py shell --no-imports -c "$py" >&2

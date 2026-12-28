@@ -10,10 +10,10 @@ setup() {
   T=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
   export HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config" XDG_DATA_HOME="$T/home/.local/share"
   export XDG_STATE_HOME="$T/home/.local/state" XDG_CACHE_HOME="$T/home/.cache" ANFS_LIB="$LIB"
-  unset ANFS_DATA_HOME ANFS_CONFIG_HOME ANFS_STATE_HOME ANFS_CACHE_HOME ANFS_JOB ANFS_MIGRATE_DRY
+  unset ANFS_DATA_HOME ANFS_CONFIG_HOME ANFS_STATE_HOME ANFS_CACHE_HOME ANFS_JOB _ANFS_MIGRATE_DRY
   # the harnesses' and tools' own places: never the person's
   unset PI_CODING_AGENT_DIR MISE_STATE_DIR OPENCODE_DB CLAUDE_CONFIG_DIR RUBY_LOCAL_GEMS_HOME RUBY_LOCAL_GEMS_CONFIG
-  export ANFS_LOG=off ANFS_EVENT_LOG=off ANFS_MACHINE_DEFAULT=
+  export ANFS_LOG=off ANFS_EVENT_LOG=off _ANFS_MACHINE_DEFAULT=
   mkdir -p "$HOME" "$T/bin"
   export PATH="$T/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
   D="$XDG_DATA_HOME/anfs"
@@ -21,7 +21,7 @@ setup() {
   mkdir -p "$OLD/technical/sdk" "$NEW"
   MAP="$T/map.tsv"
   printf "%s\t%s\n" "$OLD" "$NEW" > "$MAP"
-  export ANFS_MIGRATE_MAP="$MAP"
+  export _ANFS_MIGRATE_MAP="$MAP"
 }
 # the move itself, as the tools step would have made it
 moved() { rm -rf "$NEW"; mv "$OLD" "$NEW"; }

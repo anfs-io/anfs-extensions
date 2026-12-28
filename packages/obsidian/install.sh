@@ -11,13 +11,13 @@
 # reinstall replaces it (one handler per package).
 
 post_install() {
-  anfs_callback_register wsm "$PPM_CURRENT_PACKAGE" "ovm space apply --callback"
-  user_message "Vaults are the entries of the vaults home (~/.local/share/anfs/tools/ovm/vaults): ovm create <name>, or link a directory there and ovm init it (ovm config show OVM_VAULTS_HOME says where)\n" \
+  anfs_callback_register wsm "$_PPM_CURRENT_PACKAGE" "ovm space apply --callback"
+  user_message "Vaults are the entries of the vaults home (~/.local/share/anfs/tools/ovm/vaults): ovm create <name>, or link a directory there and ovm init it (ovm config show ANFS_OVM_VAULTS_DIR says where)\n" \
                "Link a vault space into a wsm space: ovm space link <vault>/<space> <source>/<ws>/<space>"
 }
 
 post_remove() {
-  anfs_callback_unregister wsm "$PPM_CURRENT_PACKAGE"
-  user_message "Left in place: the vaults home (OVM_VAULTS_HOME), your vaults' vault.yml, ~/.config/anfs/tools/ovm/links.yml and the links in your spaces.\n" \
+  anfs_callback_unregister wsm "$_PPM_CURRENT_PACKAGE"
+  user_message "Left in place: the vaults home (ANFS_OVM_VAULTS_DIR), your vaults' vault.yml, ~/.config/anfs/tools/ovm/links.yml and the links in your spaces.\n" \
                "The record of those links is in \$XDG_STATE_HOME/anfs/tools/ovm."
 }

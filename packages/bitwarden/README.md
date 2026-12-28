@@ -46,7 +46,7 @@ It ends:
 
 - at `bitwarden lock`: `bw lock` (the key opens nothing after), the keychain's entry overwritten
   with `locked` (fnox has no delete), the record removed, `fnox daemon clear`;
-- at its timeout, `BITWARDEN_SESSION_TTL` (default `12h`, 1Password's CLI limit; `none`: until
+- at its timeout, `ANFS_BITWARDEN_SESSION_TTL` (default `12h`, 1Password's CLI limit; `none`: until
   lock): the agent locks it, and whatever reads it treats one past its end as locked, and locks it;
 - at logout and restart: the agent (`bitwarden __agent`, the service `io.anfs.bitwarden` on macOS,
   `anfs-bitwarden.service` on Linux, written and loaded on install) locks when it is stopped
@@ -73,7 +73,7 @@ in with it, giving it to bw's environment only: no 2FA, and the vault stays lock
 An account is a bw login on this machine, by its **profile**: `default` is bw's own data
 directory (a plain `bw login`'s); another is a directory of its own beside it
 (`<bw's directory> <profile>`, fnox's `profile` key): `bitwarden login --profile work`.
-`BITWARDEN_SERVER` sets a self-hosted server before logging in.
+`ANFS_BITWARDEN_SERVER` sets a self-hosted server before logging in.
 
 A vault is a **shared folder**: an organization's collection, in bw's words. fnox's bitwarden
 reference names no vault (`<item>[/<field>]`, the field `password` by default), its provider does
@@ -98,8 +98,8 @@ ppm upgrade fnox`.
 
 ## Settings
 
-`~/.config/anfs/tools/bitwarden/bitwarden.env`: `BITWARDEN_SESSION_TTL`, `BITWARDEN_PROFILE`,
-`BITWARDEN_SERVER` (`bitwarden config list`).
+`~/.config/anfs/tools/bitwarden/bitwarden.env`: `ANFS_BITWARDEN_SESSION_TTL`, `ANFS_BITWARDEN_PROFILE`,
+`ANFS_BITWARDEN_SERVER` (`bitwarden config list`).
 
 ## Onboarding
 
@@ -115,7 +115,7 @@ bats packages/bitwarden/tests </dev/null
 ```
 
 `tests/bitwarden.bats`: the declarations, the hooks and the tool, with stubs for bw, fnox and
-systemctl, the keychain kept in files (`BITWARDEN_TEST_KEYCHAIN`) and the boot an id
-(`BITWARDEN_TEST_BOOT_ID`). `tests/vsm-plugin.bats`: the plugin against a stubbed bw serving
+systemctl, the keychain kept in files (`_BITWARDEN_TEST_KEYCHAIN`) and the boot an id
+(`_BITWARDEN_TEST_BOOT_ID`). `tests/vsm-plugin.bats`: the plugin against a stubbed bw serving
 vsm's backend files, and vsm's own suites run with it (`tests/vsm-plugin.bash`). No test reaches
 the real bw, keychain or service manager.

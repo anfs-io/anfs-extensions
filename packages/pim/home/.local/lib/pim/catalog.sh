@@ -18,7 +18,7 @@ _PIM_KIND=""
 pim_kind() {
   [[ "$_PIM_KIND" != "$1" ]] || return 0
   anfs_kind_marker "$1" || anfs_die "pim: $1 is not a kind of this anfs (anfs kind list; is anfs/pim installed?)"
-  ANFS_RESOLVE_MARKER="$REPLY" ANFS_NAME_NEST=false
+  _ANFS_RESOLVE_MARKER="$REPLY" _ANFS_NAME_NEST=false
   anfs_sources "$1"
   _PIM_KIND="$1"
 }
@@ -31,7 +31,7 @@ pim_rows() {
   for i in "${!ANFS_SRC_NAMES[@]}"; do
     org="${ANFS_SRC_NAMES[$i]}"
     for entry in "${ANFS_SRC_KDIRS[$i]}"/*/; do
-      [[ -f "$entry$ANFS_RESOLVE_MARKER" ]] || continue
+      [[ -f "$entry$_ANFS_RESOLVE_MARKER" ]] || continue
       name="${entry%/}" name="${name##*/}" id="$org/$name"
       [[ -n "${ok[$id]:-}" && -z "${done[$id]:-}" ]] || continue
       done[$id]=1

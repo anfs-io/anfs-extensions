@@ -63,7 +63,7 @@ module Bosun
     end
 
     test "truncates long tool results" do
-      settings["BOSUN_MAX_RESULT"] = 100
+      settings["ANFS_BOSUN_MAX_RESULT"] = 100
       write("big.txt", "x" * 1000)
       client.tool_calls(["read_file", {path: "big.txt"}]).text("ok")
       run_agent
@@ -80,7 +80,7 @@ module Bosun
     end
 
     test "stops at the step limit and still answers the pending calls" do
-      settings["BOSUN_MAX_STEPS"] = 2
+      settings["ANFS_BOSUN_MAX_STEPS"] = 2
       client.tool_calls(["list_files", {}]).tool_calls(["list_files", {}])
       run_agent
       assert_equal %w[user assistant user assistant user], roles
@@ -89,7 +89,7 @@ module Bosun
     end
 
     test "stops at the token limit" do
-      settings["BOSUN_MAX_TOKENS"] = 50
+      settings["ANFS_BOSUN_MAX_TOKENS"] = 50
       client.tool_calls(["list_files", {}])
       run_agent
       assert_includes @shown, "Stopped: token limit"
@@ -165,7 +165,7 @@ module Bosun
     end
 
     test "compacts mid-turn when the context passes the threshold" do
-      settings["BOSUN_COMPACT_AT"] = 1000
+      settings["ANFS_BOSUN_COMPACT_AT"] = 1000
       client.tool_calls(["list_files", {}], usage: {input: 5000}).compaction.text("Carried on.")
       run_agent
       assert_equal "summarize", client.requests[1][:compaction][:type]
@@ -174,7 +174,7 @@ module Bosun
     end
 
     test "keeps a new prompt word for word when compacting at the start of a turn" do
-      settings["BOSUN_COMPACT_AT"] = 1000
+      settings["ANFS_BOSUN_COMPACT_AT"] = 1000
       client.text("first", usage: {input: 5000})
       run_agent
       messages << {role: "user", content: "second"}
@@ -185,7 +185,7 @@ module Bosun
     end
 
     test "carries on without a summary if compaction returns none" do
-      settings["BOSUN_COMPACT_AT"] = 1000
+      settings["ANFS_BOSUN_COMPACT_AT"] = 1000
       client.tool_calls(["list_files", {}], usage: {input: 5000}).text("not a summary").text("ok")
       run_agent
       assert_includes @shown, "Compaction returned no summary (end_turn)"
@@ -193,7 +193,7 @@ module Bosun
     end
 
     test "counts the compaction call's tokens but not as a step" do
-      settings["BOSUN_COMPACT_AT"] = 1000
+      settings["ANFS_BOSUN_COMPACT_AT"] = 1000
       client.tool_calls(["list_files", {}], usage: {input: 5000}).compaction.text("ok")
       budget = run_agent
       assert_equal 2, budget.steps
@@ -227,7 +227,7 @@ module Bosun
     test "drop_turn! keeps the summary when a compaction ran during the turn" do
       api_error = Class.new(StandardError)
       @messages = old_history
-      settings["BOSUN_COMPACT_AT"] = 1000
+      settings["ANFS_BOSUN_COMPACT_AT"] = 1000
       client.tool_calls(["list_files", {}], usage: {input: 5000}).compaction.error(api_error.new)
       assert_raises(api_error) { run_agent }
       agent.drop_turn!(messages)

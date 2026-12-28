@@ -3,7 +3,7 @@
 # ~/.local/share/anfs/tools/ventoy/<version>/ventoy-<version>/. One tarball for every Linux machine (it holds
 # the tools for each architecture), so both platforms pin the same sum; Ventoy2Disk.sh is
 # Linux-only, so no darwin. A bump is the version and the sums (the release's sha256.txt), then
-# ventoy disk prepare on each disk. VENTOY_HOME, set, is a release of your own instead.
+# ventoy disk prepare on each disk. ANFS_VENTOY_DIR, set, is a release of your own instead.
 ventoy:
   repo: ventoy/Ventoy
   version: v1.1.18

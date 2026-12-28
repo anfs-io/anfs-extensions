@@ -35,7 +35,7 @@ source "$_anfs_lib/bash.sh"
 source "$_anfs_lib/paths.sh"
 for _lib in log.sh cli.sh table.sh config.sh detail.sh; do
   # shellcheck source=/dev/null
-  source "$ANFS_LIB_DIR/$_lib"
+  source "$_ANFS_LIB_DIR/$_lib"
 done
 unset _lib
 
@@ -81,7 +81,7 @@ harness (agm coordinator show <space>) with Remote Control named by the space, a
 the harness's package declares (meta.harness.start). A space with a window is
 left alone; one whose coordinator is live gets none (where it is, said). New
 by default; --continue resumes each space's last conversation. Everything after
--- goes to the harness unchanged, after MX_HARNESS_ARGS.
+-- goes to the harness unchanged, after ANFS_MX_HARNESS_ARGS.
 
 $MX_SELECT_HELP" \
   --arg "[space...]: Spaces: lgat/ (every one), lgat/next (one), anfs (a top space)" \
@@ -424,7 +424,7 @@ _mx_argv() {
     (( ${#MX_H_CONT[@]} )) || { MX_WHY="$MX_H_PKG declares no continue (meta.harness.start.continue)"; return 1; }
     MX_ARGV+=("${MX_H_CONT[@]}")
   fi
-  read -r -a extra <<< "${MX_HARNESS_ARGS:-}"
+  read -r -a extra <<< "${ANFS_MX_HARNESS_ARGS:-}"
   MX_ARGV+=("${extra[@]}" "${MX_PASS[@]}")
 }
 

@@ -23,10 +23,10 @@ export BIN_DIR=$HOME/.local/bin
 export LIB_DIR=$HOME/.local/lib
 
 # Which shell is loading the snippets: a ~/.config/sh/ file's one-word difference
-# (`mise activate $ANFS_SHELL`, core's anfs_complete). A shell variable, not exported: a child
+# (`mise activate $ANFS_CLI_SHELL`, core's anfs_complete). A shell variable, not exported: a child
 # shell of the other kind sets its own, and scripts never see a stale one.
-ANFS_SHELL=bash
-export -n ANFS_SHELL
+ANFS_CLI_SHELL=bash
+export -n ANFS_CLI_SHELL
 
 # Put $target first on PATH, removing any existing occurrence so repeated sourcing can't
 # duplicate it. anfs/zsh's .zshrc defines the same helper, so a portable ~/.config/sh/
@@ -75,7 +75,7 @@ fi
 ensure_path "$BIN_DIR"
 
 # Everything below is for bash 5.2 or newer, the anfs floor: bash as a login shell is brew's bash 5
-# on macOS (anfs/bash's install.sh makes it so when PPM_LOGIN_SHELL is bash) and the distro's 5.2+
+# on macOS (anfs/bash's install.sh makes it so when ANFS_PPM_LOGIN_SHELL is bash) and the distro's 5.2+
 # on Linux. An older bash, such as macOS's /bin/bash 3.2 run by hand, keeps the environment above
 # and loads no snippets.
 if [ "${BASH_VERSINFO[0]}" -lt 5 ] ||

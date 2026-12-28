@@ -11,8 +11,8 @@ setup() {
   T=$(cd "$BATS_TEST_TMPDIR" && pwd -P)
   mkdir -p "$T/bin" "$T/vol"
   export OTLP_HTTP_PORT=4318 OTLP_GRPC_PORT=4317 VM_HTTP_PORT=8428 VL_HTTP_PORT=9428 SYSLOG_PORT=1514
-  export PCM_VOLUMES_HOME="$T/vol" PCM_PROJECT=telemetry PCM_DEPENDENT=shop STUB_DIR="$T"
-  unset STUB_NONE PCM_SHARED_NETWORK
+  export ANFS_PCM_VOLUMES_DIR="$T/vol" ANFS_PCM_PROJECT=telemetry ANFS_PCM_DEPENDENT=shop STUB_DIR="$T"
+  unset STUB_NONE ANFS_PCM_SHARED_NETWORK
   JOB="$T/vol/telemetry/scrape.d/pcm-shop.yml"
   cat > "$T/bin/podman" <<'STUB'
 #!/usr/bin/env bash
@@ -141,7 +141,7 @@ case "$1" in
   exec) cat >/dev/null; echo "SUB=/grafana"; echo "TOKEN=$KEPT" ;;
 esac
 STUB
-  PCM_STATE_HOME="$T/state" GRAFANA_PORT=8080 run --separate-stderr "$DEF/bind" host=localhost token=read
+  ANFS_PCM_STATE_HOME="$T/state" GRAFANA_PORT=8080 run --separate-stderr "$DEF/bind" host=localhost token=read
   [ "$status" -eq 0 ]
   [[ "$output" == *"GRAFANA_URL=http://localhost:8080/grafana"* ]]
   [[ "$output" == *"GRAFANA_TOKEN=kept-token"* ]]

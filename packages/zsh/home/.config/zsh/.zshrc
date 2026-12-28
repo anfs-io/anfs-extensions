@@ -21,7 +21,7 @@
 source "${${(%):-%x}:A:h}/.base.zsh"
 
 # compinit, once, after every snippet: the 20-tools/ files' anfs_complete calls have written their
-# completions into $PPM_FPATH by now, so a tool installed since the last shell completes in this
+# completions into $_PPM_FPATH by now, so a tool installed since the last shell completes in this
 # one. A compdef called before this was queued (10-lib/completion.zsh); a framework that ran
 # compinit itself is not run again.
 (( $+functions[_zsh_compinit] )) && _zsh_compinit

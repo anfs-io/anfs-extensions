@@ -24,7 +24,7 @@ module Bosun
 
     test "completes commands, setting names and yolo values" do
       assert_equal ["/usage"], commands.complete("/us", "", root)
-      assert_equal ["BOSUN_MAX_STEPS"], commands.complete("bosun_max_s", "/settings ", root)
+      assert_equal ["ANFS_BOSUN_MAX_STEPS"], commands.complete("bosun_max_s", "/settings ", root)
       assert_equal %w[on off], commands.complete("o", "/settings yolo ", root)
     end
 
@@ -53,7 +53,7 @@ module Bosun
     end
 
     test "/usage shows tokens only for a model without a price" do
-      settings.set("BOSUN_MODEL", "some-new-model")
+      settings.set("ANFS_BOSUN_MODEL", "some-new-model")
       tally = Tally.new
       tally.add(client.usage)
       commands.turn_done(tally)
@@ -135,18 +135,18 @@ module Bosun
 
     test "/settings lists every setting with its source" do
       shown = capture { commands.call("/settings") }
-      assert_match(/BOSUN_MAX_STEPS\s+25\s+\(default\)/, shown)
+      assert_match(/ANFS_BOSUN_MAX_STEPS\s+25\s+\(default\)/, shown)
       assert_match(/root\s+.*read-only/, shown)
     end
 
     test "/settings changes a setting for the session, matching the name in any case" do
-      assert_includes capture { commands.call("/settings bosun_max_steps 3") }, "BOSUN_MAX_STEPS = 3 (this session only"
-      assert_equal 3, settings["BOSUN_MAX_STEPS"]
+      assert_includes capture { commands.call("/settings bosun_max_steps 3") }, "ANFS_BOSUN_MAX_STEPS = 3 (this session only"
+      assert_equal 3, settings["ANFS_BOSUN_MAX_STEPS"]
     end
 
     test "/settings warns when turning yolo on or changing the model" do
       assert_includes capture { commands.call("/settings yolo on") }, "WITHOUT asking"
-      shown = capture { commands.call("/settings BOSUN_MODEL other") }
+      shown = capture { commands.call("/settings ANFS_BOSUN_MODEL other") }
       assert_includes shown, "prompt cache is per model"
       assert_includes shown, "No price table for other"
     end

@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # home/.local/lib/agm.d/herdr/session-host: agm's session host contract (agm help hosts) on a real
-# herdr-core, one core for the file in a scratch HC_SESSION, its socket and state in the test's temp
+# herdr-core, one core for the file in a scratch _HC_SESSION, its socket and state in the test's temp
 # directories (never the person's core), started with a variable of its own (LEAKME) to prove the
 # session's environment is only the file's, and stopped at the end. The agent is a stub that
 # reports its state through OSC 7501 as Claude Code, opencode and pi do: no real harness runs.
@@ -20,7 +20,7 @@ setup_file() {
   # the socket's path must be short (macOS: 103 bytes): in the run's temp directory
   export HC_SOCK="$BATS_RUN_TMPDIR/hc.sock"
   printf 'socket = "%s"\n' "$HC_SOCK" > "$XDG_CONFIG_HOME/herdr-core/config.toml"
-  export HC_SESSION="agmbats$$" AGM_HC_SESSION="agmbats$$" HC="$HC_REAL"
+  export _HC_SESSION="agmbats$$" _AGM_HC_SESSION="agmbats$$" HC="$HC_REAL"
   # the stub agent: says what it sees, reports its state, logs each line it gets
   export STUB="$BATS_FILE_TMPDIR/stub-agent"
   cat > "$STUB" <<'EOF'
@@ -96,8 +96,8 @@ screen_has() { sh logs "$ID" | grep -q "$1"; }
   [ "$(timeout 10 "$HC" get "$ID" --json </dev/null | yq -p json -oy -r '.keep')" = true ]
 }
 
-@test "the calling terminal's core is never used: HC_TERMINAL_SOCKET is dropped, AGM_HC_SESSION's core is" {
-  HC_TERMINAL_SOCKET=/nonexistent/hc.sock HC_TERMINAL_ID=t99 sh start "$ID" "${LB[@]}" -- sleep 20 </dev/null
+@test "the calling terminal's core is never used: _HC_TERMINAL_SOCKET is dropped, _AGM_HC_SESSION's core is" {
+  _HC_TERMINAL_SOCKET=/nonexistent/hc.sock _HC_TERMINAL_ID=t99 sh start "$ID" "${LB[@]}" -- sleep 20 </dev/null
   run timeout 10 "$HC" get "$ID" --json </dev/null
   [ "$status" -eq 0 ]
 }
@@ -250,11 +250,11 @@ check_on() {
   got "slow two"
 }
 
-@test "AGM_SESSION_NAME: the program knows its name, with an env file and without" {
-  sh start "$ID" --env-file "$ENVF" "${LB[@]}" -- /bin/sh -c 'echo "me=$AGM_SESSION_NAME"; sleep 20' </dev/null
+@test "ANFS_AGM_SESSION_NAME: the program knows its name, with an env file and without" {
+  sh start "$ID" --env-file "$ENVF" "${LB[@]}" -- /bin/sh -c 'echo "me=$ANFS_AGM_SESSION_NAME"; sleep 20' </dev/null
   wait_for screen_has "me=$ID"
   sh stop "$ID"
-  sh start "$ID" "${LB[@]}" -- /bin/sh -c 'echo "me2=$AGM_SESSION_NAME"; sleep 20' </dev/null
+  sh start "$ID" "${LB[@]}" -- /bin/sh -c 'echo "me2=$ANFS_AGM_SESSION_NAME"; sleep 20' </dev/null
   wait_for screen_has "me2=$ID"
 }
 
@@ -280,7 +280,7 @@ check_on() {
 
 @test "watch: never starts a stopped core; waits for it" {
   local other="agmbatsoff$$"
-  AGM_HC_SESSION="$other" AGM_HC_POLL=0.2 timeout 2 "$SH_ADAPTER" watch </dev/null || [ "$?" -eq 124 ]
+  _AGM_HC_SESSION="$other" _AGM_HC_POLL=0.2 timeout 2 "$SH_ADAPTER" watch </dev/null || [ "$?" -eq 124 ]
   [ ! -e "$XDG_STATE_HOME/herdr-core/$other/core.lock" ]
   [ ! -e "$XDG_STATE_HOME/herdr-core/$other" ] || [ -z "$(ls -A "$XDG_STATE_HOME/herdr-core/$other")" ]
 }

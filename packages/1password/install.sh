@@ -31,7 +31,7 @@ _op_sshd_is_server() {
 }
 
 _op_sshd_accept_env() {
-  [[ -n "${PPM_OP_SKIP_SSHD:-}" ]] && return 0
+  [[ -n "${_PPM_OP_SKIP_SSHD:-}" ]] && return 0
   _op_sshd_is_server || return 0
 
   # Settled: no sudo, no prompt, no reload.

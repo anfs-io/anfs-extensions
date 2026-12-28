@@ -28,7 +28,7 @@ podman compose --pcm logs -f glitchtip
 
 `pcm up` starts postgres if it isn't running, waits for it to be healthy, creates
 the `glitchtip` database and passes the connection string in as
-`PCM_POSTGRES_URL`. Plain `podman compose up` in this directory has neither the
+`_PCM_POSTGRES_URL`. Plain `podman compose up` in this directory has neither the
 database URL nor the defaults from `.env.schema`, so use pcm (or `--pcm`).
 
 Web UI: <http://localhost:8000> (`GLITCHTIP_PORT`), published on 127.0.0.1 only

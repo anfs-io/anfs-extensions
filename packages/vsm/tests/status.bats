@@ -70,7 +70,7 @@ EOF
   local f="$XDG_STATE_HOME/fnox/imports.d/vsm.toml" want
   want=$(cat "$f")
   rm "$f"
-  run env -u ANFS_TABLE "$VSM" installation validate --json
+  run env -u _ANFS_TABLE "$VSM" installation validate --json
   [ "$status" -eq 1 ]
   [ "$(yq -p json -r '.[] | select(.rule == "providers") | .status + " " + .detail + " " + .fix' <<< "$output")" = "fail fnox's providers are missing vsm setup" ]
   [ ! -e "$f" ]
@@ -81,7 +81,7 @@ EOF
   echo "# mine" >> "$f"
   run "$VSM" installation validate
   [ "$status" -eq 1 ]
-  [[ "$(vfield "$P" providers 4)" == *"stale, not what accounts.yml and VSM_CACHE_TTL"* ]]
+  [[ "$(vfield "$P" providers 4)" == *"stale, not what accounts.yml and ANFS_VSM_CACHE_TTL"* ]]
   [ "$(tail -1 "$f")" = "# mine" ]
   run "$VSM" status
   [[ "$output" == *"fnox's providers were stale"* ]]

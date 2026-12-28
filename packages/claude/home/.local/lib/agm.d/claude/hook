@@ -6,9 +6,9 @@
 # sync runs through this package's adapter: hooks sync) merges into ~/.claude/settings.json (exec
 # form: this absolute path and an entry, no shell), so in every session on the machine.
 #
-#   hook start         SessionStart, sync: writes `export AGM_AGENT=claude-code` and
-#                      `export DSM_AGENT=claude-code` into CLAUDE_ENV_FILE (an agent's agm skip is
-#                      refused, and wim verify), and `export DSM_SESSION=<the session's id>`; then
+#   hook start         SessionStart, sync: writes `export ANFS_ACTOR=<the session's actor>` into
+#                      CLAUDE_ENV_FILE (claude:<8 of its session_id>, below: an agent's agm skip
+#                      is refused, and wim verify; dsm records it as who wrote and asked); then
 #                      `wsm exec` in <cwd>, with no terminal (anfs-7lsa5: entering the space
 #                      completes it as its wsm.on_enter says; ask, the default, makes the links and
 #                      names the rest), and `agm hook run start --json --dir <cwd>`: what wsm said,
@@ -27,7 +27,7 @@
 #
 # Who acts, in every entry (agm's notes of the session in a job): the session, claude:<8 of its
 # session_id> (CLAUDECODE and CLAUDE_CODE_SESSION_ID exported from the input, as anfs/claude's
-# actor declaration reads them), unless ANFS_ACTOR or AGM_SESSION_NAME says otherwise; a
+# actor declaration reads them), unless ANFS_ACTOR or ANFS_AGM_SESSION_NAME says otherwise; a
 # subagent (the input's agent_id) its own, ANFS_ACTOR=<the session's>/<8 of its agent_id>, so
 # its SubagentStop ends its notes and not its session's.
 #
@@ -72,7 +72,7 @@ source "$_anfs_lib/bash.sh"
 
 HOOK_AGM=$(command -v agm 2>/dev/null) || HOOK_AGM="$HOME/.local/bin/agm"
 HOOK_WSM=$(command -v wsm 2>/dev/null) || HOOK_WSM="$HOME/.local/bin/wsm"
-HOOK_CACHE="${AGM_CACHE_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/anfs/tools/agm}/guard.tsv"
+HOOK_CACHE="${ANFS_AGM_CACHE_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/anfs/tools/agm}/guard.tsv"
 
 # Whether agm's guard may cover something here: its cache lists a repository, or there is no
 # cache yet (agm finds them, and writes it). Read, no fork
@@ -123,35 +123,36 @@ _hook_in_git() {
   done
 }
 
+# The session's actor into the shells it runs (CLAUDE_ENV_FILE), once: its base (_hook_actor)
 _hook_env() {
   local f="${CLAUDE_ENV_FILE:-}"
-  [ -n "$f" ] || return 0
-  grep -qx 'export AGM_AGENT=claude-code' "$f" 2>/dev/null || printf '%s\n' 'export AGM_AGENT=claude-code' >> "$f" 2>/dev/null || true
-  grep -qx 'export DSM_AGENT=claude-code' "$f" 2>/dev/null || printf '%s\n' 'export DSM_AGENT=claude-code' >> "$f" 2>/dev/null || true
-  if _hook_str session_id && [ -n "$REPLY" ] && [ -z "${REPLY//[A-Za-z0-9._-]/}" ]; then
-    grep -q '^export DSM_SESSION=' "$f" 2>/dev/null || printf 'export DSM_SESSION=%s\n' "$REPLY" >> "$f" 2>/dev/null || true
-  fi
+  [ -n "$f" ] && [ -n "$HOOK_ACTOR_BASE" ] || return 0
+  grep -q '^export ANFS_ACTOR=' "$f" 2>/dev/null || printf 'export ANFS_ACTOR=%s\n' "$HOOK_ACTOR_BASE" >> "$f" 2>/dev/null || true
 }
 
-# Who acts (the header's): the session's variables from the input, a subagent's ANFS_ACTOR
+# Who acts (the header's): the session's variables from the input, its actor (HOOK_ACTOR_BASE)
+# exported as ANFS_ACTOR, a subagent's its own below it
+HOOK_ACTOR_BASE=""
 _hook_actor() {
   local sid base
   _hook_str session_id || return 0
   sid="$REPLY"
   [ -n "$sid" ] && [ -z "${sid//[A-Za-z0-9._-]/}" ] || return 0
   export CLAUDECODE=1 CLAUDE_CODE_SESSION_ID="$sid"
-  _hook_str agent_id && [ -n "$REPLY" ] && [ -z "${REPLY//[A-Za-z0-9._-]/}" ] || return 0
   if [ -n "${ANFS_ACTOR:-}" ]; then base="$ANFS_ACTOR"
-  elif [ -n "${AGM_SESSION_NAME:-}" ]; then base="agm:$AGM_SESSION_NAME"
+  elif [ -n "${ANFS_AGM_SESSION_NAME:-}" ]; then base="agm:$ANFS_AGM_SESSION_NAME"
   else base="claude:${sid:0:8}"
   fi
+  HOOK_ACTOR_BASE="$base"
+  export ANFS_ACTOR="$base"
+  _hook_str agent_id && [ -n "$REPLY" ] && [ -z "${REPLY//[A-Za-z0-9._-]/}" ] || return 0
   export ANFS_ACTOR="$base/${REPLY:0:8}"
 }
 
 _hook_stop() {
   [ -x "$HOOK_AGM" ] || return 0
   _hook_str cwd || REPLY="$PWD"
-  AGM_AGENT=claude-code "$HOOK_AGM" hook run stop --json --dir "$REPLY" < /dev/null > /dev/null 2>&1 || true
+  "$HOOK_AGM" hook run stop --json --dir "$REPLY" < /dev/null > /dev/null 2>&1 || true
 }
 
 # <text> as a JSON string, into REPLY
@@ -168,10 +169,10 @@ _hook_start() {
   dir="$REPLY"
   # entering the space completes it (wsm help entering): what it did and left goes first
   if [ -x "$HOOK_WSM" ]; then
-    said=$(cd "$dir" 2>/dev/null && AGM_AGENT=claude-code "$HOOK_WSM" exec < /dev/null 2>/dev/null) || true
+    said=$(cd "$dir" 2>/dev/null && "$HOOK_WSM" exec < /dev/null 2>/dev/null) || true
   fi
   if [ -x "$HOOK_AGM" ]; then
-    out=$(AGM_AGENT=claude-code "$HOOK_AGM" hook run start --json --dir "$dir" < /dev/null 2>/dev/null) || true
+    out=$("$HOOK_AGM" hook run start --json --dir "$dir" < /dev/null 2>/dev/null) || true
     case "$out" in '{"event":"start"'*'}') ! _hook_raw text "$out" || text="$REPLY" ;; esac
   fi
   if [ -n "$said" ]; then
@@ -195,7 +196,7 @@ _hook_before_edit() {
   _hook_guarded || return 0
   _hook_in_git "$path" || return 0
   local rc=0
-  out=$(AGM_AGENT=claude-code "$HOOK_AGM" hook run before-edit --json -- "$path" < /dev/null 2>/dev/null) || rc=$?
+  out=$("$HOOK_AGM" hook run before-edit --json -- "$path" < /dev/null 2>/dev/null) || rc=$?
   # the runner's whole object, or nothing: a crash's partial output decides nothing
   case "$out" in '{"event":"before-edit"'*'}') ;; *) return 0 ;; esac
   _hook_str decision "$out" || return 0

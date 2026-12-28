@@ -24,7 +24,7 @@ module Bosun
     # +steps_setting+ names the step limit that applies (the lead's or a phase's).
     # +on_request+, if given, is called with each model call's parameters and reply (the log).
     # +guard+, if given, is asked (#check) before a tool that edits a file runs (agm's guard).
-    def initialize(settings:, system:, tools:, gate:, steps_setting: "BOSUN_MAX_STEPS", indent: "",
+    def initialize(settings:, system:, tools:, gate:, steps_setting: "ANFS_BOSUN_MAX_STEPS", indent: "",
                    on_request: nil, guard: nil)
       @settings = settings
       @system = system
@@ -40,11 +40,11 @@ module Bosun
     # Runs one user turn. Appends assistant replies and tool results to +messages+ in place.
     # Returns the turn's Budget, for the usage line.
     def run(messages)
-      budget = @budget = Budget.new(max_steps: @settings[@steps_setting], max_tokens: @settings["BOSUN_MAX_TOKENS"])
+      budget = @budget = Budget.new(max_steps: @settings[@steps_setting], max_tokens: @settings["ANFS_BOSUN_MAX_TOKENS"])
       @turn_start = messages.size - 1 # the user message that started this turn
       refresh_system!
       loop do
-        compact!(messages, budget) if @context_tokens > @settings["BOSUN_COMPACT_AT"]
+        compact!(messages, budget) if @context_tokens > @settings["ANFS_BOSUN_COMPACT_AT"]
         response = stream_reply(messages)
         budget.add(response.usage)
         @context_tokens = Context.context_tokens(response.usage)
@@ -114,7 +114,7 @@ module Bosun
     # system prompt and the newest block.
     def request(messages, **extra)
       params = {
-        model: @settings["BOSUN_MODEL"], max_tokens: @settings["BOSUN_MAX_OUTPUT"], betas: Context::BETAS,
+        model: @settings["ANFS_BOSUN_MODEL"], max_tokens: @settings["ANFS_BOSUN_MAX_OUTPUT"], betas: Context::BETAS,
         system_: Context.cache_system(@system_text),
         tools: Context.cache_tools(@tools.definitions),
         messages: Context.cache_last(messages),
@@ -174,7 +174,7 @@ module Bosun
 
     def count_tokens(messages)
       @settings.client.beta.messages.count_tokens(
-        model: @settings["BOSUN_MODEL"], betas: Context::BETAS, system_: @system_text,
+        model: @settings["ANFS_BOSUN_MODEL"], betas: Context::BETAS, system_: @system_text,
         tools: @tools.definitions, messages: messages
       ).input_tokens
     end
@@ -203,7 +203,7 @@ module Bosun
       end
       return result(call, REFUSED) if tool.destructive? && !@gate.allow?(tool, input, indent: @indent) # a decision
 
-      text = Context.fit(Workspace.utf8(tool.call(input)), @settings["BOSUN_MAX_RESULT"])
+      text = Context.fit(Workspace.utf8(tool.call(input)), @settings["ANFS_BOSUN_MAX_RESULT"])
       text = "#{text}\n\nagm: #{verdict.text}" if verdict&.note?
       result(call, text)
     rescue StandardError => e # any tool failure goes back to the model, never up the stack

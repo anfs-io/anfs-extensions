@@ -13,10 +13,10 @@ setup() {
   T=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
   export HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config" XDG_DATA_HOME="$T/home/.local/share"
   export XDG_STATE_HOME="$T/home/.local/state" XDG_CACHE_HOME="$T/home/.cache" ANFS_LIB="$LIB"
-  unset ANFS_DATA_HOME ANFS_CONFIG_HOME ANFS_STATE_HOME ANFS_CACHE_HOME ANFS_JOB CLAUDE_CONFIG_DIR ANFS_MIGRATE_DRY
+  unset ANFS_DATA_HOME ANFS_CONFIG_HOME ANFS_STATE_HOME ANFS_CACHE_HOME ANFS_JOB CLAUDE_CONFIG_DIR _ANFS_MIGRATE_DRY
   # the harnesses' and tools' own places: never the person's
   unset PI_CODING_AGENT_DIR MISE_STATE_DIR OPENCODE_DB CLAUDE_CONFIG_DIR RUBY_LOCAL_GEMS_HOME RUBY_LOCAL_GEMS_CONFIG
-  export ANFS_LOG=off ANFS_EVENT_LOG=off ANFS_MACHINE_DEFAULT=
+  export ANFS_LOG=off ANFS_EVENT_LOG=off _ANFS_MACHINE_DEFAULT=
   mkdir -p "$HOME/.claude/projects" "$T/bin"
   D="$XDG_DATA_HOME/anfs"
   OLD="$D/spaces/acme" NEW="$D/organizations/acme/spaces"
@@ -36,7 +36,7 @@ EOF
   [ "$(command -v ps)" = "$T/bin/ps" ] && [ "$(command -v lsof)" = "$T/bin/lsof" ]
   MAP="$T/map.tsv"
   printf '%s\t%s\n' "$OLD" "$NEW" > "$MAP"
-  export ANFS_MIGRATE_MAP="$MAP"
+  export _ANFS_MIGRATE_MAP="$MAP"
 }
 
 key() { printf '%s' "${1//[^A-Za-z0-9]/-}"; }
@@ -92,7 +92,7 @@ claude_json() {
   [ "$status" -eq 0 ]
   [ -z "$output" ]
   # no map (nothing moved): nothing
-  ANFS_MIGRATE_MAP="$T/none" run "$STEP" </dev/null
+  _ANFS_MIGRATE_MAP="$T/none" run "$STEP" </dev/null
   [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
@@ -136,7 +136,7 @@ claude_json() {
 }
 
 @test "--check: 75 while a Claude Code session runs in an old place, each said; 0 otherwise" {
-  unset ANFS_MIGRATE_MAP
+  unset _ANFS_MIGRATE_MAP
   printf '  101 /usr/local/bin/claude\n  102 claude\n  103 bash\n' > "$T/ps.out"
   printf 'p101\nfcwd\nn%s\n' "$OLD/technical" > "$T/lsof.101"
   printf 'p102\nfcwd\nn%s\n' "$HOME" > "$T/lsof.102"

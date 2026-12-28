@@ -100,11 +100,11 @@ disk_mount_boot() {
   mnt="$(findmnt -no TARGET "$part" 2>/dev/null | head -1)"
   [[ -n "$mnt" ]] && { printf '%s\n' "$mnt"; return 0; }
 
-  mnt="$RPI_IMAGER_MOUNT"
+  mnt="$_RPI_IMAGER_MOUNT"
   mkdir -p "$mnt"
   # uid/gid so the copied files are owned by the user, not root
   sudo mount -o "uid=$(id -u),gid=$(id -g)" "$part" "$mnt" 2>/dev/null || return 1
-  RPI_IMAGER_MOUNTED_BY_US="$mnt"
+  _RPI_IMAGER_MOUNTED_BY_US="$mnt"
   printf '%s\n' "$mnt"
 }
 
@@ -117,10 +117,10 @@ disk_part_uuid() { lsblk -dno PARTUUID "$1" 2>/dev/null | tr -d ' '; }
 # this very disk, a udisks power-off would leave it electrically absent at boot.
 disk_eject() {
   sync
-  if [[ -n "${RPI_IMAGER_MOUNTED_BY_US:-}" ]]; then
-    sudo umount "$RPI_IMAGER_MOUNTED_BY_US" 2>/dev/null \
-      || warn "could not unmount %s" "$RPI_IMAGER_MOUNTED_BY_US"
-    RPI_IMAGER_MOUNTED_BY_US=""
+  if [[ -n "${_RPI_IMAGER_MOUNTED_BY_US:-}" ]]; then
+    sudo umount "$_RPI_IMAGER_MOUNTED_BY_US" 2>/dev/null \
+      || warn "could not unmount %s" "$_RPI_IMAGER_MOUNTED_BY_US"
+    _RPI_IMAGER_MOUNTED_BY_US=""
   fi
   sync
 }

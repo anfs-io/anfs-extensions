@@ -2,8 +2,8 @@
 
 # The tests load lib/ as exe/bosun does. They never call the API: the agent loop runs against
 # FakeClient (test/support/fake_client.rb), or the real anthropic gem against FakeAPI, a local
-# HTTP server (test/support/fake_api.rb). agm and wsm are never the real ones: BOSUN_AGM and
-# BOSUN_WSM point at stubs a test writes, or at nothing.
+# HTTP server (test/support/fake_api.rb). agm and wsm are never the real ones: _BOSUN_AGM and
+# _BOSUN_WSM point at stubs a test writes, or at nothing.
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 
 require "fileutils"
@@ -17,11 +17,11 @@ require_relative "support/fake_api"
 
 module Bosun
   # Every test gets its own empty workspace, HOME and XDG folders, and its own copy of the
-  # environment, so a developer's BOSUN_*, ANTHROPIC_* or AGM_* variables can't change results.
+  # environment, so a developer's ANFS_BOSUN_*, ANTHROPIC_* or ANFS_AGM_* variables can't change results.
   class Test < Minitest::Test
     include ToolFactory
 
-    CLEARED = /\A(AGENT_|BOSUN|ANTHROPIC_|AGM_|DSM_|XDG_)/
+    CLEARED = /\A(AGENT_|_BOSUN|ANTHROPIC_|AGM_|DSM_|XDG_)/
 
     # test "does a thing" do ... end, as the spike's specs read.
     def self.test(name, &)
@@ -40,8 +40,8 @@ module Bosun
       ENV["HOME"] = File.join(@tmp, "home")
       ENV["XDG_CONFIG_HOME"] = File.join(@tmp, "config")
       ENV["XDG_STATE_HOME"] = File.join(@tmp, "state")
-      ENV["BOSUN_AGM"] = File.join(@tmp, "bin", "agm")
-      ENV["BOSUN_WSM"] = File.join(@tmp, "bin", "wsm")
+      ENV["_BOSUN_AGM"] = File.join(@tmp, "bin", "agm")
+      ENV["_BOSUN_WSM"] = File.join(@tmp, "bin", "wsm")
       Workspace.root = File.join(@tmp, "root")
     end
 
@@ -88,7 +88,7 @@ module Bosun
 
     def call_tool(name, **input) = tools[name].call(input)
 
-    # Writes an executable stub in the test's bin folder (BOSUN_AGM and BOSUN_WSM point there).
+    # Writes an executable stub in the test's bin folder (_BOSUN_AGM and _BOSUN_WSM point there).
     def stub(name, script)
       path = File.join(@tmp, "bin", name)
       File.write(path, "#!/usr/bin/env bash\n#{script}\n")

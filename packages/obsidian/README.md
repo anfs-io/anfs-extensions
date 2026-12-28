@@ -7,7 +7,7 @@ aliases on macOS, and `ovm`, the Obsidian Vault Manager.
 
 A vault is a directory of markdown documents with a `vault.yml` at its root: an Obsidian vault, a
 plain tree, a git repo of docs. "Obsidian" is the name, not a restriction. Vaults are the entries
-of the vaults home, `~/.local/share/anfs/tools/ovm/vaults` (`OVM_VAULTS_HOME`; `~/vaults` while a machine's vaults are still at that old default), as spaces are the spaces home's: a directory there, or a link to one,
+of the vaults home, `~/.local/share/anfs/tools/ovm/vaults` (`ANFS_OVM_VAULTS_DIR`; `~/vaults` while a machine's vaults are still at that old default), as spaces are the spaces home's: a directory there, or a link to one,
 with a `vault.yml` (which carries the vault's id). `ovm ls` is the list, and a vault is named
 by its entry. There is no registry and nothing to scan: removing a vault from ovm is removing its
 entry. A command run in a directory with a `vault.yml` that is not in the vaults home says to link it
@@ -25,9 +25,9 @@ links:
 
 On a machine without that path the entry is `missing src` (`ppm show obsidian`), and a link whose
 target is gone is `unreachable` in `ovm list`, as is a vault that does not answer within
-`OVM_PROBE_SECONDS`. The settings (`OVM_VAULTS_HOME`, `OVM_PROBE_SECONDS`) are documented in
+`ANFS_OVM_PROBE_SECONDS`. The settings (`ANFS_OVM_VAULTS_DIR`, `ANFS_OVM_PROBE_SECONDS`) are documented in
 `~/.config/anfs/tools/ovm/ovm.env`; this machine's values go in `ovm.local.env` beside it
-(`ovm config set OVM_VAULTS_HOME=~/notes`).
+(`ovm config set ANFS_OVM_VAULTS_DIR=~/notes`).
 
 ```bash
 ovm create <name> [--no-plugins]      # create <name> in the vaults home and init it

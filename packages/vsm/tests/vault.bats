@@ -16,7 +16,7 @@ setup() {
   [ "$status" -eq 0 ]
   [ "$output" = "roteoh	signed in	$PT	roteoh.1password.com	true	true
 personal	signed in	$PT	my.1password.com	false	false" ]
-  run env -u ANFS_TABLE "$VSM" account ls --json
+  run env -u _ANFS_TABLE "$VSM" account ls --json
   [ "$status" -eq 0 ]
   [ "$(yq -p json -r '.[0] | keys | join(",")' <<< "$output")" = "account,status,type,url,remote,default,id" ]
   [ "$(yq -p json -r '.[1].id' <<< "$output")" = ACC2PERSONAL ]
@@ -56,7 +56,7 @@ EOF
   [ "$output" = "rj-dev	ok	roteoh	$PT	user	dev
 rj-ops	unstamped	roteoh	$PT	user	ops
 rj-new	missing	roteoh	$PT	user	dev" ]
-  run env -u ANFS_TABLE "$VSM" vault ls --json --vault=rj-ops
+  run env -u _ANFS_TABLE "$VSM" vault ls --json --vault=rj-ops
   [ "$(yq -p json -r '.[0] | keys | join(",")' <<< "$output")" = "vault,status,account,type,kind,purpose,description" ]
   [ "$(yq -p json -r '.[0].description' <<< "$output")" = "made by hand" ]
   backend_down vaults
@@ -108,9 +108,9 @@ rj-new	missing	roteoh	$PT	user	dev" ]
   [ "$(backend_desc ACC2PERSONAL p-dev)" = "anfs: user, dev" ]
 }
 
-@test "vault create: the account is --account, else VSM_ACCOUNT, else the default" {
+@test "vault create: the account is --account, else ANFS_VSM_ACCOUNT, else the default" {
   yq -i '.[1].remote = true' "$SRC_FILES/accounts.yml"
-  VSM_ACCOUNT=personal run "$VSM" vault create a --purpose dev -y
+  ANFS_VSM_ACCOUNT=personal run "$VSM" vault create a --purpose dev -y
   [ "$status" -eq 0 ]
   [ "$(yq -r '.[0].account' "$SRC_FILES/vaults.yml")" = personal ]
   run "$VSM" vault create b --purpose dev -y

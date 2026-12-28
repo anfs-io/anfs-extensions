@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# glitchtip's ./secret (the schema's exec() for its @sensitive values), in a temp PCM_STATE_HOME:
+# glitchtip's ./secret (the schema's exec() for its @sensitive values), in a temp ANFS_PCM_STATE_HOME:
 # nothing of the machine's pcm is read or written. bind's output keys, from its source.
 # Run: bats containers/glitchtip/tests/secret.bats </dev/null
 
@@ -9,7 +9,7 @@ DEF="$BATS_TEST_DIRNAME/.."
 
 setup() {
   T=$(cd "$BATS_TEST_TMPDIR" && pwd -P)
-  export PCM_STATE_HOME="$T/state"
+  export ANFS_PCM_STATE_HOME="$T/state"
   STATE="$T/state/containers/glitchtip/state.env"
 }
 
@@ -30,7 +30,7 @@ setup() {
 }
 
 @test "secret: an unknown name is refused" {
-  run "$DEF/secret" PCM_POSTGRES_URL
+  run "$DEF/secret" _PCM_POSTGRES_URL
   [ "$status" -eq 1 ]; [ ! -e "$STATE" ]
 }
 

@@ -16,7 +16,7 @@ setup() {
   AHOOK="$HOME/.local/lib/agm.d/claude/hook"
   # a git work tree, so before-edit asks agm; no guard cache: agm may guard it
   git init -q -b main "$HOME/repo"
-  export AGM_CACHE_HOME="$BATS_TEST_TMPDIR/agmcache"
+  export ANFS_AGM_CACHE_HOME="$BATS_TEST_TMPDIR/agmcache"
 }
 
 edit_input() {
@@ -47,7 +47,7 @@ DENY='{"event":"before-edit","space":"acme","decision":"deny","reason":"r","text
 @test "agm hook: started on macOS's /bin/bash, it runs on the floor's bash and its deny stands" {
   [[ "$(/bin/bash -c 'echo ${BASH_VERSINFO[0]}')" -lt 5 ]] || skip "/bin/bash is bash 5 here"
   stub_agm 1 "$DENY"
-  ANFS_BASH_CANDIDATES="$BASH" run /bin/bash "$AHOOK" before-edit < <(edit_input "$HOME/repo/a")
+  _ANFS_BASH_CANDIDATES="$BASH" run /bin/bash "$AHOOK" before-edit < <(edit_input "$HOME/repo/a")
   [ "$status" -eq 0 ]
   [ "$(jq -r .hookSpecificOutput.permissionDecision <<< "$output")" = deny ]
 }
@@ -55,7 +55,7 @@ DENY='{"event":"before-edit","space":"acme","decision":"deny","reason":"r","text
 @test "agm hook: no bash 5 to re-exec under (bash.sh's 69), or no library, is nothing" {
   stub_agm 1 "$DENY"
   if [[ "$(/bin/bash -c 'echo ${BASH_VERSINFO[0]}')" -lt 5 ]]; then
-    ANFS_BASH_CANDIDATES="" run --separate-stderr /bin/bash "$AHOOK" before-edit < <(edit_input "$HOME/repo/a")
+    _ANFS_BASH_CANDIDATES="" run --separate-stderr /bin/bash "$AHOOK" before-edit < <(edit_input "$HOME/repo/a")
     [ "$status" -eq 0 ] && [ -z "$output" ]
     [[ "$stderr" == *"needs bash 5.2 or newer"* ]]
   fi
@@ -143,7 +143,7 @@ broken_lib() {
 @test "wsm hook: no bash 5 to re-exec under (bash.sh's 69) is 0" {
   [[ "$(/bin/bash -c 'echo ${BASH_VERSINFO[0]}')" -lt 5 ]] || skip "/bin/bash is bash 5 here"
   cd "$ORGS/acme/spaces"
-  ANFS_BASH_CANDIDATES="" run /bin/bash "$HOOK" prompt < <(prompt_input)
+  _ANFS_BASH_CANDIDATES="" run /bin/bash "$HOOK" prompt < <(prompt_input)
   [ "$status" -eq 0 ]
 }
 

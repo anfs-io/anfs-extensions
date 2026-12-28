@@ -18,7 +18,7 @@ module Bosun
     end
 
     def env
-      {"ANTHROPIC_BASE_URL" => @api&.url, "ANTHROPIC_API_KEY" => "test-key", "BOSUN_INPUT_QUIET" => "0.1"}
+      {"ANTHROPIC_BASE_URL" => @api&.url, "ANTHROPIC_API_KEY" => "test-key", "_BOSUN_INPUT_QUIET" => "0.1"}
     end
 
     def bosun(*, stdin: "") = Open3.capture3(env, RbConfig.ruby, EXE, *, stdin_data: stdin, chdir: tmp)
@@ -33,7 +33,7 @@ module Bosun
     end
 
     test "runs headless: a turn fed on stdin, a reply on stdout, the session saved, the end at EOF" do
-      echo = {type: "tool_use", name: "bash", input: {command: "echo $AGM_AGENT $BOSUN_SESSION_ID"}}
+      echo = {type: "tool_use", name: "bash", input: {command: "echo $AGM_AGENT $_BOSUN_SESSION_ID"}}
       @api = FakeAPI.new([{content: [echo], stop_reason: "tool_use"}, reply("All done.")]).start
       stub("wsm", "echo 'entered the space'")
       stub("agm", %(printf '%s' '{"event":"start","text":"agm says hello"}'))

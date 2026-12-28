@@ -87,7 +87,7 @@ cluster or has guests, which is when this runs, after the machine's first `up`):
 #!/bin/bash
 # node.sh: this node's name (the machine's) and its mgmt address in /etc/hosts, as pve-cluster needs
 set -euo pipefail
-name="${ANFS_MACHINE_NAME%%.*}"; old=$(hostname)
+name="${ANFS_PMM_MACHINE_NAME%%.*}"; old=$(hostname)
 ip=$(ip -4 -o addr show vmbr0 | awk '{print $4}' | cut -d/ -f1)
 [[ "$name" != "$old" ]] || exit 0
 hostnamectl set-hostname "$name"

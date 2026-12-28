@@ -500,7 +500,7 @@ setup() {
   [ "$(yq -p json -r '.[] | select(.rule == "documents") | .detail' <<< "$output")" = "3 document(s) read" ]
   # on a terminal (aligned): the rows not ok, the counts and the first fix
   file vaults/notes/noid.md "---\ntype: Note\n---\n"
-  ANFS_TABLE=aligned run ovm validate vaults/notes
+  _ANFS_TABLE=aligned run ovm validate vaults/notes
   [[ "${lines[0]}" == THING*RULE*STATUS*DETAIL ]]
   [[ "${lines[1]}" == noid.md*required*warn*"missing required key: id" ]]
   [[ "$output" == *"ovm validate: 2 ok, 1 warn"* ]]

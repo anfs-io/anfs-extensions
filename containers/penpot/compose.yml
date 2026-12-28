@@ -22,7 +22,7 @@ services:
       - "${PENPOT_BIND}:${PENPOT_PORT}:8080"
     volumes:
       # nginx serves the uploaded assets the backend stores (uid 1001 in both images)
-      - ${PCM_VOLUMES_HOME}/penpot/assets:/opt/data/assets:U
+      - ${ANFS_PCM_VOLUMES_DIR}/penpot/assets:/opt/data/assets:U
     depends_on:
       - penpot-backend
       - penpot-exporter
@@ -36,16 +36,16 @@ services:
     image: ${PENPOT_BACKEND_IMAGE}:${PENPOT_TAG}
     restart: unless-stopped
     volumes:
-      - ${PCM_VOLUMES_HOME}/penpot/assets:/opt/data/assets:U
+      - ${ANFS_PCM_VOLUMES_DIR}/penpot/assets:/opt/data/assets:U
     environment:
       PENPOT_FLAGS: ${PENPOT_FLAGS}
       PENPOT_PUBLIC_URI: ${PENPOT_PUBLIC_URI}
       PENPOT_SECRET_KEY: ${PENPOT_SECRET_KEY}
       PENPOT_HTTP_SERVER_MAX_BODY_SIZE: ${PENPOT_MAX_BODY_SIZE}
-      PENPOT_DATABASE_URI: postgresql://${PCM_POSTGRES_HOST}:${PCM_POSTGRES_PORT}/${PCM_POSTGRES_DATABASE}
-      PENPOT_DATABASE_USERNAME: ${PCM_POSTGRES_USER}
-      PENPOT_DATABASE_PASSWORD: ${PCM_POSTGRES_PASSWORD}
-      PENPOT_REDIS_URI: ${PCM_VALKEY_URL}
+      PENPOT_DATABASE_URI: postgresql://${ANFS_PCM_POSTGRES_HOST}:${ANFS_PCM_POSTGRES_PORT}/${ANFS_PCM_POSTGRES_DATABASE}
+      PENPOT_DATABASE_USERNAME: ${ANFS_PCM_POSTGRES_USER}
+      PENPOT_DATABASE_PASSWORD: ${ANFS_PCM_POSTGRES_PASSWORD}
+      PENPOT_REDIS_URI: ${ANFS_PCM_VALKEY_URL}
       PENPOT_OBJECTS_STORAGE_BACKEND: fs
       PENPOT_OBJECTS_STORAGE_FS_DIRECTORY: /opt/data/assets
       PENPOT_TELEMETRY_ENABLED: "false"
@@ -61,7 +61,7 @@ services:
       PENPOT_PUBLIC_URI: ${PENPOT_PUBLIC_URI}
       PENPOT_SECRET_KEY: ${PENPOT_SECRET_KEY}
       PENPOT_INTERNAL_URI: http://penpot-frontend:8080
-      PENPOT_REDIS_URI: ${PCM_VALKEY_URL}
+      PENPOT_REDIS_URI: ${ANFS_PCM_VALKEY_URL}
 
   penpot-mcp:
     image: ${PENPOT_MCP_IMAGE}:${PENPOT_TAG}

@@ -1,5 +1,5 @@
 # volume.sh — sourced by bind and unbind: reading and writing the blueprints the worker reads,
-# in ${PCM_VOLUMES_HOME}/authentik/blueprints (mounted :U at /blueprints/custom).
+# in ${ANFS_PCM_VOLUMES_DIR}/authentik/blueprints (mounted :U at /blueprints/custom).
 #
 # Rootless podman on Linux: :U chowns the directory to the container's user, which is a subuid
 # on the host (uid 1000 in the container is 100999 here), so the host user can't create files in

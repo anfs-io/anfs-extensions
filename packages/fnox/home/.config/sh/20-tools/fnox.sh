@@ -39,7 +39,7 @@
 #    Then anfs_hook_run --once fnox.loaded: a handler added to fnox.loaded (a person's
 #    own wraps, in 90-local) is called whichever loads first. Without this package it never runs.
 #
-# 4. fnox's prompt hook (`fnox activate $ANFS_SHELL`), its completion and fconf, at the end. fnox
+# 4. fnox's prompt hook (`fnox activate $ANFS_CLI_SHELL`), its completion and fconf, at the end. fnox
 #    comes from mise, activated in 00-env/, which every rc loads before this band.
 #
 # The guard on 1-3 is this package's shipped config, not `command -v fnox`: fnox_wrap asks for
@@ -227,9 +227,9 @@ if command -v anfs_hook_run >/dev/null 2>&1; then
   anfs_hook_run --once fnox.loaded
 fi
 
-# Not without an rc's ANFS_SHELL (a script that sources this file alone)
-if [ -n "${ANFS_SHELL:-}" ] && command -v fnox >/dev/null 2>&1; then
-  eval "$(fnox activate "$ANFS_SHELL")"
+# Not without an rc's ANFS_CLI_SHELL (a script that sources this file alone)
+if [ -n "${ANFS_CLI_SHELL:-}" ] && command -v fnox >/dev/null 2>&1; then
+  eval "$(fnox activate "$ANFS_CLI_SHELL")"
   anfs_complete fnox
 fi
 

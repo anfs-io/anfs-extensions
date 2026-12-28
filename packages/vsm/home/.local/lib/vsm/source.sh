@@ -34,7 +34,7 @@ _vsm_resolve() {
 # local-path source by the link there that points at it; 1 when <dir> is no source's checkout
 _vsm_source_id() {
   local dir="$1" home rel link
-  home=$(anfs_canon "$ANFS_SOURCES_HOME" 2>/dev/null) || return 1
+  home=$(anfs_canon "$_ANFS_SOURCES_DIR" 2>/dev/null) || return 1
   _vsm_rel_id() {
     [[ "$1" != */*/* && "$1" == */* ]] || return 1
     REPLY="$1"
@@ -62,7 +62,7 @@ _vsm_source_set() {
 vsm_source_from_links() {
   local f file shown
   for f in vaults.yml accounts.yml; do
-    file="$VSM_CONFIG_HOME/$f"
+    file="$ANFS_VSM_CONFIG_HOME/$f"
     [[ -e "$file" || -L "$file" ]] || continue
     shown=$(anfs_display "$file")
     [[ -L "$file" ]] ||
@@ -92,7 +92,7 @@ _vsm_user_sources() {
 }
 
 # The source to write to: the one the files link into; else <wanted> (--source), else
-# VSM_SOURCE, else the one user source. Several and none named is a usage error naming them. A
+# ANFS_VSM_SOURCE, else the one user source. Several and none named is a usage error naming them. A
 # bare <org> is that organisation's default source, <org>/anfs.
 # Usage: vsm_source [wanted]
 vsm_source() {
@@ -100,11 +100,11 @@ vsm_source() {
   [[ -z "$wanted" || "$wanted" == */* ]] || wanted="$wanted/anfs"
   if vsm_source_from_links; then
     if [[ -n "$wanted" && "$wanted" != "$VSM_SRC_ALIAS" ]]; then
-      cli_usage_err "your vsm files are in source $VSM_SRC_ALIAS, not $wanted ($(anfs_display "$VSM_CONFIG_HOME/accounts.yml") links there)"
+      cli_usage_err "your vsm files are in source $VSM_SRC_ALIAS, not $wanted ($(anfs_display "$ANFS_VSM_CONFIG_HOME/accounts.yml") links there)"
     fi
     return 0
   fi
-  [[ -n "$wanted" ]] || wanted=${VSM_SOURCE:-}
+  [[ -n "$wanted" ]] || wanted=${ANFS_VSM_SOURCE:-}
   [[ -z "$wanted" || "$wanted" == */* ]] || wanted="$wanted/anfs"
   if [[ -z "$wanted" ]]; then
     local -a users=()
@@ -112,7 +112,7 @@ vsm_source() {
     case ${#users[@]} in
       0) cli_usage_err "no source of yours (anfs source list shows none in machine.yml, layer: machine): add your organisation with anfs organization create, or pass --source" ;;
       1) wanted=${users[0]} ;;
-      *) cli_usage_err "which source holds your vsm files? pass --source (or set VSM_SOURCE), one of: ${users[*]}" ;;
+      *) cli_usage_err "which source holds your vsm files? pass --source (or set ANFS_VSM_SOURCE), one of: ${users[*]}" ;;
     esac
   fi
   _vsm_src_json

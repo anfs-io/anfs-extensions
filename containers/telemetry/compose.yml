@@ -37,7 +37,7 @@ services:
     volumes:
       - ./tempo.yaml:/etc/tempo/tempo.yaml:ro
       # :U chowns the host dir to the image's non-root user (uid 10001)
-      - ${PCM_VOLUMES_HOME}/telemetry/tempo:/var/tempo:U
+      - ${ANFS_PCM_VOLUMES_DIR}/telemetry/tempo:/var/tempo:U
 
   # Metrics storage (single-node). Remote write from the collector, its own Graphite and Influx
   # listeners, and Prometheus scraping (vm-scrape.yml, plus every *.yml in scrape.d).
@@ -62,9 +62,9 @@ services:
       - ./vm-scrape.yml:/etc/victoriametrics/scrape.yml:ro
       # This machine's node_exporter, or nothing: TELEMETRY_SCRAPE_HOST (true, false) picks the file
       - ./scrape-host.${TELEMETRY_SCRAPE_HOST}.yml:/etc/victoriametrics/scrape-host.yml:ro
-      - ${PCM_VOLUMES_HOME}/telemetry/victoriametrics:/storage:U
+      - ${ANFS_PCM_VOLUMES_DIR}/telemetry/victoriametrics:/storage:U
       # Scrape jobs others add: the bind hook's (scrape=), cim's
-      - ${PCM_VOLUMES_HOME}/telemetry/scrape.d:/etc/victoriametrics/scrape.d:ro
+      - ${ANFS_PCM_VOLUMES_DIR}/telemetry/scrape.d:/etc/victoriametrics/scrape.d:ro
     ports:
       # HTTP: query API (PromQL), remote write, Influx over HTTP (/write, /api/v2/write)
       - "${TELEMETRY_LISTEN}:${VM_HTTP_PORT}:8428"
@@ -94,7 +94,7 @@ services:
       - -syslog.useRemoteIP.tcp=true
       - -syslog.useRemoteIP.udp=true
     volumes:
-      - ${PCM_VOLUMES_HOME}/telemetry/victorialogs:/storage:U
+      - ${ANFS_PCM_VOLUMES_DIR}/telemetry/victorialogs:/storage:U
     ports:
       # HTTP: LogsQL query API, /insert/journald, /insert/opentelemetry/v1/logs
       - "${TELEMETRY_LISTEN}:${VL_HTTP_PORT}:9428"
@@ -124,7 +124,7 @@ services:
   # it false.
   # GRAFANA_AUTH_PROXY=true: behind `tailscale serve` at a sub path (README.md, "On the
   # tailnet"), signed in by the tailnet identity header; grafana-start turns password login off
-  # and makes ANFS_UI_OPERATORS Admins. Off by default: then grafana-start only runs /run.sh.
+  # and makes _ANFS_UI_OPERATORS Admins. Off by default: then grafana-start only runs /run.sh.
   # GRAFANA_SOCKET=true: on a unix socket in grafana-run/, no published port (README.md).
   grafana:
     image: ${GRAFANA_IMAGE}:${GRAFANA_TAG}
@@ -140,8 +140,8 @@ services:
       GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
       GF_AUTH_PROXY_WHITELIST: ${GRAFANA_AUTH_PROXY_WHITELIST}
       GF_USERS_AUTO_ASSIGN_ORG_ROLE: "Viewer"
-      ANFS_AUTH_PROXY: ${GRAFANA_AUTH_PROXY}
-      ANFS_OPERATORS: ${ANFS_UI_OPERATORS}
+      TELEMETRY_AUTH_PROXY: ${GRAFANA_AUTH_PROXY}
+      TELEMETRY_OPERATORS: ${_ANFS_UI_OPERATORS}
       GF_AUTH_ANONYMOUS_ENABLED: ${GRAFANA_ANONYMOUS}
       GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
       GF_USERS_VIEWERS_CAN_EDIT: ${GRAFANA_ANONYMOUS}
@@ -170,6 +170,6 @@ services:
       # Folder anfs: the anfs ui's requests (span metrics by route) and slow traces (anfs-l2ulj)
       - ./dashboards/anfs/anfs-ui.json:/var/lib/grafana/anfs-dashboards/anfs/anfs-ui.json:ro
       # Installed plugins survive a recreate (no download on every up); :U for uid 472
-      - ${PCM_VOLUMES_HOME}/telemetry/grafana-plugins:/var/lib/grafana/plugins:U
+      - ${ANFS_PCM_VOLUMES_DIR}/telemetry/grafana-plugins:/var/lib/grafana/plugins:U
     # Its port (or socket) and its healthcheck: grafana-socket.${GRAFANA_SOCKET}.yml
     depends_on: [tempo, victoriametrics, victorialogs]

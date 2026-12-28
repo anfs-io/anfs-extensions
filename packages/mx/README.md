@@ -34,7 +34,7 @@ lease) and never reads `machine.yml` or another tool's files.
 The space's coordinator harness as agm names it (`agm coordinator show <space> --json`, asked from `/`
 so a path is read whole), started as its package declares in `meta.harness` (read through `ppm
 list --all --meta harness --json`): `command`, then `start.remote_control` (Remote Control named
-`{name}`, the space's path), then `start.continue` under `--continue`, then `MX_HARNESS_ARGS`, then
+`{name}`, the space's path), then `start.continue` under `--continue`, then `ANFS_MX_HARNESS_ARGS`, then
 everything after `--`, unchanged. mx names no harness: anfs/claude's declaration is
 
 ```yaml
@@ -78,9 +78,9 @@ them, `mx session attach` does.
 ## Settings
 
 `~/.config/anfs/tools/mx/mx.env` documents each; this machine's values go in `mx.local.env` beside
-it (`mx config set MX_HARNESS_ARGS=--dangerously-skip-permissions`).
+it (`mx config set ANFS_MX_HARNESS_ARGS=--dangerously-skip-permissions`).
 
-- `MX_HARNESS_ARGS`: words put before what follows `--` in every window's command line (split at
+- `ANFS_MX_HARNESS_ARGS`: words put before what follows `--` in every window's command line (split at
   spaces).
 
 ## Tests

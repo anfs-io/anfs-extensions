@@ -6,7 +6,7 @@
 
 bats_require_minimum_version 1.5.0
 
-unset ANFS_JOB ANFS_JOB_SAID
+unset ANFS_JOB _ANFS_JOB_SAID
 
 setup() {
   PKG="$(cd "$BATS_TEST_DIRNAME/.." && pwd -P)"
@@ -16,13 +16,13 @@ setup() {
   mkdir -p "$T/home/.local/lib" "$T/stub" "$T/tools"
   ln -s "$(cd -P "$lib" && pwd -P)" "$T/home/.local/lib/anfs"
   ln -s "$(command -v yq)" "$T/tools/yq"
-  unset "${!ANFS_@}" "${!PPM_@}" "${!PCM_@}"
+  unset "${!ANFS_@}" "${!ANFS_PPM_@}" "${!ANFS_PCM_@}"
   export ANFS_LIB="$(cd -P "$T/home/.local/lib/anfs" && pwd)"
-  export ANFS_LIB_DIR="$ANFS_LIB"   # as ppm gives a package hook the library it loaded
+  export _ANFS_LIB_DIR="$ANFS_LIB"   # as ppm gives a package hook the library it loaded
   export HOME="$T/home"
   export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
-  export ANFS_LOG=off ANFS_EVENT_LOG=off ANFS_SERVICE_OS=macos
+  export ANFS_LOG=off ANFS_EVENT_LOG=off _ANFS_SERVICE_OS=macos
   printf '#!/bin/sh\necho "launchctl $*" >> "%s/calls"\n' "$T" > "$T/stub/launchctl"
   printf '#!/bin/sh\nexit 0\n' > "$T/stub/node_exporter"
   chmod +x "$T/stub/launchctl" "$T/stub/node_exporter"

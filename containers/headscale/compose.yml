@@ -24,7 +24,7 @@ services:
     volumes:
       - ./config.yaml:/etc/headscale/config.yaml:ro
       # SQLite database and the noise and DERP keys
-      - ${PCM_VOLUMES_HOME}/headscale/data:/var/lib/headscale
+      - ${ANFS_PCM_VOLUMES_DIR}/headscale/data:/var/lib/headscale
       # The CLI socket lives on tmpfs: chmod on a socket fails on a macOS bind mount
     tmpfs:
       - /var/run/headscale

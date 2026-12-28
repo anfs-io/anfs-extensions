@@ -18,7 +18,7 @@ fi
 [ -z "${ANFS_JOB:-}" ] || [ ! -f "$_anfs_lib/job.sh" ] || . "$_anfs_lib/job.sh"
 
 FM_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/anfs/tools/firstmate/repo"
-export FM_HOME="${FM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/anfs/tools/firstmate/home}"
+export _FM_HOME="${_FM_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/anfs/tools/firstmate/home}"
 FM_SESSION="${FM_SESSION:-firstmate}"
 CLAUDE_JSON="${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json"
 
@@ -31,11 +31,11 @@ Usage: firstmate <command>
   status                    agents in the session and each task's state
   prompt <text...>          type a message to the first mate
   note <file|->             hand the first mate a document (durable inbox note + nudge)
-  project add <path|space>  clone a repo into FM_HOME/projects and register it local-only
+  project add <path|space>  clone a repo into _FM_HOME/projects and register it local-only
   doctor [--no-auth]        check tools, herdr and Claude auth
   down                      stop and delete the herdr session (stops every agent in it)
 
-FM_HOME=$FM_HOME  FM_SESSION=$FM_SESSION
+_FM_HOME=$_FM_HOME  FM_SESSION=$FM_SESSION
 EOF
 }
 
@@ -62,9 +62,9 @@ trust_root() {
 }
 
 seed_home() {
-  mkdir -p "$FM_HOME"/{config,data,state,projects}
-  [[ -f "$FM_HOME/config/backend" ]] || echo herdr > "$FM_HOME/config/backend"
-  touch "$FM_HOME/config/fleet-ledger" "$FM_HOME/data/projects.md"
+  mkdir -p "$_FM_HOME"/{config,data,state,projects}
+  [[ -f "$_FM_HOME/config/backend" ]] || echo herdr > "$_FM_HOME/config/backend"
+  touch "$_FM_HOME/config/fleet-ledger" "$_FM_HOME/data/projects.md"
 }
 
 # Panes inherit the herdr server's environment, so start it with an allowlisted one: the caller's
@@ -73,16 +73,16 @@ seed_home() {
 start_server() {
   local user="${USER:-$(id -un)}"
   local keep=(PATH="$PATH" HOME="$HOME" USER="$user" LOGNAME="${LOGNAME:-$user}" SHELL="${SHELL:-/bin/bash}"
-    TERM="${TERM:-xterm-256color}" LANG="${LANG:-en_US.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" FM_HOME="$FM_HOME")
+    TERM="${TERM:-xterm-256color}" LANG="${LANG:-en_US.UTF-8}" TMPDIR="${TMPDIR:-/tmp}" _FM_HOME="$_FM_HOME")
   local v
   for v in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY DISABLE_AUTOUPDATER XDG_DATA_HOME XDG_CONFIG_HOME XDG_STATE_HOME XDG_CACHE_HOME; do
     [[ -n "${!v:-}" ]] && keep+=("$v=${!v}")
   done
   env -i "${keep[@]}" "$(command -v herdr)" --session "$FM_SESSION" server \
-    >"$FM_HOME/state/herdr-server.log" 2>&1 &
+    >"$_FM_HOME/state/herdr-server.log" 2>&1 &
   local i
   for i in $(seq 30); do session_running && return; sleep 1; done
-  die "herdr session $FM_SESSION did not start (see $FM_HOME/state/herdr-server.log)"
+  die "herdr session $FM_SESSION did not start (see $_FM_HOME/state/herdr-server.log)"
 }
 
 start_agent() {
@@ -91,7 +91,7 @@ start_agent() {
   for ws in $(hr workspace list | jq -r '.result.workspaces[] | select(.label == "captain") | .workspace_id'); do
     hr workspace close "$ws" >/dev/null
   done
-  pane=$(hr workspace create --cwd "$FM_ROOT" --label captain --no-focus --env "FM_HOME=$FM_HOME" \
+  pane=$(hr workspace create --cwd "$FM_ROOT" --label captain --no-focus --env "_FM_HOME=$_FM_HOME" \
     | jq -r '.result.root_pane.pane_id')
   trust_root
   # agent start needs the pane's shell at its prompt; a login shell takes a moment. A start that
@@ -116,7 +116,7 @@ cmd_status() {
   session_running || { echo "session $FM_SESSION: stopped"; return; }
   hr agent list | jq -r '.result.agents[] | "\(.name // "-")\t\(.pane_id)\t\(.agent_status)\t\(.cwd)"'
   local meta
-  for meta in "$FM_HOME"/state/*.meta; do
+  for meta in "$_FM_HOME"/state/*.meta; do
     [[ -f "$meta" ]] || continue
     "$FM_ROOT/bin/fm-crew-state.sh" "$(basename "$meta" .meta)" 2>/dev/null || true
   done
@@ -143,11 +143,11 @@ cmd_project() {
   local src="$2" name dest
   [[ -d "$src" ]] || src=$(wsm path "$src") || die "not a directory or wsm space: $2"
   name=$(basename "$src")
-  dest="$FM_HOME/projects/$name"
+  dest="$_FM_HOME/projects/$name"
   seed_home
   [[ -d "$dest" ]] || git clone --quiet "$src" "$dest"
-  grep -q "^- $name \[" "$FM_HOME/data/projects.md" \
-    || echo "- $name [local-only] - added by firstmate project add (added $(date +%F))" >> "$FM_HOME/data/projects.md"
+  grep -q "^- $name \[" "$_FM_HOME/data/projects.md" \
+    || echo "- $name [local-only] - added by firstmate project add (added $(date +%F))" >> "$_FM_HOME/data/projects.md"
   echo "$name -> $dest (local-only)"
 }
 
@@ -189,9 +189,9 @@ cmd_doctor() {
 cmd_down() {
   session_running && herdr session stop "$FM_SESSION" >/dev/null
   herdr session delete "$FM_SESSION" >/dev/null 2>&1 || true
-  if pgrep -f "$FM_HOME" >/dev/null; then
-    echo "firstmate: processes still reference $FM_HOME:" >&2
-    pgrep -fl "$FM_HOME" >&2
+  if pgrep -f "$_FM_HOME" >/dev/null; then
+    echo "firstmate: processes still reference $_FM_HOME:" >&2
+    pgrep -fl "$_FM_HOME" >&2
     return 1
   fi
 }

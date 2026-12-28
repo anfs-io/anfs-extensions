@@ -15,7 +15,7 @@ module Bosun
 
     HELP = {
       "/usage" => "Tokens used this session (phases included), with an estimated cost",
-      "/compact" => "Summarize the conversation now, whatever BOSUN_COMPACT_AT says",
+      "/compact" => "Summarize the conversation now, whatever ANFS_BOSUN_COMPACT_AT says",
       "/clear" => "Forget the conversation and start a new session",
       "/resume" => "List saved sessions; /resume N picks one up again",
       "/settings" => "Show settings; /settings NAME VALUE changes one for this session",
@@ -65,7 +65,7 @@ module Bosun
       print out
       print "#{RED}#{err}#{RESET}" unless err.empty?
       puts "#{DIM}#{status}#{RESET}" unless status == "exit 0"
-      body = Context.fit("#{out}#{"\nstderr:\n#{err}" unless err.empty?}", @settings["BOSUN_MAX_RESULT"])
+      body = Context.fit("#{out}#{"\nstderr:\n#{err}" unless err.empty?}", @settings["ANFS_BOSUN_MAX_RESULT"])
       @shell_log << "<shell command=#{command.inspect} status=#{status.inspect}>\n#{body.chomp}\n</shell>"
     end
 
@@ -83,7 +83,7 @@ module Bosun
     # Saves the conversation, after a turn or a compaction. Nothing is written until there is
     # something to save.
     def save_session
-      @session.save(@messages, model: @settings["BOSUN_MODEL"]) unless @messages.empty?
+      @session.save(@messages, model: @settings["ANFS_BOSUN_MODEL"]) unless @messages.empty?
     end
 
     # Records a finished turn's (or a failed turn's partial) spending.
@@ -127,7 +127,7 @@ module Bosun
 
     def record(tally)
       @spent.merge(tally)
-      model = @settings["BOSUN_MODEL"]
+      model = @settings["ANFS_BOSUN_MODEL"]
       if (price = PRICES[model])
         input, output, read = price
         @cost += ((tally.input * input) + (tally.cache_write * input * 1.25) +
@@ -204,7 +204,7 @@ module Bosun
       puts "#{name} = #{@settings.show(name)} (this session only; applies from the next turn)"
       if name == "yolo" && new_value
         puts "\e[41;97;1m yolo: destructive tools now run WITHOUT asking \e[0m"
-      elsif name == "BOSUN_MODEL"
+      elsif name == "ANFS_BOSUN_MODEL"
         puts "#{YELLOW}The prompt cache is per model, so the next turn re-reads the whole conversation " \
              "at full price.#{RESET}"
         unless PRICES[new_value]

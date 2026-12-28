@@ -10,7 +10,7 @@ x-pcm:
   provides: proxy
   allow_mounts:
     # Podman API, read by Traefik's docker provider to discover routed containers
-    - ${PCM_PODMAN_SOCKET}
+    - ${ANFS_PCM_PODMAN_SOCKET}
   privileges:
     security_opt: >-
       label=disable: SELinux (enforcing in the podman machine and on Fedora) denies
@@ -42,7 +42,7 @@ services:
     security_opt:
       - label=disable
     volumes:
-      - ${PCM_PODMAN_SOCKET}:/var/run/docker.sock:ro
+      - ${ANFS_PCM_PODMAN_SOCKET}:/var/run/docker.sock:ro
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping"]
       interval: 10s

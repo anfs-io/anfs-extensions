@@ -16,8 +16,8 @@ module Bosun
     test "takes wsm exec's stdout, then agm's start hook's text" do
       assert_equal ["entered the space acme", "agm: guard on"],
                    load("wsm" => result("entered the space acme\n"), "agm" => result(start("agm: guard on")))
-      hook = [ENV.fetch("BOSUN_AGM"), "hook", "run", "start", "--json", "--dir", root]
-      assert_equal [[ENV.fetch("BOSUN_WSM"), "exec"], hook], @calls.map(&:first)
+      hook = [ENV.fetch("_BOSUN_AGM"), "hook", "run", "start", "--json", "--dir", root]
+      assert_equal [[ENV.fetch("_BOSUN_WSM"), "exec"], hook], @calls.map(&:first)
       assert(@calls.all? { |_, opts| opts[:chdir] == root })
     end
 
@@ -30,7 +30,7 @@ module Bosun
       assert_equal ["only agm"], load("agm" => result(start("only agm")))
     end
 
-    test "runs the real commands, found where BOSUN_WSM and BOSUN_AGM say" do
+    test "runs the real commands, found where _BOSUN_WSM and _BOSUN_AGM say" do
       stub("wsm", "echo \"wsm $* in $PWD\"")
       stub("agm", "printf '%s' '#{start("from agm")}'")
       assert_equal ["wsm exec in #{root}", "from agm"], SpaceContext.load(root)

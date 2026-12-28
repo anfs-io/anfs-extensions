@@ -2,7 +2,7 @@
 # boot from this machine while the site's DHCP server keeps handing out addresses).
 #
 # pcm service, run by cim on the site's backplane. cim writes the config into
-# ${PCM_VOLUMES_HOME}/dnsmasq/dnsmasq.d (host records from the inventory, forwarders,
+# ${ANFS_PCM_VOLUMES_DIR}/dnsmasq/dnsmasq.d (host records from the inventory, forwarders,
 # proxy-DHCP settings) and restarts this service when it changes (cim's pcm-dnsmasq kind).
 # TFTP for PXE is served by the netboot service. restart: always, so the account's
 # podman-restart.service brings the site's DNS back at boot (it starts only `always`).
@@ -36,4 +36,4 @@ services:
       - --conf-file=/dev/null
       - --conf-dir=/etc/dnsmasq.d/,*.conf
     volumes:
-      - ${PCM_VOLUMES_HOME}/dnsmasq/dnsmasq.d:/etc/dnsmasq.d:ro
+      - ${ANFS_PCM_VOLUMES_DIR}/dnsmasq/dnsmasq.d:/etc/dnsmasq.d:ro

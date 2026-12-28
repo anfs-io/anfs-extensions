@@ -8,7 +8,7 @@
 #     in from the tailnet; who you are is the header (GF_AUTH_PROXY_HEADER_NAME) alone
 #   - CSRF is checked on every request (csrf_always_check) and trusts the root URL's host, the
 #     origin the browser sends through serve
-#   - in the background, once Grafana answers, each login in ANFS_OPERATORS (comma- or
+#   - in the background, once Grafana answers, each login in TELEMETRY_OPERATORS (comma- or
 #     space-separated) is made a user if it is not one yet, then an Admin of the main org and a
 #     Grafana server admin. Everyone else signs up on first visit as a Viewer
 #     (GF_USERS_AUTO_ASSIGN_ORG_ROLE). Grafana's database is not kept across a recreate, and a
@@ -47,7 +47,7 @@ operators() {
     [ "$i" -lt 120 ] || { log "Grafana did not answer in 120s: operators not applied"; return 1; }
     sleep 1
   done
-  for login in $(echo "${ANFS_OPERATORS:-}" | tr ',' ' '); do
+  for login in $(echo "${TELEMETRY_OPERATORS:-}" | tr ',' ' '); do
     id=$(api "$base/api/users/lookup?loginOrEmail=$login" 2>/dev/null | sed -n 's/^{"id":\([0-9]*\).*/\1/p') || id=""
     if [ -z "$id" ]; then
       email=""
@@ -74,7 +74,7 @@ if [ "${GF_SERVER_PROTOCOL:-}" = socket ]; then
   log "listening on the socket $GF_SERVER_SOCKET (mode ${GF_SERVER_SOCKET_MODE:-0660}), no TCP port"
 fi
 
-if [ "${ANFS_AUTH_PROXY:-false}" = true ]; then
+if [ "${TELEMETRY_AUTH_PROXY:-false}" = true ]; then
   export GF_AUTH_BASIC_ENABLED=false GF_AUTH_DISABLE_LOGIN_FORM=true
   # https://<host>/grafana/ -> <host>, and the sub path the API is under when it is served there
   host=$(echo "${GF_SERVER_ROOT_URL:-}" | sed -n 's|^[a-z]*://\([^/]*\).*|\1|p')
@@ -104,5 +104,5 @@ if [ "${ANFS_AUTH_PROXY:-false}" = true ]; then
   operators &
 fi
 
-# The image's own entrypoint (ANFS_GRAFANA_RUN: tests/grafana-start.bats's stand-in)
-exec "${ANFS_GRAFANA_RUN:-/run.sh}" "$@"
+# The image's own entrypoint (TELEMETRY_GRAFANA_RUN: tests/grafana-start.bats's stand-in)
+exec "${TELEMETRY_GRAFANA_RUN:-/run.sh}" "$@"

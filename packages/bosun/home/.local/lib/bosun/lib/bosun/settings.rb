@@ -18,14 +18,14 @@ module Bosun
     # name => [kind, default]. Kinds: :int (positive), :string, :bool, :secret (from the
     # environment only, shown masked) and :fixed (read-only while running).
     SPEC = {
-      "BOSUN_MODEL" => [:string, "claude-haiku-5-5"],
-      "BOSUN_MAX_STEPS" => [:int, 25],
-      "BOSUN_PHASE_MAX_STEPS" => [:int, 12],
-      "BOSUN_MAX_TOKENS" => [:int, 300_000],
-      "BOSUN_COMPACT_AT" => [:int, 90_000],
-      "BOSUN_MAX_RESULT" => [:int, 20_000],
-      "BOSUN_MAX_OUTPUT" => [:int, 32_000],
-      "BOSUN_LOG" => [:bool, false],
+      "ANFS_BOSUN_MODEL" => [:string, "claude-haiku-5-5"],
+      "ANFS_BOSUN_MAX_STEPS" => [:int, 25],
+      "ANFS_BOSUN_PHASE_MAX_STEPS" => [:int, 12],
+      "ANFS_BOSUN_MAX_TOKENS" => [:int, 300_000],
+      "ANFS_BOSUN_COMPACT_AT" => [:int, 90_000],
+      "ANFS_BOSUN_MAX_RESULT" => [:int, 20_000],
+      "ANFS_BOSUN_MAX_OUTPUT" => [:int, 32_000],
+      "ANFS_BOSUN_LOG" => [:bool, false],
       "ANTHROPIC_BASE_URL" => [:string, nil],
       "ANTHROPIC_API_KEY" => [:secret, nil],
       "yolo" => [:bool, false],
@@ -38,7 +38,7 @@ module Bosun
     EDITABLE = SPEC.reject { |_, (kind, _)| %i[secret fixed].include?(kind) }.keys.freeze
 
     # Reads bosun.env and bosun.local.env, then the environment, and records where each value
-    # came from. +flags+ holds command-line values such as yolo, root, toolset and BOSUN_MODEL
+    # came from. +flags+ holds command-line values such as yolo, root, toolset and ANFS_BOSUN_MODEL
     # (--model). Warns (on stderr) about a key in a file, an unknown name or a bad line.
     def self.load(flags, env: ENV, dir: State.config_dir)
       files = FILES.to_h { |f| [f, read_file(File.join(dir, f))] }

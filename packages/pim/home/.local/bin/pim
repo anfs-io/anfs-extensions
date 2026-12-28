@@ -33,18 +33,18 @@ source "$_anfs_lib/paths.sh"
 # anfs_relpath, pins.sh's anfs_sha256
 for _lib in log.sh cli.sh table.sh detail.sh config.sh sources.sh resolve.sh resource.sh record.sh mask.sh link.sh pins.sh; do
   # shellcheck source=/dev/null
-  source "$ANFS_LIB_DIR/$_lib"
+  source "$_ANFS_LIB_DIR/$_lib"
 done
 unset _lib
 
-# pim's directories (PIM_CONFIG_HOME, _DATA_HOME, _STATE_HOME, _CACHE_HOME) and its
+# pim's directories (ANFS_PIM_CONFIG_HOME, _DATA_HOME, _STATE_HOME, _CACHE_HOME) and its
 # settings (~/.config/anfs/tools/pim/pim.env, then pim.local.env, the environment over both)
 anfs_tool_paths pim
 anfs_gitsrc_env
-PIM_LIB_DIR="${PIM_LIB_DIR:-$HOME/.local/lib/pim}"
-[[ -f "$PIM_LIB_DIR/pim.sh" ]] || { echo "pim: its library is missing ($PIM_LIB_DIR): ppm install anfs/pim" >&2; exit 69; }
+ANFS_PIM_LIB_HOME="${ANFS_PIM_LIB_HOME:-$HOME/.local/lib/pim}"
+[[ -f "$ANFS_PIM_LIB_HOME/pim.sh" ]] || { echo "pim: its library is missing ($ANFS_PIM_LIB_HOME): ppm install anfs/pim" >&2; exit 69; }
 # shellcheck source=/dev/null
-source "$PIM_LIB_DIR/pim.sh"
+source "$ANFS_PIM_LIB_HOME/pim.sh"
 anfs_kind_marker blueprints && anfs_res_type blueprints "$REPLY" pim blueprint
 anfs_kind_marker targets && anfs_res_type targets "$REPLY" pim target
 
@@ -230,7 +230,7 @@ cmd_deployment_list() {
   pim_deployments_load
   while IFS=$'\t' read -r addr space f; do
     [[ -n "$addr" ]] || continue
-    pim_status "$PIM_STATE_HOME/$addr"
+    pim_status "$ANFS_PIM_STATE_HOME/$addr"
     local status="$REPLY"
     if pim_deployment "$addr"; then
       anfs_row "$addr" "$status" "$PIM_D_BLUEPRINT" "$PIM_D_TARGET" "$PIM_D_IMPL" "$PIM_D_DESC" "$f" "$space"
@@ -283,14 +283,14 @@ _pim_asked() {
 # The machine's run lock (the folder rule: a run lock is the machine's, not an organisation's)
 _pim_lock() {
   local rc=0
-  mkdir -p "$PIM_STATE_HOME"
-  anfs_record_lock "$PIM_STATE_HOME/run.lock" 3 || rc=$?
-  (( rc == 0 )) || anfs_fail 75 "another pim run holds the lock (${ANFS_LOCK_WHY:-$PIM_STATE_HOME/run.lock}): wait for it"
-  anfs_on_exit "anfs_record_unlock '$PIM_STATE_HOME/run.lock'"
+  mkdir -p "$ANFS_PIM_STATE_HOME"
+  anfs_record_lock "$ANFS_PIM_STATE_HOME/run.lock" 3 || rc=$?
+  (( rc == 0 )) || anfs_fail 75 "another pim run holds the lock (${_ANFS_LOCK_WHY:-$ANFS_PIM_STATE_HOME/run.lock}): wait for it"
+  anfs_on_exit "anfs_record_unlock '$ANFS_PIM_STATE_HOME/run.lock'"
 }
 
 # Whether a deployment was applied before (its outputs recorded): its row's CHANGE, into REPLY
-_pim_change() { if [[ -f "$PIM_STATE_HOME/$1/outputs.json" ]]; then REPLY=update; else REPLY=create; fi; }
+_pim_change() { if [[ -f "$ANFS_PIM_STATE_HOME/$1/outputs.json" ]]; then REPLY=update; else REPLY=create; fi; }
 
 # -n: plan each deployment asked for, dependencies first: a row each (plan: a saved plan; refused:
 # stopped before planning or waiting; failed), the summary, the next; 1 when one was refused
@@ -368,7 +368,7 @@ cmd_deployment_apply() {
   for a in "${PIM_ASKED[@]}"; do asked[$a]=1; done
   for a in "${PIM_ORDER[@]}"; do
     [[ -n "${asked[$a]:-}" ]] || continue
-    if [[ $# -eq 0 ]]; then pim_status "$PIM_STATE_HOME/$a"; [[ "$REPLY" == planned ]] || continue; fi
+    if [[ $# -eq 0 ]]; then pim_status "$ANFS_PIM_STATE_HOME/$a"; [[ "$REPLY" == planned ]] || continue; fi
     todo+=("$a")
   done
   [[ ${#todo[@]} -gt 0 ]] || { anfs_changes_end "" "pim deployment apply -n"; return; }

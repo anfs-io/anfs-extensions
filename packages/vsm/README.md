@@ -39,7 +39,7 @@ your source's layer of anfs/fnox (`<source>/packages/fnox/home/.config/fnox/secr
 anfs/fnox's README, "Your secrets"). `vsm secret create` writes it the same way: in your source's
 checkout, one line added to its `[secrets]` table and nothing else changed (comments, order and
 blank lines stay; the file is written in place), and says what to commit. The source is the one
-`~/.config/anfs/tools/vsm`'s links lead into, else `VSM_SOURCE`, else your one user source.
+`~/.config/anfs/tools/vsm`'s links lead into, else `ANFS_VSM_SOURCE`, else your one user source.
 
 ```yaml
 # accounts.yml
@@ -50,7 +50,7 @@ accounts:
     url: roteoh.1password.com  # for people
     remote: true               # it can have remote identities (service accounts): from the backend
     default: true              # the account a command means when none is named
-    cache_ttl: 8h              # optional: how long fnox caches its values unread (beats VSM_CACHE_TTL)
+    cache_ttl: 8h              # optional: how long fnox caches its values unread (beats ANFS_VSM_CACHE_TTL)
 ignore:                        # accounts vsm setup no longer offers (declined): backend ids
   - <account uuid>
 ```
@@ -66,8 +66,8 @@ read; the next write (`vsm setup`) puts `accounts:` before its first entry, keep
 | `url` | optional, for people |
 | `remote` | `true`/`false` (default `false`): `vsm setup` records the backend's answer |
 | `default` | `true` on at most one account |
-| `cache_ttl` | optional: fnox's sliding cache lifetime for this account's values, beating `VSM_CACHE_TTL` (below); a duration (`30m`, `8h`, `2h30m`, `1d`: `s m h d`) or `none` |
-| `max_cache_ttl` | optional: the absolute one, beating `VSM_MAX_CACHE_TTL`; a duration or `none` |
+| `cache_ttl` | optional: fnox's sliding cache lifetime for this account's values, beating `ANFS_VSM_CACHE_TTL` (below); a duration (`30m`, `8h`, `2h30m`, `1d`: `s m h d`) or `none` |
+| `max_cache_ttl` | optional: the absolute one, beating `ANFS_VSM_MAX_CACHE_TTL`; a duration or `none` |
 | `ignore:` (top level) | a list of backend ids: `vsm setup` declined, not offered again (`--all` offers them) |
 
 ```yaml
@@ -95,7 +95,7 @@ A vault naming an account `accounts.yml` does not have is a warning, and its sta
 vault. Where it can show something (1Password's description), the plugin stamps it,
 `anfs: <kind>, <purpose>`, a mirror and never the source.
 
-The account a command works on: `--account`, else `VSM_ACCOUNT`, else the only account, else the
+The account a command works on: `--account`, else `ANFS_VSM_ACCOUNT`, else the only account, else the
 default; with several and no default, the command asks for `--account` (64).
 
 ## Commands
@@ -110,7 +110,7 @@ argument.
 
 | Command | Does |
 | --- | --- |
-| `vsm setup [--source S] [--add A,B] [--default A] [--all]` | Asks each plugin for the accounts its backend sees and, for each one not in `accounts.yml` nor in its `ignore:`: add it? its short name (suggested: the address's first label; none for `my.1password.com`)? Then the default, when there are several and none is set yet: `Default account: the one used when a command names none`, a pick of the accounts, each with its type and address (a numbered list without gum, which takes the number, the name or its start), the first an account that was there before, so Enter (or `-y`) never moves the default onto the one just added; an existing default is changed only by `--default`, and the plan shows `DEFAULT account <name>` (with `(was <name>)`) before it asks to write. One declined goes on `ignore:` and is not offered again, at a terminal or without one (no 64 for it); `--all` offers those again, and `--add` takes one off the list. The first time, with nothing added, nothing is recorded (there is no file yet). `remote` comes from the backend (`account_info`). The first time it creates `<source>/packages/vsm/` (`package.yml`, both files) and says to `ppm install <source>/vsm` (`-y` runs it). Every time, it writes fnox's providers. Without a terminal: `--add roteoh,personal=<id\|url\|email>` (a `NAME=` names an account with no suggestion) and `--default` (else 64). The source: the one the files link into; else `--source`, `VSM_SOURCE`, or the one source machine.yml declares (`anfs source list`'s `layer: machine`; several: 64, naming them; a bare `<org>` is `<org>/anfs`) |
+| `vsm setup [--source S] [--add A,B] [--default A] [--all]` | Asks each plugin for the accounts its backend sees and, for each one not in `accounts.yml` nor in its `ignore:`: add it? its short name (suggested: the address's first label; none for `my.1password.com`)? Then the default, when there are several and none is set yet: `Default account: the one used when a command names none`, a pick of the accounts, each with its type and address (a numbered list without gum, which takes the number, the name or its start), the first an account that was there before, so Enter (or `-y`) never moves the default onto the one just added; an existing default is changed only by `--default`, and the plan shows `DEFAULT account <name>` (with `(was <name>)`) before it asks to write. One declined goes on `ignore:` and is not offered again, at a terminal or without one (no 64 for it); `--all` offers those again, and `--add` takes one off the list. The first time, with nothing added, nothing is recorded (there is no file yet). `remote` comes from the backend (`account_info`). The first time it creates `<source>/packages/vsm/` (`package.yml`, both files) and says to `ppm install <source>/vsm` (`-y` runs it). Every time, it writes fnox's providers. Without a terminal: `--add roteoh,personal=<id\|url\|email>` (a `NAME=` names an account with no suggestion) and `--default` (else 64). The source: the one the files link into; else `--source`, `ANFS_VSM_SOURCE`, or the one source machine.yml declares (`anfs source list`'s `layer: machine`; several: 64, naming them; a bare `<org>` is `<org>/anfs`) |
 | `vsm account ls` | `ACCOUNT STATUS TYPE URL REMOTE DEFAULT`, `--json` adds `id`. STATUS: `signed in` (the backend sees it), `not signed in`, `no plugin`, `unreachable` |
 | `vsm vault ls` | `VAULT STATUS ACCOUNT TYPE KIND PURPOSE`, `--json` adds `description`. STATUS: `ok`, `missing` (not in the backend), `unstamped` (the stamp absent or another, where the type stamps), `unknown account`, `no plugin`, `unreachable` |
 | `vsm vault apply <name> [--account A]` | A declared vault that is `missing`, made with its stamp. There already: nothing to do (0, a `keep` row; unstamped: `next: vsm vault stamp`). Not declared: 1 |
@@ -125,7 +125,7 @@ argument.
 | `vsm status` | What is live now, one row per check, `CHECK STATUS DETAIL`, `ok`/`warn`/`fail`, exit 1 on a `fail`: `account <name>` signed in; `vault <name>` there (`fail`) and stamped (`warn`), and for a type with a provider per vault its keys recorded (`warn`: `vsm vault import`) |
 | `vsm validate [NAME\|DIR...]` | What is written, in the validate group's rows (`THING RULE STATUS DETAIL`; `--json` adds `file` and `fix`; exit 1 on a `fail`, `--strict` on a `warn` too; `-a` the ok rows too). Static: the files and git, no backend. `vault.declared` (`warn`): each secret's reference is to a vault `vaults.yml` declares; `committed` (`warn`): the source's `packages/vsm` and `packages/fnox`. A NAME: that secret's rows (one no file declares: `fail`); a DIR: the project files fnox applies there too. Never a value |
 | `vsm installation validate [NAME\|DIR...]` | What vsm put here and the backends say of it, in the same rows: `providers` (`fail`): fnox's providers file is what `accounts.yml` and the cache settings give (validate never writes it: the next other command, or `vsm setup`, does); `vault.private` (`fail`): no secret's reference points into a vault its account's type keeps for the person (Private, Personal: the plugin's `private_vaults`, which may ask the backend, so not in the static `validate secret`). NAME and DIR as `validate secret` |
-| `vsm config` | `VSM_ACCOUNT`, `VSM_SOURCE`, `VSM_CACHE_TTL`, `VSM_MAX_CACHE_TTL` (`~/.config/anfs/tools/vsm/vsm.env`). `set` or `unset` of a cache setting writes fnox's providers again |
+| `vsm config` | `ANFS_VSM_ACCOUNT`, `ANFS_VSM_SOURCE`, `ANFS_VSM_CACHE_TTL`, `ANFS_VSM_MAX_CACHE_TTL` (`~/.config/anfs/tools/vsm/vsm.env`). `set` or `unset` of a cache setting writes fnox's providers again |
 
 Exit codes are core's: 64 usage, 69 missing (a plugin for a type), 73 exists, 77 needs a terminal,
 2 ambiguous (a vault of two accounts, without `--account`), 1 otherwise.
@@ -157,7 +157,7 @@ account with no declared vault one saying so. (anfs-dev's units/vsm/05-bitwarden
 
 **fnox's cache.** fnox's daemon (anfs/fnox's `[daemon]`) keeps a resolved value until the daemon
 exits, which it does after `idle_timeout` with no request (8h, anfs/fnox's `config.toml`: as long
-as `VSM_CACHE_TTL`'s default, so the lifetime decides, not the daemon exiting first), unless the
+as `ANFS_VSM_CACHE_TTL`'s default, so the lifetime decides, not the daemon exiting first), unless the
 provider sets a lifetime. vsm sets them on every provider:
 
 ```toml
@@ -168,13 +168,13 @@ cache_ttl = "8h"          # sliding: each read restarts it
 max_cache_ttl = "1d"      # absolute, from the fetch (only when set)
 ```
 
-- `VSM_CACHE_TTL` (default `8h`, a working day): a value nothing reads for that long is dropped
+- `ANFS_VSM_CACHE_TTL` (default `8h`, a working day): a value nothing reads for that long is dropped
   from memory; one in use stays, so a wrapped command rarely waits on the backend. `none`: kept
   until the daemon exits.
-- `VSM_MAX_CACHE_TTL` (default: none): the longest a value is kept, read or not, so a value
+- `ANFS_VSM_MAX_CACHE_TTL` (default: none): the longest a value is kept, read or not, so a value
   changed in the vault is seen by then at the latest (else `fnox daemon clear`).
 - An account's `cache_ttl:` / `max_cache_ttl:` beats the setting: an ops account can be shorter
-  than a dev one. The settings are this machine's (`vsm config set VSM_CACHE_TTL=4h`); the
+  than a dev one. The settings are this machine's (`vsm config set ANFS_VSM_CACHE_TTL=4h`); the
   account's travel with your source.
 - A value fnox would refuse (`0s`, `1w`, `30min`) is an error where it is written, never a
   provider: an invalid lifetime fails every fnox command that loads the file.
@@ -267,4 +267,4 @@ tests tagged for what a provider-per-vault type does otherwise (`vsm:account-pro
 `vsm:stamp`, `vsm:private-by-kind`, `vsm:ref-by-any-provider`, `vsm:ref-undeclared`). `providers.bats`
 runs the real fnox, when it is on PATH, to check that it loads the generated providers, and
 `item.bats` and `status.bats` to check `--dir` (plain values in the temp HOME).
-Answers "at a terminal" are piped in with `ANFS_TEST_TERMINAL=1`, core's convention.
+Answers "at a terminal" are piped in with `_ANFS_TEST_TERMINAL=1`, core's convention.

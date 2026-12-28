@@ -13,11 +13,11 @@ x-pcm:
 # Shared env for the server + worker (they run the same image, same config).
 # authentik >= 2025.10 needs no Redis: cache, tasks and websockets use postgres.
 x-authentik-env: &authentik-env
-  AUTHENTIK_POSTGRESQL__HOST: ${PCM_POSTGRES_HOST}
-  AUTHENTIK_POSTGRESQL__PORT: ${PCM_POSTGRES_PORT}
-  AUTHENTIK_POSTGRESQL__NAME: ${PCM_POSTGRES_DATABASE}
-  AUTHENTIK_POSTGRESQL__USER: ${PCM_POSTGRES_USER}
-  AUTHENTIK_POSTGRESQL__PASSWORD: ${PCM_POSTGRES_PASSWORD}
+  AUTHENTIK_POSTGRESQL__HOST: ${ANFS_PCM_POSTGRES_HOST}
+  AUTHENTIK_POSTGRESQL__PORT: ${ANFS_PCM_POSTGRES_PORT}
+  AUTHENTIK_POSTGRESQL__NAME: ${ANFS_PCM_POSTGRES_DATABASE}
+  AUTHENTIK_POSTGRESQL__USER: ${ANFS_PCM_POSTGRES_USER}
+  AUTHENTIK_POSTGRESQL__PASSWORD: ${ANFS_PCM_POSTGRES_PASSWORD}
   AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY}
   # First start only (an empty database): creates akadmin with this password and
   # email, so the initial-setup wizard is not needed. Ignored once akadmin exists.
@@ -49,8 +49,8 @@ services:
     shm_size: 512mb
     volumes:
       # :U chowns the host dirs to the image's non-root user (uid 1000, rootless podman)
-      - ${PCM_VOLUMES_HOME}/authentik/data:/data:U
-      - ${PCM_VOLUMES_HOME}/authentik/custom-templates:/templates:U
+      - ${ANFS_PCM_VOLUMES_DIR}/authentik/data:/data:U
+      - ${ANFS_PCM_VOLUMES_DIR}/authentik/custom-templates:/templates:U
     healthcheck: *authentik-healthcheck
 
   worker:
@@ -64,13 +64,13 @@ services:
     # managed outposts (separate containers). None are used here (README: the embedded
     # outpost runs in the server and needs no socket), so it stays non-root.
     volumes:
-      - ${PCM_VOLUMES_HOME}/authentik/data:/data:U
-      - ${PCM_VOLUMES_HOME}/authentik/certs:/certs:U
-      - ${PCM_VOLUMES_HOME}/authentik/custom-templates:/templates:U
+      - ${ANFS_PCM_VOLUMES_DIR}/authentik/data:/data:U
+      - ${ANFS_PCM_VOLUMES_DIR}/authentik/certs:/certs:U
+      - ${ANFS_PCM_VOLUMES_DIR}/authentik/custom-templates:/templates:U
       # Written by the bind hook (pcm-<slug>.yaml) and applied with
       # `ak apply_blueprint custom/<file>` here: the worker is what applies
       # blueprints (paths are relative to /blueprints), the server never reads them.
-      - ${PCM_VOLUMES_HOME}/authentik/blueprints:/blueprints/custom:U
+      - ${ANFS_PCM_VOLUMES_DIR}/authentik/blueprints:/blueprints/custom:U
       # The sign-in policy (README, "Policy"): discovered and applied by the worker on every
       # start, and again when a file changes. AUTHENTIK_MFA picks the MFA file.
       - ./blueprints/enrollment.yaml:/blueprints/pcm/enrollment.yaml:ro

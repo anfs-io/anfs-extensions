@@ -24,11 +24,11 @@ x-pcm:
 services:
   app:
     environment:
-      REDIS_URL: ${PCM_VALKEY_URL}   # redis://valkey:6379/<n>
+      REDIS_URL: ${ANFS_PCM_VALKEY_URL}   # redis://valkey:6379/<n>
 ```
 
-Add `PCM_VALKEY_URL` to the dependent's `.env.schema` as `@optional @type=url`,
-under "Injected by pcm". `PCM_VALKEY_HOST`, `_PORT` and `_DATABASE` are also
+Add `ANFS_PCM_VALKEY_URL` to the dependent's `.env.schema` as `@optional @type=url`,
+under "Injected by pcm". `_PCM_VALKEY_HOST`, `_PORT` and `_DATABASE` are also
 available. The host is `valkey`, its name on the shared network (not the container name,
 which has underscores that strict URL parsers, the JVM's among them, reject).
 

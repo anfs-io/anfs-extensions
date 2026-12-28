@@ -28,7 +28,7 @@ plugin_setup() {
   ln -s "$BW_PKG/home/.local/lib/vsm.d/bitwarden" "$HOME/.local/lib/vsm.d/bitwarden"
   ln -s "$BW_PKG/home/.local/lib/bitwarden" "$HOME/.local/lib/bitwarden"
   # never the real keychain: the library keeps its entries in files here
-  export BITWARDEN_TEST_KEYCHAIN="$BATS_TEST_TMPDIR/keychain" BITWARDEN_TEST_OS=linux
+  export _BITWARDEN_TEST_KEYCHAIN="$BATS_TEST_TMPDIR/keychain" _BITWARDEN_TEST_OS=linux
   # the session a `bitwarden unlock` would give, as a shell's own BW_SESSION
   export BW_SESSION=sess-TEST
   unset BITWARDENCLI_APPDATA_DIR

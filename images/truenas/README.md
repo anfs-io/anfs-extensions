@@ -23,7 +23,7 @@ generated password and DHCP on every interface, follows the progress into the bu
 - **DHCP on every interface the build saw** (`enp0s2`-like on the build's one nic): a machine with
   its nics in another order, or other ones, may need its network set through the console's menu
   or the API.
-- **test.sh runs on the host**: it forwards a port to the guest's 80 (`$ANFS_TEST_FORWARD 80`),
+- **test.sh runs on the host**: it forwards a port to the guest's 80 (`$_ANFS_TEST_FORWARD 80`),
   waits for `/api/versions` (up to `timeouts.ssh`, 900 s: the first boot sets the middleware up)
   and checks the web UI answers.
 

@@ -4,7 +4,7 @@
 #   alert-webhook url       the address Grafana posts its alerts to: anfsd's webhook receiver's
 #                           (`anfsd hooks url grafana`, a token in it), as the grafana container
 #                           reaches the host; empty when anfsd is not installed or its receiver is
-#                           off (ANFSD_HOOKS_PORT)
+#                           off (ANFS_ANFSD_HOOKS_PORT)
 #   alert-webhook enabled   true when there is one (or TELEMETRY_ALERT_WEBHOOK is set), else false
 #
 # Never fails: no anfsd is no alerts, not a refused `pcm up`. The address is a secret (its token):

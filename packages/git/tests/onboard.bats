@@ -10,7 +10,7 @@
 # its last line (bash's errexit ignores a negated command); a call to not fails it anywhere.
 not() { ! "$@"; }
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 bats_require_minimum_version 1.5.0
 
@@ -38,7 +38,7 @@ setup() {
   ln -s "$HOME/.local/bin/ppm" "$d/bin/ppm"
   export ANFS_LIB="$d/lib/anfs"
   # core's tree (anfs's own package.yml: the packages and repo steps) is the repo beside this one
-  export ANFS_CORE_DIR="$repo"
+  export _ANFS_CORE_DIR="$repo"
   ln -s "$stack" "$SOURCES/anfs/extensions"
 
   # Only bash (the floor) and yq from wherever they are; the rest from the system dirs, which hold
@@ -52,13 +52,13 @@ setup() {
 
   unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
   unset SSH_CONNECTION SSH_AUTH_SOCK GH_TOKEN OP_SERVICE_ACCOUNT_TOKEN ANFS_JSON
-  export ANFS_LOG=off ANFS_TABLE=tsv GIT_CONFIG_NOSYSTEM=1
+  export ANFS_LOG=off _ANFS_TABLE=tsv GIT_CONFIG_NOSYSTEM=1
 
   # the machine's list starts empty; the tool's own list is the organisation anfs with this clone
   # as its source extensions (sources/anfs/extensions)
   printf 'organizations: {}\n' > "$HOME/.config/anfs/machine.yml"
   printf 'organizations:\n  anfs:\n    resolve: auto\n    sources:\n      anfs: {origin: "https://example.invalid/anfs-io/.anfs"}\n      extensions: {origin: "%s"}\n' "$SOURCES/anfs/extensions" > "$BATS_TEST_TMPDIR/machine.yml"
-  export ANFS_MACHINE_DEFAULT="$BATS_TEST_TMPDIR/machine.yml"
+  export _ANFS_MACHINE_DEFAULT="$BATS_TEST_TMPDIR/machine.yml"
   for t in bash zsh fish sh dash; do touch "$INSTALLED/anfs/$t.yml"; done
 
   # a repo onboard starts is named for this machine's user: never user (anfs-xyil); it is that
@@ -327,7 +327,7 @@ order() { awk -F'\t' 'NF >= 3 && $3 ~ /^(ok|todo|optional|skip|n\/a)$/ { printf 
 
 @test "vsm: its backends are the packages the sources declare (meta.vsm.backend), installed when picked" {
   installed vsm
-  ANFS_TEST_TERMINAL=1 run "$ANFS" setup --steps backend <<< '1'
+  _ANFS_TEST_TERMINAL=1 run "$ANFS" setup --steps backend <<< '1'
   # by their titles: a newcomer knows 1Password and Bitwarden, not their packages
   [[ "$output" == *"Which password managers do you use?"*"1) 1Password"*"2) Bitwarden"*"3) Neither (or not now)"* ]]
   [[ "$output" != *"1) anfs/"* ]]
@@ -350,7 +350,7 @@ order() { awk -F'\t' 'NF >= 3 && $3 ~ /^(ok|todo|optional|skip|n\/a)$/ { printf 
 @test "vsm: --collect offers both backends (any of them); a pick's steps (bitwarden) are asked, nothing installed, the secret not written" {
   installed vsm
   # Passwords first here (your repo, anfs's own, comes last): both, then Bitwarden's; the repo: skip
-  ANFS_TEST_TERMINAL=1 run "$ANFS" setup --steps --collect <<< $'1 2\nada@example.com\ny\nuser.ab12-cd\ns3cr3t\n\n4\n'
+  _ANFS_TEST_TERMINAL=1 run "$ANFS" setup --steps --collect <<< $'1 2\nada@example.com\ny\nuser.ab12-cd\ns3cr3t\n\n4\n'
   [ "$status" -eq 0 ]
   local f="$HOME/.config/anfs/answers.yml"
   [ "$(yq -r '.answers.backend | join(" ")' "$f")" = "anfs/1password anfs/bitwarden" ]
@@ -435,7 +435,7 @@ order() { awk -F'\t' 'NF >= 3 && $3 ~ /^(ok|todo|optional|skip|n\/a)$/ { printf 
   # gh: signed in to nothing, so GitHub is asked
   printf '#!/usr/bin/env bash\necho "$*" >> "%s"\nexit 1\n' "$GHLOG" > "$STUBS/gh"
   # name, email; key: Enter; GitHub: n; repo: Enter; publish: Enter; password managers: Neither
-  ANFS_TEST_TERMINAL=1 run "$ANFS" setup --steps --collect -o "$ST/a.yml" <<< $'Ada L\nada@example.com\n\nn\n\n\n3\n'
+  _ANFS_TEST_TERMINAL=1 run "$ANFS" setup --steps --collect -o "$ST/a.yml" <<< $'Ada L\nada@example.com\n\nn\n\n\n3\n'
   [ "$status" -eq 0 ]
   echo "$output" > "$ST/out"
   [[ "$output" == *"About you (1 of 4)"*"What is your full name?"*"Your keys and GitHub (2 of 4)"*"Which SSH key"*"Connect this computer to your GitHub account?"* ]]

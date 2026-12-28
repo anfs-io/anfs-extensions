@@ -12,7 +12,7 @@ module Bosun
     test "sends the question to the space with agm message send, and doesn't wait" do
       said = ask.ask("  Which branch should I use?  ", to: "acme/web")
       argv, opts = @run.calls.first
-      assert_equal [ENV.fetch("BOSUN_AGM"), "message", "send", "--to", "acme/web", "Which branch should I use?"], argv
+      assert_equal [ENV.fetch("_BOSUN_AGM"), "message", "send", "--to", "acme/web", "Which branch should I use?"], argv
       assert_equal root, opts[:chdir]
       assert said.start_with?("agm message send: exit 0\nsent m-1\n")
       assert_includes said, "don't wait for it"

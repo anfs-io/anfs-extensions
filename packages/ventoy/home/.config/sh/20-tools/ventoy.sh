@@ -6,6 +6,6 @@ anfs_complete ventoy
 # zsh must not expand them against the current directory (nomatch would stop the command).
 # noglob leaves ~ and $vars as they are, so ventoy cp disk: ~/isos still works. zsh only: noglob
 # is a zsh precommand modifier; in bash, quote the globs.
-if [ "${ANFS_SHELL:-}" = zsh ]; then
+if [ "${ANFS_CLI_SHELL:-}" = zsh ]; then
   alias ventoy='noglob ventoy'
 fi

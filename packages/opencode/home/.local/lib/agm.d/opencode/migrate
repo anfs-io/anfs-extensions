@@ -5,7 +5,7 @@
 # that names a moved place (itself, or below it) names the new. A row whose new value is taken
 # (a key there already) is kept as it was, said.
 #
-#   migrate [-n] [--check]      ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
+#   migrate [-n] [--check]      _ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
 #
 # --check: 75 while opencode runs (it holds the database), said as a stop. Declared in package.yml
 # (meta: migrate, order 92). A second run finds nothing to change.
@@ -24,19 +24,19 @@ source "$_anfs_lib/bash.sh"
 # shellcheck source=/dev/null
 source "$_anfs_lib/paths.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/log.sh"
+source "$_ANFS_LIB_DIR/log.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/migrate.sh"
+source "$_ANFS_LIB_DIR/migrate.sh"
 
 CHECK=false
 for a in "$@"; do
   case "$a" in
-    -n|--dry-run) export ANFS_MIGRATE_DRY=true ;;
+    -n|--dry-run) export _ANFS_MIGRATE_DRY=true ;;
     --check) CHECK=true ;;
     *) echo "${0##*/}: usage: migrate [-n] [--check]" >&2; exit 64 ;;
   esac
 done
-: "${ANFS_MIGRATE_DRY:=false}"
+: "${_ANFS_MIGRATE_DRY:=false}"
 
 DB="${OPENCODE_DB:-$XDG_DATA_HOME/opencode/opencode.db}"
 if $CHECK; then
@@ -49,7 +49,7 @@ if $CHECK; then
   done < <(ps -axo pid=,comm= 2>/dev/null)
   exit "$rc"
 fi
-[[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" && -f "$DB" ]] || exit 0
+[[ -n "${_ANFS_MIGRATE_MAP:-}" && -s "$_ANFS_MIGRATE_MAP" && -f "$DB" ]] || exit 0
 command -v sqlite3 >/dev/null 2>&1 || { echo "opencode migrate: sqlite3 is not installed" >&2; exit 69; }
 
 # a value for SQL: single quotes doubled
@@ -71,7 +71,7 @@ while IFS='|' read -r t c; do
     left=$(sqlite3 -readonly "$DB" "SELECT count(*) FROM \"$t\" WHERE $where;" 2>/dev/null) || left=0
     (( k - left == 0 )) || anfs_item "$(anfs_display "$DB")" rewritten "$t.$c: $((k - left)) row$( ((k - left == 1)) || echo s) in $(anfs_display "$o")"
     (( left == 0 )) || anfs_item "$(anfs_display "$DB")" kept "$t.$c: $left row$( ((left == 1)) || echo s) whose new value is taken already"
-  done < "$ANFS_MIGRATE_MAP"
+  done < "$_ANFS_MIGRATE_MAP"
 done < <(sqlite3 -readonly "$DB" "SELECT m.name, p.name FROM sqlite_master m, pragma_table_info(m.name) p
   WHERE m.type = 'table' AND p.name IN ('directory', 'worktree', 'path') AND upper(p.type) = 'TEXT';" 2>/dev/null)
 exit "$rc"

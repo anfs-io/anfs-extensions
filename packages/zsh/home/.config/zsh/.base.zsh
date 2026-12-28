@@ -8,7 +8,7 @@
 
 export ZSH_CONFIG="$HOME/.config/zsh"
 # Portable snippets shared with bash (see the shell-integration tiers in ppm's AGENTS.md)
-export SH_CONFIG="$HOME/.config/sh"
+export _SH_CONFIG="$HOME/.config/sh"
 
 # XDG directories
 export XDG_CACHE_HOME=$HOME/.cache
@@ -17,15 +17,15 @@ export XDG_DATA_HOME=$HOME/.local/share
 export XDG_STATE_HOME=$HOME/.local/state
 
 # non XDG directories
-export BIN_DIR=$HOME/.local/bin
-export LIB_DIR=$HOME/.local/lib
+export _BIN_DIR=$HOME/.local/bin
+export _LIB_DIR=$HOME/.local/lib
 
 # Which shell is loading the snippets: a ~/.config/sh/ file's one-word difference
-# (`mise activate $ANFS_SHELL`, core's anfs_complete). A shell variable, not exported: a child
+# (`mise activate $ANFS_CLI_SHELL`, core's anfs_complete). A shell variable, not exported: a child
 # shell of the other kind sets its own, and scripts never see a stale one. anfs's line below sets
 # it too (for a shell with no package of its own)
-ANFS_SHELL=zsh
-typeset +x ANFS_SHELL
+ANFS_CLI_SHELL=zsh
+typeset +x ANFS_CLI_SHELL
 
 # The base environment lives here, not in a snippet, because the snippets guard on
 # `command -v <tool>`: PATH must already be complete when the first one loads. anfs/bash's
@@ -66,13 +66,13 @@ fi
 # shell inherits $HOMEBREW_PREFIX, so the guard above skips shellenv and path_helper's demotion
 # would stand: /opt/homebrew/bin below /bin, i.e. `bash` resolving to Apple's 3.2.57 instead of
 # brew's 5.x. sbin is prepended first so bin lands ahead of it, the order `brew shellenv`
-# produces, and $BIN_DIR goes on last so ~/.local/bin stays first overall.
+# produces, and $_BIN_DIR goes on last so ~/.local/bin stays first overall.
 if [[ -n $HOMEBREW_PREFIX ]]; then
   [[ -d $HOMEBREW_PREFIX/sbin ]] && ensure_path "$HOMEBREW_PREFIX/sbin"
   [[ -d $HOMEBREW_PREFIX/bin ]] && ensure_path "$HOMEBREW_PREFIX/bin"
 fi
 
-ensure_path "$BIN_DIR"
+ensure_path "$_BIN_DIR"
 
 # The snippets: anfs's line, which core's anfs setup prints and this package carries
 # (anfs writes into no rc). It runs core's shell loader (lib/anfs/shell.sh, anfs_shell_load: the

@@ -26,7 +26,7 @@ setup() {
 }
 
 @test "the completions directory is on fpath, in XDG data" {
-  zrun 'print -r -- $PPM_FPATH; print -rl -- $fpath'
+  zrun 'print -r -- $_PPM_FPATH; print -rl -- $fpath'
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "$XDG_DATA_HOME/zsh/completions" ]
   [[ " ${lines[*]:1} " == *" $XDG_DATA_HOME/zsh/completions "* ]]
@@ -55,8 +55,8 @@ Z
   [ "$(compinit_runs)" -eq 1 ]
 }
 
-@test "ANFS_SHELL is zsh, and not exported" {
-  zrun 'print -r -- $ANFS_SHELL; env | grep -c "^ANFS_SHELL=" || true'
+@test "ANFS_CLI_SHELL is zsh, and not exported" {
+  zrun 'print -r -- $ANFS_CLI_SHELL; env | grep -c "^ANFS_CLI_SHELL=" || true'
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = zsh ]
   [ "${lines[1]}" = 0 ]

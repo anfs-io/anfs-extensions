@@ -6,14 +6,14 @@
 # (ppm install anfs/node-exporter again, or launchctl kickstart -k gui/$UID/io.anfs.node-exporter).
 # post_remove unloads and deletes the service; its log stays (STATE).
 #
-# core's library is the one this run loaded (ppm's ANFS_LIB_DIR).
+# core's library is the one this run loaded (ppm's _ANFS_LIB_DIR).
 
 NODE_EXPORTER_LISTEN=127.0.0.1:9100
 
 _node_exporter_pkg() {
   local core
   # core's library: the one this run loaded (ppm's), else the one way every tool finds it
-  core="$ANFS_LIB_DIR"
+  core="$_ANFS_LIB_DIR"
   # shellcheck source=/dev/null
   source "$core/paths.sh"
   # shellcheck source=/dev/null

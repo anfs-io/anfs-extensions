@@ -3,7 +3,7 @@
 # On top of anfs/zsh's plain shell: its completion, history, options and keys are there with or
 # without this file; oh-my-zsh's lib sets much the same, and its plugins add aliases and
 # completions. In 10-lib so the plugins' aliases and functions are there for the 20-tools/ files
-# (anfs/rails unaliases two). Order in the band does not matter: $PPM_FPATH is on fpath from
+# (anfs/rails unaliases two). Order in the band does not matter: $_PPM_FPATH is on fpath from
 # 00-env, oh-my-zsh runs compinit itself (after putting its plugins on fpath), and .zshrc's
 # _zsh_compinit then sees it ran and does not run it again.
 

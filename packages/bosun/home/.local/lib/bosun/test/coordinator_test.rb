@@ -27,7 +27,7 @@ module Bosun
       File.delete(File.join(root, "space.yml"))
       refute_predicate Coordinator.new(root: root), :offered?
       write("space.yml", "")
-      File.delete(ENV.fetch("BOSUN_AGM"))
+      File.delete(ENV.fetch("_BOSUN_AGM"))
       refute_predicate Coordinator.new(root: root), :offered?
     end
 

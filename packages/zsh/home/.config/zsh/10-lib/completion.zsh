@@ -2,7 +2,7 @@
 #
 # What a framework set before (oh-my-zsh's lib/completion.zsh), kept: the menu, case-insensitive
 # and partial-word matching, the cache. compinit itself is _zsh_compinit, which .zshrc runs once,
-# after every snippet; $PPM_FPATH is on fpath from 00-env/zsh.zsh.
+# after every snippet; $_PPM_FPATH is on fpath from 00-env/zsh.zsh.
 
 zmodload -i zsh/complist
 

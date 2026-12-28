@@ -3,7 +3,7 @@
 #
 #   bats packages/ruby/tests/gem-local.bats
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 setup() {
   GL="$BATS_TEST_DIRNAME/../home/.local/bin/gem-local"
@@ -18,7 +18,7 @@ setup() {
   XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
   unset RUBY_LOCAL_GEMS_HOME RUBY_LOCAL_GEMS_CONFIG ANFS_DEBUG ANFS_JSON
   export HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
-  export ANFS_LOG=off ANFS_TABLE=tsv
+  export ANFS_LOG=off _ANFS_TABLE=tsv
   CONFIG="$XDG_CONFIG_HOME/ruby/local-gems"
   GEMS="$XDG_DATA_HOME/gems"
   mkdir -p "$HOME/repo/alpha" "$GEMS"
@@ -47,7 +47,7 @@ setup() {
 }
 
 @test "source create writes the path with ~, once" {
-  run env -u ANFS_TABLE "$GL" source create repo
+  run env -u _ANFS_TABLE "$GL" source create repo
   [ "$status" -eq 0 ]
   [ "$(cat "$CONFIG")" = "~/repo" ]
   [[ "${lines[1]}" =~ ^~/repo\ +create\ +done\ +"in ~/.config/ruby/local-gems"$ ]]
@@ -64,7 +64,7 @@ setup() {
   run "$GL" source list
   [ "${lines[0]}" = "~/repo"$'\t'"ok" ]
   [ "${lines[1]}" = "~/gone"$'\t'"missing" ]
-  run env -u ANFS_TABLE "$GL" source ls --json
+  run env -u _ANFS_TABLE "$GL" source ls --json
   [ "$output" = "[{\"path\":\"$HOME/repo\",\"status\":\"ok\"},{\"path\":\"$HOME/gone\",\"status\":\"missing\"}]" ]
   run "$GL" source ls --status=missing
   [ "$output" = "~/gone"$'\t'"missing" ]
@@ -114,7 +114,7 @@ setup() {
   run "$GL" list
   [ "$status" -eq 0 ]
   [[ "$output" == *"no gems linked"* ]]
-  run env -u ANFS_TABLE "$GL" list --json
+  run env -u _ANFS_TABLE "$GL" list --json
   [ "$output" = "[]" ]
 }
 

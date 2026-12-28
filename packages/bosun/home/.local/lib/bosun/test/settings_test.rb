@@ -20,53 +20,53 @@ module Bosun
 
     test "uses the defaults when nothing is set" do
       settings = load
-      assert_equal "claude-haiku-5-5", settings["BOSUN_MODEL"]
-      assert_equal 25, settings["BOSUN_MAX_STEPS"]
-      assert_equal 12, settings["BOSUN_PHASE_MAX_STEPS"]
-      assert_equal 300_000, settings["BOSUN_MAX_TOKENS"]
-      assert_equal 90_000, settings["BOSUN_COMPACT_AT"]
-      assert_equal 20_000, settings["BOSUN_MAX_RESULT"]
-      assert_equal 32_000, settings["BOSUN_MAX_OUTPUT"]
+      assert_equal "claude-haiku-5-5", settings["ANFS_BOSUN_MODEL"]
+      assert_equal 25, settings["ANFS_BOSUN_MAX_STEPS"]
+      assert_equal 12, settings["ANFS_BOSUN_PHASE_MAX_STEPS"]
+      assert_equal 300_000, settings["ANFS_BOSUN_MAX_TOKENS"]
+      assert_equal 90_000, settings["ANFS_BOSUN_COMPACT_AT"]
+      assert_equal 20_000, settings["ANFS_BOSUN_MAX_RESULT"]
+      assert_equal 32_000, settings["ANFS_BOSUN_MAX_OUTPUT"]
       refute settings["yolo"]
-      refute settings["BOSUN_LOG"]
+      refute settings["ANFS_BOSUN_LOG"]
       assert_nil settings["ANTHROPIC_BASE_URL"]
       assert_nil settings["toolset"]
-      assert_equal "default", sources(settings)["BOSUN_MODEL"]
+      assert_equal "default", sources(settings)["ANFS_BOSUN_MODEL"]
     end
 
     test "takes the command line over the environment, the environment over the files, the local file over bosun.env" do
-      config("bosun.local.env", "BOSUN_MAX_STEPS=7\n")
-      config("bosun.env", "BOSUN_MAX_STEPS=9\nBOSUN_COMPACT_AT=5000\nBOSUN_MODEL=from-file\nBOSUN_MAX_RESULT=4\n")
-      ENV["BOSUN_MODEL"] = "from-environment"
-      ENV["BOSUN_MAX_RESULT"] = "5"
-      settings = load("yolo" => true, "BOSUN_MAX_RESULT" => "6")
+      config("bosun.local.env", "ANFS_BOSUN_MAX_STEPS=7\n")
+      config("bosun.env", "ANFS_BOSUN_MAX_STEPS=9\nANFS_BOSUN_COMPACT_AT=5000\nANFS_BOSUN_MODEL=from-file\nANFS_BOSUN_MAX_RESULT=4\n")
+      ENV["ANFS_BOSUN_MODEL"] = "from-environment"
+      ENV["ANFS_BOSUN_MAX_RESULT"] = "5"
+      settings = load("yolo" => true, "ANFS_BOSUN_MAX_RESULT" => "6")
 
       assert_equal([7, 5000, "from-environment", 6],
-                   %w[BOSUN_MAX_STEPS BOSUN_COMPACT_AT BOSUN_MODEL BOSUN_MAX_RESULT].map { |n| settings[n] })
-      assert_equal({"BOSUN_MAX_STEPS" => "bosun.local.env", "BOSUN_COMPACT_AT" => "bosun.env",
-                    "BOSUN_MODEL" => "environment", "BOSUN_MAX_RESULT" => "command line", "yolo" => "command line"},
-                   sources(settings).slice("BOSUN_MAX_STEPS", "BOSUN_COMPACT_AT", "BOSUN_MODEL", "BOSUN_MAX_RESULT", "yolo"))
+                   %w[ANFS_BOSUN_MAX_STEPS ANFS_BOSUN_COMPACT_AT ANFS_BOSUN_MODEL ANFS_BOSUN_MAX_RESULT].map { |n| settings[n] })
+      assert_equal({"ANFS_BOSUN_MAX_STEPS" => "bosun.local.env", "ANFS_BOSUN_COMPACT_AT" => "bosun.env",
+                    "ANFS_BOSUN_MODEL" => "environment", "ANFS_BOSUN_MAX_RESULT" => "command line", "yolo" => "command line"},
+                   sources(settings).slice("ANFS_BOSUN_MAX_STEPS", "ANFS_BOSUN_COMPACT_AT", "ANFS_BOSUN_MODEL", "ANFS_BOSUN_MAX_RESULT", "yolo"))
     end
 
     test "reads quoted values, comments and blank lines, and expands ~, evaluating nothing" do
-      config("bosun.env", "# a comment\n\n#BOSUN_MAX_STEPS=3\nBOSUN_MODEL=\"quoted model\"\n" \
-                          "ANTHROPIC_BASE_URL='~/socket'\nBOSUN_LOG=on\nBOSUN_COMPACT_AT=$(echo 1)\n")
+      config("bosun.env", "# a comment\n\n#ANFS_BOSUN_MAX_STEPS=3\nANFS_BOSUN_MODEL=\"quoted model\"\n" \
+                          "ANTHROPIC_BASE_URL='~/socket'\nANFS_BOSUN_LOG=on\nANFS_BOSUN_COMPACT_AT=$(echo 1)\n")
       error = assert_raises(ArgumentError) { load }
-      assert_match(/BOSUN_COMPACT_AT must be a positive whole number/, error.message)
-      config("bosun.env", "BOSUN_MODEL=\"quoted model\"\nANTHROPIC_BASE_URL=~/socket\nBOSUN_LOG=on\n")
+      assert_match(/ANFS_BOSUN_COMPACT_AT must be a positive whole number/, error.message)
+      config("bosun.env", "ANFS_BOSUN_MODEL=\"quoted model\"\nANTHROPIC_BASE_URL=~/socket\nANFS_BOSUN_LOG=on\n")
       settings = load
-      assert_equal "quoted model", settings["BOSUN_MODEL"]
+      assert_equal "quoted model", settings["ANFS_BOSUN_MODEL"]
       assert_equal File.join(Dir.home, "socket"), settings["ANTHROPIC_BASE_URL"]
-      assert settings["BOSUN_LOG"]
-      assert_equal 25, settings["BOSUN_MAX_STEPS"]
+      assert settings["ANFS_BOSUN_LOG"]
+      assert_equal 25, settings["ANFS_BOSUN_MAX_STEPS"]
     end
 
     test "reads the files from XDG_CONFIG_HOME, or ~/.config" do
       ENV.delete("XDG_CONFIG_HOME")
       path = File.join(Dir.home, ".config/anfs/tools/bosun/bosun.env")
       FileUtils.mkdir_p(File.dirname(path))
-      File.write(path, "BOSUN_MAX_STEPS=4\n")
-      assert_equal 4, load["BOSUN_MAX_STEPS"]
+      File.write(path, "ANFS_BOSUN_MAX_STEPS=4\n")
+      assert_equal 4, load["ANFS_BOSUN_MAX_STEPS"]
     end
 
     test "warns about a key in a file and ignores it, and about unknown names and bad lines" do
@@ -87,29 +87,29 @@ module Bosun
     end
 
     test "rejects values of the wrong kind at load" do
-      ENV["BOSUN_MAX_STEPS"] = "lots"
+      ENV["ANFS_BOSUN_MAX_STEPS"] = "lots"
       error = assert_raises(ArgumentError) { load }
       assert_match(/positive whole number/, error.message)
     end
 
     test "set casts and records a session change" do
       settings = load
-      assert_equal 1000, settings.set("BOSUN_MAX_STEPS", "1_000")
+      assert_equal 1000, settings.set("ANFS_BOSUN_MAX_STEPS", "1_000")
       assert settings.set("yolo", "on")
-      assert_equal "session", sources(settings)["BOSUN_MAX_STEPS"]
+      assert_equal "session", sources(settings)["ANFS_BOSUN_MAX_STEPS"]
     end
 
     test "set restores a default" do
       settings = load
-      settings.set("BOSUN_MAX_STEPS", "3")
-      assert_equal 25, settings.set("BOSUN_MAX_STEPS", "default")
+      settings.set("ANFS_BOSUN_MAX_STEPS", "3")
+      assert_equal 25, settings.set("ANFS_BOSUN_MAX_STEPS", "default")
     end
 
     test "set rejects bad values, unknown names and read-only settings" do
       settings = load
-      {%w[BOSUN_MAX_STEPS 0] => /positive/, %w[yolo maybe] => /on or off/, %w[NOPE 1] => /unknown setting/,
+      {%w[ANFS_BOSUN_MAX_STEPS 0] => /positive/, %w[yolo maybe] => /on or off/, %w[NOPE 1] => /unknown setting/,
        ["root", "/"] => /can't be changed/, %w[ANTHROPIC_API_KEY x] => /can't be changed/,
-       ["BOSUN_MODEL", " "] => /give a value/}.each do |(name, value), message|
+       ["ANFS_BOSUN_MODEL", " "] => /give a value/}.each do |(name, value), message|
         assert_match message, assert_raises(ArgumentError) { settings.set(name, value) }.message
       end
     end

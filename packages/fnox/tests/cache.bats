@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # fnox's daemon cache, as the real fnox (mise's, 1.52) does it (secrets/03-values, section 4): what
-# vsm's cache settings (VSM_CACHE_TTL, an account's cache_ttl:) rely on, pinned so a fnox upgrade
+# vsm's cache settings (ANFS_VSM_CACHE_TTL, an account's cache_ttl:) rely on, pinned so a fnox upgrade
 # that changes it fails here.
 #
 # The real fnox under `env -i`: a temp HOME, every XDG_* and FNOX_CONFIG_DIR inside it, the daemon
@@ -116,12 +116,12 @@ calls() { wc -l < "$LOG" | tr -d ' '; }
   done
 }
 
-@test "the shipped config: the daemon idles out after 8h, vsm's VSM_CACHE_TTL default, and fnox takes it" {
+@test "the shipped config: the daemon idles out after 8h, vsm's ANFS_VSM_CACHE_TTL default, and fnox takes it" {
   local shipped="$PKG/home/.config/fnox/config.toml" vsm_env="$PKG/../vsm/home/.config/anfs/tools/vsm/vsm.env" idle ttl
   idle=$(yq -p toml -r '.daemon.idle_timeout' "$shipped")
   [ "$idle" = 8h ]
   # the pair: a value's lifetime (vsm's, on the provider) decides, not the daemon exiting first
-  ttl=$(sed -n 's/^#VSM_CACHE_TTL=//p' "$vsm_env")
+  ttl=$(sed -n 's/^#ANFS_VSM_CACHE_TTL=//p' "$vsm_env")
   [ "$ttl" = "$idle" ]
   [ "$(yq -p toml -r '.daemon.enabled' "$shipped")" = true ]
   # the real fnox, through its daemon, with the shipped config as the person has it

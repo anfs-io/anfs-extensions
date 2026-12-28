@@ -24,7 +24,7 @@ stub_omz() {
   cat > "$XDG_DATA_HOME/omz/oh-my-zsh.sh" <<Z
 print -r -- "sourced theme=\$ZSH_THEME plugins=\$plugins cache=\$ZSH_CACHE_DIR dump=\$ZSH_COMPDUMP" >> $OMZ_LOG
 zstyle -s ':omz:update' mode _m && print -r -- "update=\$_m" >> $OMZ_LOG
-(( \${fpath[(Ie)\$PPM_FPATH]} )) && print -r -- "ppm_fpath on fpath" >> $OMZ_LOG
+(( \${fpath[(Ie)\$_PPM_FPATH]} )) && print -r -- "ppm_fpath on fpath" >> $OMZ_LOG
 fpath=(\$ZSH/plugins/fake \$fpath)
 autoload -U compaudit compinit
 compinit -i -d "\$ZSH_COMPDUMP"
@@ -205,7 +205,7 @@ at() { git -C "$XDG_DATA_HOME/omz/$1" rev-parse HEAD; }
   [ -z "$output" ]
 }
 
-@test "install.sh: post_install removes the old completions directory, which would shadow \$PPM_FPATH" {
+@test "install.sh: post_install removes the old completions directory, which would shadow \$_PPM_FPATH" {
   install_env
   hook post_install
   mkdir -p "$XDG_DATA_HOME/omz/custom/completions"

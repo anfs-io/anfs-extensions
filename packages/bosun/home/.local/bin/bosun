@@ -27,12 +27,12 @@ APP="$(_self)"
 die() { printf 'bosun: %s\n' "$*" >&2; exit "${RC:-1}"; }
 show() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
 
-# The Ruby into RUBY: BOSUN_RUBY, else Homebrew's (opt/ruby), never the PATH's (mise's or the
+# The Ruby into RUBY: _BOSUN_RUBY, else Homebrew's (opt/ruby), never the PATH's (mise's or the
 # system's: another version's gems); 1 when there is none
 ruby_of() {
   local p
-  if [[ -n "${BOSUN_RUBY:-}" ]]; then RUBY="$BOSUN_RUBY"; [[ -x "$RUBY" ]]; return; fi
-  for p in ${BOSUN_BREW_PREFIXES:-/opt/homebrew /home/linuxbrew/.linuxbrew /usr/local}; do
+  if [[ -n "${_BOSUN_RUBY:-}" ]]; then RUBY="$_BOSUN_RUBY"; [[ -x "$RUBY" ]]; return; fi
+  for p in ${_BOSUN_BREW_PREFIXES:-/opt/homebrew /home/linuxbrew/.linuxbrew /usr/local}; do
     RUBY="$p/opt/ruby/bin/ruby"
     [[ -x "$RUBY" ]] && return 0
   done
@@ -42,14 +42,14 @@ ruby_of() {
 
 # The bundle's environment (exported): its own path, frozen to the lock, without the development
 # and test groups
-BUNDLE_DIR="${BOSUN_BUNDLE_PATH:-${XDG_DATA_HOME:-$HOME/.local/share}/anfs/tools/bosun/bundle}"
+BUNDLE_DIR="${_BOSUN_BUNDLE_PATH:-${XDG_DATA_HOME:-$HOME/.local/share}/anfs/tools/bosun/bundle}"
 bundle_env() {
   export BUNDLE_GEMFILE="$APP/Gemfile" BUNDLE_PATH="$BUNDLE_DIR" BUNDLE_APP_CONFIG="$BUNDLE_DIR/.bundle" \
     BUNDLE_FROZEN=true BUNDLE_WITHOUT="development:test"
 }
 
 need_ruby() {
-  ruby_of || RC=69 die "no Ruby: brew install ruby (ppm install -r anfs/bosun), or set BOSUN_RUBY"
+  ruby_of || RC=69 die "no Ruby: brew install ruby (ppm install -r anfs/bosun), or set _BOSUN_RUBY"
 }
 
 case "${1:-}" in

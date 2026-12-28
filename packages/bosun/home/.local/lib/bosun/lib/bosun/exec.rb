@@ -57,9 +57,9 @@ module Bosun
       ""
     end
 
-    # The command for agm or wsm: BOSUN_AGM / BOSUN_WSM, or the name, found on PATH.
-    def agm = command("BOSUN_AGM", "agm")
-    def wsm = command("BOSUN_WSM", "wsm")
+    # The command for agm or wsm: _BOSUN_AGM / _BOSUN_WSM, or the name, found on PATH.
+    def agm = command("_BOSUN_AGM", "agm")
+    def wsm = command("_BOSUN_WSM", "wsm")
 
     def command(variable, name)
       value = ENV.fetch(variable, "")

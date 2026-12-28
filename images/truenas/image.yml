@@ -16,5 +16,5 @@ iso:
 build: {cpus: 2, memory: 8192, disk: 32G}
 machine: {cpus: 2, memory: 8G, disk: 32G}
 # install: the ISO's boot, the API, ~75 s of install (node2); ssh: how long test.sh waits for the
-# web API of a boot of the build (pmm has no ssh in it: ANFS_TEST_TIMEOUT)
+# web API of a boot of the build (pmm has no ssh in it: _ANFS_TEST_TIMEOUT)
 timeouts: {install: 1800, ssh: 900}

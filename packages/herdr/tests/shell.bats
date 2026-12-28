@@ -21,8 +21,8 @@ need_zsh() { command -v zsh >/dev/null 2>&1 || skip "zsh is not installed"; }
 insh() {
   local sh="$1"; shift
   case "$sh" in
-    bash) "$HOOK_BASH" -c 'ANFS_SHELL=bash; complete() { echo "complete $*" >> "$STATE/complete"; }; source "$1"; eval "$2"' _ "$SNIPPET" "$1" ;;
-    zsh) zsh -fc 'ANFS_SHELL=zsh; compdef() { echo "compdef $*" >> "$STATE/complete"; }; source "$1"; eval "$2"' _ "$SNIPPET" "$1" ;;
+    bash) "$HOOK_BASH" -c 'ANFS_CLI_SHELL=bash; complete() { echo "complete $*" >> "$STATE/complete"; }; source "$1"; eval "$2"' _ "$SNIPPET" "$1" ;;
+    zsh) zsh -fc 'ANFS_CLI_SHELL=zsh; compdef() { echo "compdef $*" >> "$STATE/complete"; }; source "$1"; eval "$2"' _ "$SNIPPET" "$1" ;;
   esac
 }
 
@@ -63,8 +63,8 @@ insh() {
   done
 }
 
-@test "hca -- ends the options; HCA_SHELL picks the shell" {
-  HCA_SHELL=/usr/bin/fish run insh bash 'hca --bg -- -weird'
+@test "hca -- ends the options; _HCA_SHELL picks the shell" {
+  _HCA_SHELL=/usr/bin/fish run insh bash 'hca --bg -- -weird'
   [ "$output" = $'[run]\n[--bg]\n[--]\n[/usr/bin/fish]\n[-lic]\n[\'-weird\']' ]
 }
 

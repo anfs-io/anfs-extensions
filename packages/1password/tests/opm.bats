@@ -6,7 +6,7 @@
 # its last line (bash's errexit ignores a negated command); a call to not fails it anywhere.
 not() { ! "$@"; }
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 setup() {
   PROV="$BATS_TEST_DIRNAME/../home/.local/bin/opm"
@@ -20,14 +20,14 @@ setup() {
   export HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
   export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
-  unset OPM_CONFIG_HOME OPM_DATA_HOME OPM_STATE_HOME OPM_CACHE_HOME OPM_TAG
+  unset ANFS_OPM_CONFIG_HOME ANFS_OPM_DATA_HOME ANFS_OPM_STATE_HOME ANFS_OPM_CACHE_HOME ANFS_OPM_TAG
   STUB="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$STUB"
   export OPLOG="$BATS_TEST_TMPDIR"
   : > "$OPLOG/argv.log"
   : > "$OPLOG/stdin.log"
-  export OPM_SA_CREDENTIALS_VAULT=Private
-  export OPM_SHARED_VAULT=shared
+  export ANFS_OPM_SA_CREDENTIALS_VAULT=Private
+  export ANFS_OPM_SHARED_VAULT=shared
   export ANFS_LOG=off   # no log file from tests (lib/anfs/log.sh)
   # EXISTING lists what the fake account already has, so idempotence is testable.
   : > "$OPLOG/existing"
@@ -101,7 +101,7 @@ EOF
   grep -qx 'op service-account create lgat-sa --vault lgat:read_items --vault shared:read_items --format json' "$OPLOG/argv.log"
 }
 
-@test "--shared overrides OPM_SHARED_VAULT" {
+@test "--shared overrides ANFS_OPM_SHARED_VAULT" {
   run "$PROV" create lgat --shared ops --yes
   grep -q -- '--vault ops:read_items' "$OPLOG/argv.log"
 }
@@ -370,23 +370,23 @@ EOF
   [[ "$output" == *"legacy"* ]]     # scope recovered from the title
 }
 
-@test "OPM_TAG overrides the marker tag" {
-  OPM_TAG=mytag run "$PROV" create lgat --yes
+@test "ANFS_OPM_TAG overrides the marker tag" {
+  ANFS_OPM_TAG=mytag run "$PROV" create lgat --yes
   grep -q '"mytag"' "$OPLOG/stdin.log"
 }
 
 # --- settings (~/.config/anfs/tools/opm/opm.env, opm.local.env) -------------------------
 
 @test "opm.local.env sets the defaults; the environment wins; the old OP_* names are not read" {
-  unset OPM_SHARED_VAULT OPM_SA_CREDENTIALS_VAULT
+  unset ANFS_OPM_SHARED_VAULT ANFS_OPM_SA_CREDENTIALS_VAULT
   mkdir -p "$XDG_CONFIG_HOME/anfs/tools/opm"
-  printf 'OPM_SHARED_VAULT=common\nOPM_SA_CREDENTIALS_VAULT=Tokens\n' > "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
+  printf 'ANFS_OPM_SHARED_VAULT=common\nANFS_OPM_SA_CREDENTIALS_VAULT=Tokens\n' > "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
   run "$PROV" create lgat --yes
   [ "$status" -eq 0 ]
   grep -q -- '--vault common:read_items' "$OPLOG/argv.log"
   grep -q -- 'item create .*--vault Tokens' "$OPLOG/argv.log"
   : > "$OPLOG/argv.log"
-  OPM_SHARED_VAULT=fromenv run "$PROV" create lgat --yes
+  ANFS_OPM_SHARED_VAULT=fromenv run "$PROV" create lgat --yes
   grep -q -- '--vault fromenv:read_items' "$OPLOG/argv.log"
   : > "$OPLOG/argv.log"
   rm "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
@@ -395,9 +395,9 @@ EOF
   not grep -q 'old' "$OPLOG/argv.log"
 }
 
-@test "OPM_TAG from opm.local.env names the tag; OP_PROVISION_TAG and OPM_PROVISION_TAG are not read" {
+@test "ANFS_OPM_TAG from opm.local.env names the tag; OP_PROVISION_TAG and OPM_PROVISION_TAG are not read" {
   mkdir -p "$XDG_CONFIG_HOME/anfs/tools/opm"
-  printf 'OPM_TAG=fromfile\n' > "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
+  printf 'ANFS_OPM_TAG=fromfile\n' > "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
   run "$PROV" create lgat --yes
   grep -q '"fromfile"' "$OPLOG/stdin.log"
   : > "$OPLOG/stdin.log"
@@ -413,10 +413,10 @@ EOF
   cp "$BATS_TEST_DIRNAME/../home/.config/anfs/tools/opm/opm.env" "$XDG_CONFIG_HOME/anfs/tools/opm/"
   run "$PROV" config list
   [ "$status" -eq 0 ]
-  [[ "$output" == *"OPM_TAG"$'\t'"op-provision"$'\t'"default"* ]]
-  run "$PROV" config set OPM_TAG=x-tag
+  [[ "$output" == *"ANFS_OPM_TAG"$'\t'"op-provision"$'\t'"default"* ]]
+  run "$PROV" config set ANFS_OPM_TAG=x-tag
   [ "$status" -eq 0 ]
-  grep -qx "OPM_TAG=x-tag" "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
-  run "$PROV" config show OPM_TAG
+  grep -qx "ANFS_OPM_TAG=x-tag" "$XDG_CONFIG_HOME/anfs/tools/opm/opm.local.env"
+  run "$PROV" config show ANFS_OPM_TAG
   [ "$output" = "x-tag" ]
 }

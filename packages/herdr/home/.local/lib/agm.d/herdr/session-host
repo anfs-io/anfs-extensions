@@ -14,8 +14,8 @@
 # the terminal's name; the labels agm gives (org, space, harness, model) are the terminal's
 # labels, which carry the meaning. agm's terminals are those with an org label: every lookup is by
 # name among them, so a terminal of yours of the same name is never taken for agm's.
-# The core: HC_SESSION=anfs, one for everything agm runs (AGM_HC_SESSION overrides it, for tests);
-# the calling terminal's own core (HC_TERMINAL_SOCKET, inside an hc terminal) is never used, so a
+# The core: _HC_SESSION=anfs, one for everything agm runs (_AGM_HC_SESSION overrides it, for tests);
+# the calling terminal's own core (_HC_TERMINAL_SOCKET, inside an hc terminal) is never used, so a
 # template run in another session still starts its terminal in anfs. Every terminal is started
 # with outlive_parent: it never ends with whatever started it.
 # list [--label K=V]...: agm's live terminals carrying those labels (terminal.list's filter, as
@@ -30,7 +30,7 @@
 # Environment: FILE's KEY=value lines are the program's whole environment. terminal.run's env sets
 # them over the core's (which is the login shell's), and a fixed sh wrapper unsets every other
 # variable but the terminal's identity (TERM, TERM_PROGRAM*, COLORTERM, HC_*) before exec.
-# Either way the program gets AGM_SESSION_NAME, its name. Without --env-file the program has the core's environment (the login shell's): an ad-hoc session.
+# Either way the program gets ANFS_AGM_SESSION_NAME, its name. Without --env-file the program has the core's environment (the login shell's): an ad-hoc session.
 # Restart: without --keep the terminal is finished after the core stops (hc server stop, a
 # reboot): status exited. With --keep it comes back as a shell in its folder. A core restart or
 # update keeps it running either way.
@@ -38,7 +38,7 @@
 set -euo pipefail
 
 HC="${HC:-hc}"
-SESSION="${AGM_HC_SESSION:-anfs}"
+SESSION="${_AGM_HC_SESSION:-anfs}"
 GENERATION=1   # herdr-core's protocol generation this adapter speaks (hello)
 
 die() { printf 'herdr session-host: %s\n' "$*" >&2; exit "${RC:-1}"; }
@@ -46,12 +46,12 @@ die() { printf 'herdr session-host: %s\n' "$*" >&2; exit "${RC:-1}"; }
 command -v "$HC" >/dev/null 2>&1 || RC=69 die "hc (herdr-core) is not on PATH: ppm install anfs/herdr"
 
 # hc on agm's core, never the calling terminal's
-# (AGM_HC_SOCKET: that core's socket, for a core at a path of its own: tests, a scratch core)
+# (_AGM_HC_SOCKET: that core's socket, for a core at a path of its own: tests, a scratch core)
 hcx() {
-  if [[ -n "${AGM_HC_SOCKET:-}" ]]; then
-    env -u HC_TERMINAL_SOCKET -u HC_TERMINAL_ID -u HC_SCOPE HC_SESSION="$SESSION" HC_SOCKET="$AGM_HC_SOCKET" "$HC" "$@"
+  if [[ -n "${_AGM_HC_SOCKET:-}" ]]; then
+    env -u _HC_TERMINAL_SOCKET -u _HC_TERMINAL_ID -u _HC_SCOPE _HC_SESSION="$SESSION" _HC_SOCKET="$_AGM_HC_SOCKET" "$HC" "$@"
   else
-    env -u HC_TERMINAL_SOCKET -u HC_TERMINAL_ID -u HC_SCOPE HC_SESSION="$SESSION" "$HC" "$@"
+    env -u _HC_TERMINAL_SOCKET -u _HC_TERMINAL_ID -u _HC_SCOPE _HC_SESSION="$SESSION" "$HC" "$@"
   fi
 }
 
@@ -139,16 +139,16 @@ cmd_start() {
   params=$(N="$name" C="${cwd:-$PWD}" L="$labels" K="$keep" \
     yq -n -o json -I0 '.name = strenv(N) | .cwd = strenv(C) | .labels = (strenv(L) | from_json) |
       .keep = (strenv(K) == "true") | .outlive_parent = true | .argv = []')
-  # the program knows its session's name (agm session send's sender): AGM_SESSION_NAME
-  envj=$(N="$name" yq -n -o json -I0 '{"AGM_SESSION_NAME": strenv(N)}')
-  keys=" AGM_SESSION_NAME"
+  # the program knows its session's name (agm session send's sender): ANFS_AGM_SESSION_NAME
+  envj=$(N="$name" yq -n -o json -I0 '{"ANFS_AGM_SESSION_NAME": strenv(N)}')
+  keys=" ANFS_AGM_SESSION_NAME"
   if [[ -n "$envf" ]]; then
     # the environment: the file's lines, never the terminal's identity (hc sets those)
     [[ -r "$envf" ]] || die "start: $envf is not readable"
     while IFS= read -r line || [[ -n "$line" ]]; do
       [[ "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)=(.*)$ ]] || continue
       k="${BASH_REMATCH[1]}" v="${BASH_REMATCH[2]}"
-      case "$k" in TERM | TERM_PROGRAM | TERM_PROGRAM_VERSION | COLORTERM | HC_* | AGM_SESSION_NAME) continue ;; esac
+      case "$k" in TERM | TERM_PROGRAM | TERM_PROGRAM_VERSION | COLORTERM | HC_* | ANFS_AGM_SESSION_NAME) continue ;; esac
       envj=$(K="$k" V="$v" yq -o json -I0 '.[strenv(K)] = strenv(V)' <<< "$envj")
       keys+=" $k"
     done < "$envf"
@@ -168,7 +168,7 @@ cmd_start() {
   rpc terminal.run "$params" || die "start: $RPC_ERR"
   t="$REPLY"
   addr=$(field .address "$t")
-  [[ "$(field .state "$t")" == live ]] || die "start: $name ended at once (HC_SESSION=$SESSION hc read $addr)"
+  [[ "$(field .state "$t")" == live ]] || die "start: $name ended at once (_HC_SESSION=$SESSION hc read $addr)"
   printf '%s\n' "$addr"
 }
 
@@ -311,7 +311,7 @@ cmd_wait() {
 # other command start a stopped core). The core writes its socket's path into core.lock as it
 # starts and removes the socket as it stops
 core_live() {
-  local sock="${AGM_HC_SOCKET:-}" lock="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-core/$SESSION/core.lock"
+  local sock="${_AGM_HC_SOCKET:-}" lock="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-core/$SESSION/core.lock"
   # core.lock has no newline at its end: read fails at EOF, the path read all the same
   [[ -n "$sock" || ! -f "$lock" ]] || IFS= read -r sock < "$lock" || true
   [[ -S "$sock" ]]
@@ -329,8 +329,8 @@ cmd_watch() {
     esac
   done
   # a watch never starts the core (anfsd keeps one running: hc server stop must stay stopped); it
-  # waits for it, every AGM_HC_POLL seconds (2), and ends with it
-  until core_live; do sleep "${AGM_HC_POLL:-2}"; done
+  # waits for it, every _AGM_HC_POLL seconds (2), and ends with it
+  until core_live; do sleep "${_AGM_HC_POLL:-2}"; done
   declare -A NAME=() DIR=() LAST=()
   coproc HCC { hcx connect 2>/dev/null; }
   trap 'kill "$HCC_PID" 2>/dev/null || true' EXIT

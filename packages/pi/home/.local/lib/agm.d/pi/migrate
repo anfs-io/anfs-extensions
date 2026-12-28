@@ -5,7 +5,7 @@
 # moved place (each session file's first line, its cwd) is renamed to the new path's key; into a
 # folder there already, merged (a name both have: the moved one kept beside, .from-<old key>).
 #
-#   migrate [-n] [--check]      ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
+#   migrate [-n] [--check]      _ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
 #
 # --check: 0 (pi runs as node: its sessions cannot be told apart; close them first). Declared in
 # package.yml (meta: migrate, order 91). A second run finds nothing to move.
@@ -24,22 +24,22 @@ source "$_anfs_lib/bash.sh"
 # shellcheck source=/dev/null
 source "$_anfs_lib/paths.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/log.sh"
+source "$_ANFS_LIB_DIR/log.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/migrate.sh"
+source "$_ANFS_LIB_DIR/migrate.sh"
 
 CHECK=false
 for a in "$@"; do
   case "$a" in
-    -n|--dry-run) export ANFS_MIGRATE_DRY=true ;;
+    -n|--dry-run) export _ANFS_MIGRATE_DRY=true ;;
     --check) CHECK=true ;;
     *) echo "${0##*/}: usage: migrate [-n] [--check]" >&2; exit 64 ;;
   esac
 done
-: "${ANFS_MIGRATE_DRY:=false}"
+: "${_ANFS_MIGRATE_DRY:=false}"
 
 $CHECK && exit 0
-[[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || exit 0
+[[ -n "${_ANFS_MIGRATE_MAP:-}" && -s "$_ANFS_MIGRATE_MAP" ]] || exit 0
 S="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/sessions"
 [[ -d "$S" ]] || exit 0
 command -v jq >/dev/null 2>&1 || { echo "pi migrate: jq is not installed" >&2; exit 69; }

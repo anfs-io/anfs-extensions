@@ -10,7 +10,7 @@ setup() {
 }
 
 hook() {
-  PPM_CURRENT_PACKAGE=anfs/obsidian bash -c '
+  _PPM_CURRENT_PACKAGE=anfs/obsidian bash -c '
     user_message() { local a m=""; for a in "$@"; do m="$m${a#"${a%%[![:space:]]*}"}"; done; echo "msg: $m"; }
     anfs_callback_register() { echo "register: $*"; }
     anfs_callback_unregister() { echo "unregister: $*"; }

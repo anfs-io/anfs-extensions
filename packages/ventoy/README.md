@@ -19,7 +19,7 @@ ventoy cp disk: store:                # the other way: the disk's ISOs into the 
 
 Two places hold ISOs, and the commands name them `disk:` and `store:`:
 
-- **the store** (`~/.cache/anfs/isos`, `ANFS_ISO_HOME`): the files every tool downloads, once,
+- **the store** (`~/.cache/anfs/isos`, `ANFS_CACHE_ISOS_HOME`): the files every tool downloads, once,
   each with its checked sha256 beside it. pmm boots machines from the same files.
 - **the disk**: the Ventoy disk's data partition. What is on it is what `cp` put there and `rm`
   has not taken off; there is no list of what should be on it besides the disk itself.
@@ -36,16 +36,16 @@ to a disk that is already prepared.
 
 ## The disk
 
-No command needs to be told which disk: it is `VENTOY_DISK` when that is set, else the one USB
+No command needs to be told which disk: it is `ANFS_VENTOY_DISK` when that is set, else the one USB
 disk with Ventoy on it. Ventoy2Disk.sh always labels its second partition `VTOYEFI`, and that is
 how a Ventoy disk is told from another (`ventoy disk list`, the VENTOY column). With more than one
-plugged in, `VENTOY_DISK` chooses (`ventoy config set VENTOY_DISK=...`, or `VENTOY_DISK=/dev/sdc
+plugged in, `ANFS_VENTOY_DISK` chooses (`ventoy config set ANFS_VENTOY_DISK=...`, or `ANFS_VENTOY_DISK=/dev/sdc
 ventoy ls disk:` for one command). `ventoy disk status` says which disk it is and where it is mounted;
 `ventoy disk path` prints it.
 
 A data partition that is mounted already (a desktop's automount, as on a Raspberry Pi, or
 `/Volumes/Ventoy` on macOS) is used where it is, and left mounted. One that is not is mounted for
-the command and unmounted again (Linux). A disk image can't be found: name it in `VENTOY_DISK`.
+the command and unmounted again (Linux). A disk image can't be found: name it in `ANFS_VENTOY_DISK`.
 
 ## Ventoy on the disk: disk install
 
@@ -67,7 +67,7 @@ Either way it records what it installed on the disk's data partition, `ventoy/an
 and `ventoy cp ... disk:` asks first when the disk's Ventoy is older than the pin (in a terminal;
 otherwise it says so). A disk installd elsewhere has no record until `disk install` reads its
 version and writes one. A bump of the pin is the new version and its sum in `pins.yml`, then
-`ventoy disk install` on each disk. `VENTOY_HOME` names a release of your own instead.
+`ventoy disk install` on each disk. `ANFS_VENTOY_DIR` names a release of your own instead.
 
 ```
 $ ventoy disk status
@@ -79,7 +79,7 @@ Ventoy:   1.1.17 (prepared 2026-11-19); 1.1.18 is pinned here: ventoy disk insta
 
 ISOs are named in one catalog and kept in one store, shared with pmm: `isos/isos.yml` in each
 anfs source (stack ships one), `~/.config/anfs/isos.yml` for your own entries, and the files in
-`~/.cache/anfs/isos` (`ANFS_ISO_HOME`). Their command is `iso`, anfs/iso's (`lib/anfs/iso.sh`,
+`~/.cache/anfs/isos` (`ANFS_CACHE_ISOS_HOME`). Their command is `iso`, anfs/iso's (`lib/anfs/iso.sh`,
 whose functions ventoy and pmm call):
 
 ```bash
@@ -110,14 +110,14 @@ entries, or when there are no entries at all, since every file would then look u
 Most entries are products: they say where the publisher lists its releases (`find:`) and how a
 release's file and URLs are made, so a new release needs no edit, only `iso catalog pull`. A
 release is `<id>@<version>`; the id alone is the newest found. The ISOs go on a PC's disk, so an
-id means its amd64 release here whatever this machine is (`VENTOY_ARCH`, default amd64; an arm64
-ISO is `VENTOY_ARCH=arm64`).
+id means its amd64 release here whatever this machine is (`ANFS_VENTOY_ARCH`, default amd64; an arm64
+ISO is `ANFS_VENTOY_ARCH=arm64`).
 
 ## Settings
 
-`VENTOY_DISK`, `VENTOY_IMAGE_SIZE`, `VENTOY_ARCH`, `VENTOY_HOME` and `VENTOY_REMOUNT_WAIT` are
+`ANFS_VENTOY_DISK`, `ANFS_VENTOY_IMAGE_SIZE`, `ANFS_VENTOY_ARCH`, `ANFS_VENTOY_DIR` and `ANFS_VENTOY_REMOUNT_WAIT` are
 documented in `~/.config/anfs/tools/ventoy/ventoy.env`; this machine's go in `ventoy.local.env` beside it
-(`ventoy config set VENTOY_DISK=/dev/disk/by-id/...`; `ventoy config ls` shows them all and where
+(`ventoy config set ANFS_VENTOY_DISK=/dev/disk/by-id/...`; `ventoy config ls` shows them all and where
 each is from).
 
 ## Copying and removing: places
@@ -127,7 +127,7 @@ each is from).
 - `disk:<glob>`: on the disk, matched against the paths `ventoy ls` shows; `disk:` alone is
   every ISO (for `cp`; `rm` wants `'disk:*'` said).
 - `store:<id|glob>`: in the store. An id is the catalog's: its newest release in the store for
-  `VENTOY_ARCH` (an older one when that is all there is; `store:alpine@3.24.1` a given one), which
+  `ANFS_VENTOY_ARCH` (an older one when that is all there is; `store:alpine@3.24.1` a given one), which
   has to be there already: nothing downloads but `iso pull <id>`. A glob matches the
   store's file names and ids, `'store:deb*'`. Quote a glob, or the shell expands it.
 
@@ -200,6 +200,6 @@ boots a pmm machine: `pmm up <machine> --media "$(ventoy disk path)"`.
 ANFS_TEST_LIB=<core checkout>/distro/lib/anfs bats packages/ventoy/tests </dev/null
 ```
 
-Offline, under a temp HOME: the disk is a directory (`VENTOY_DISK`) or a stubbed `lsblk`, the
+Offline, under a temp HOME: the disk is a directory (`ANFS_VENTOY_DISK`) or a stubbed `lsblk`, the
 store is the temp HOME's, `curl` and Ventoy2Disk.sh are stubs. Without `ANFS_TEST_LIB` the
 installed anfs's library is used.

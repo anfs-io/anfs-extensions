@@ -88,11 +88,11 @@ Code to it.
 
 `PENPOT_SECRET_KEY` (every session, invitation and exporter key derives from it) is made on first
 use by `./secret-key`, which `.env.schema` runs (`exec('./secret-key')`): 512 random bits in
-`$PCM_VOLUMES_HOME/penpot/secret-key`, mode 0600, never in git or a log. Any pcm command that
+`$ANFS_PCM_VOLUMES_DIR/penpot/secret-key`, mode 0600, never in git or a log. Any pcm command that
 resolves the schema (`installation validate` too; `pcm validate` runs nothing) makes it if it is missing. It survives `pcm down`; `pcm remove`
 deletes it with the data. Moving an install: copy the file, or set the key through fnox.
 
-The database password is the shared postgres's (`PCM_POSTGRES_PASSWORD`, from its bind).
+The database password is the shared postgres's (`ANFS_PCM_POSTGRES_PASSWORD`, from its bind).
 
 ## Memory
 
@@ -115,7 +115,7 @@ penpot`. A file can also be exported from Penpot (`.penpot`, a ZIP of JSON).
 
 ## Things to know
 
-- **Valkey's host**: the backend and exporter use `PCM_VALKEY_URL`, whose host is `valkey`, the
+- **Valkey's host**: the backend and exporter use `ANFS_PCM_VALKEY_URL`, whose host is `valkey`, the
   service's name on the shared network (the container name has underscores, which the JVM's URI
   parser rejects; anfs-0hny). `pcm up penpot` binds again, so a Penpot started before that
   change takes the new host on its next `up`.

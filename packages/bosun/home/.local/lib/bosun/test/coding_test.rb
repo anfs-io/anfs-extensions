@@ -164,9 +164,9 @@ module Bosun
     end
 
     test "bash commands carry the session's environment" do
-      ENV["BOSUN_SESSION_ID"] = "1234abcd-session"
+      ENV["_BOSUN_SESSION_ID"] = "1234abcd-session"
       ENV["AGM_AGENT"] = "bosun"
-      assert_includes call_tool("bash", command: "echo $AGM_AGENT $BOSUN_SESSION_ID"), "bosun 1234abcd-session"
+      assert_includes call_tool("bash", command: "echo $AGM_AGENT $_BOSUN_SESSION_ID"), "bosun 1234abcd-session"
     end
 
     test "marks write_file, edit_file, delete_file and bash destructive" do

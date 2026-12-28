@@ -35,22 +35,22 @@ fi
 source "$_anfs_lib/bash.sh"
 # shellcheck source=/dev/null
 source "$_anfs_lib/paths.sh"
-if [[ ! -f "$ANFS_LIB_DIR/table.sh" ]]; then
-  echo "vsm: $ANFS_LIB_DIR is out of date: upgrade anfs, or set ANFS_LIB" >&2
+if [[ ! -f "$_ANFS_LIB_DIR/table.sh" ]]; then
+  echo "vsm: $_ANFS_LIB_DIR is out of date: upgrade anfs, or set ANFS_LIB" >&2
   exit 69
 fi
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/log.sh"
+source "$_ANFS_LIB_DIR/log.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/cli.sh"
+source "$_ANFS_LIB_DIR/cli.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/table.sh"
+source "$_ANFS_LIB_DIR/table.sh"
 # The config group (lib/anfs/config.sh), when core has it
 # shellcheck source=/dev/null
-if [[ -f "$ANFS_LIB_DIR/config.sh" ]]; then source "$ANFS_LIB_DIR/config.sh"; fi
+if [[ -f "$_ANFS_LIB_DIR/config.sh" ]]; then source "$_ANFS_LIB_DIR/config.sh"; fi
 
 # The cache settings the environment gives (they win over a `vsm config set`; anfs_config_changed)
-_VSM_ENV_TTL="${VSM_CACHE_TTL+t}${VSM_MAX_CACHE_TTL+m}"
+_VSM_ENV_TTL="${ANFS_VSM_CACHE_TTL+t}${ANFS_VSM_MAX_CACHE_TTL+m}"
 anfs_tool_paths vsm
 VSM_LIB_DIR=$(anfs_lib_dir vsm)
 for _vsm_lib in plugin files source backend refs secrets; do
@@ -62,12 +62,12 @@ for _vsm_lib in plugin files source backend refs secrets; do
   source "$VSM_LIB_DIR/$_vsm_lib.sh"
 done
 unset _vsm_lib
-: "${VSM_ACCOUNT:=}"
-: "${VSM_SOURCE:=}"
+: "${ANFS_VSM_ACCOUNT:=}"
+: "${ANFS_VSM_SOURCE:=}"
 # fnox's cache lifetimes for every account's provider (an account's own in accounts.yml wins); a
 # set but empty one is none, like `none`
-: "${VSM_CACHE_TTL=8h}"
-: "${VSM_MAX_CACHE_TTL=}"
+: "${ANFS_VSM_CACHE_TTL=8h}"
+: "${ANFS_VSM_MAX_CACHE_TTL=}"
 
 CLI_TOOL=vsm
 CLI_DESCRIPTION="vaults and secrets for fnox, on any backend, a plugin per backend"
@@ -90,7 +90,7 @@ when there are several. Whether an account can have remote identities (remote:)
 comes from the backend, not from you.
 The first time, it creates your source's packages/vsm/ (package.yml,
 accounts.yml, vaults.yml) and says to ppm install it (-y runs it). The source is
---source, else VSM_SOURCE, else the one anfs source list marks as yours.
+--source, else ANFS_VSM_SOURCE, else the one anfs source list marks as yours.
 Run again, it offers only new accounts and keeps the others. An account you
 decline is recorded (accounts.yml's ignore:) and not offered again; --all offers
 those too. Every time, it writes fnox's providers,
@@ -107,7 +107,7 @@ cli_cmd "account list" "The accounts: their type, address, and whether signed in
 STATUS is signed in (the backend sees it), not signed in, no plugin (no package
 ships one for its type) or unreachable (the plugin could not list its accounts).
 REMOTE: it can have remote identities (service accounts). DEFAULT: the account a
-command works on when none is named (--account, VSM_ACCOUNT)." \
+command works on when none is named (--account, ANFS_VSM_ACCOUNT)." \
   --table "ACCOUNT:account STATUS:status TYPE:type URL:url REMOTE:remote DEFAULT:default :id"
 cli_group vault "The places secrets live (vaults.yml)"
 cli_cmd "vault list" "The vaults vaults.yml declares, and their state in the backend
@@ -131,7 +131,7 @@ vault is read by your remote identity: the account must be remote: true, or vsm
 says why and stops (-f adds it anyway)." \
   --opt "--purpose PURPOSE: dev or ops" \
   --opt "--kind KIND: user (spaces come later)" \
-  --opt "--account ACCOUNT: The account (default: VSM_ACCOUNT, the only one, the default)" \
+  --opt "--account ACCOUNT: The account (default: ANFS_VSM_ACCOUNT, the only one, the default)" \
   --opt "-f --force: Add it to an account that cannot have remote identities" \
   "${_vsm_act[@]}" "${_vsm_src[@]}" --arg "vault" --changes --example "vsm vault create dev --purpose dev"
 cli_cmd "vault import" "Record a vault's own keys from the backend in vaults.yml
@@ -249,14 +249,14 @@ cli_standard
 anfs_config_changed() {
   local name file reload=false
   for name in "$@"; do
-    case "$name" in VSM_CACHE_TTL|VSM_MAX_CACHE_TTL) reload=true ;; *) continue ;; esac
+    case "$name" in ANFS_VSM_CACHE_TTL|ANFS_VSM_MAX_CACHE_TTL) reload=true ;; *) continue ;; esac
     # What the files or the default gave is stale now; the environment's still wins
-    case "$name:$_VSM_ENV_TTL" in VSM_CACHE_TTL:*t*|VSM_MAX_CACHE_TTL:*m*) ;; *) unset "$name" ;; esac
+    case "$name:$_VSM_ENV_TTL" in ANFS_VSM_CACHE_TTL:*t*|ANFS_VSM_MAX_CACHE_TTL:*m*) ;; *) unset "$name" ;; esac
   done
   $reload || return 0
   anfs_load_conf vsm
-  : "${VSM_CACHE_TTL=8h}" "${VSM_MAX_CACHE_TTL=}"
-  [[ -e "$VSM_CONFIG_HOME/accounts.yml" ]] || return 0
+  : "${ANFS_VSM_CACHE_TTL=8h}" "${ANFS_VSM_MAX_CACHE_TTL=}"
+  [[ -e "$ANFS_VSM_CONFIG_HOME/accounts.yml" ]] || return 0
   vsm_plugins_load
   vsm_accounts_read
   vsm_providers_file; file=$REPLY
@@ -286,8 +286,8 @@ _vsm_names_in() {
     [[ "$line" =~ ^[[:space:]]*-?[[:space:]]*name:[[:space:]]*[\"\']?([^\"\'#]*[^\"\'#[:space:]]) ]] && printf '%s\n' "${BASH_REMATCH[1]}"
   done < "$1"
 }
-complete_account() { _vsm_names_in "$VSM_CONFIG_HOME/accounts.yml"; }
-complete_vault() { _vsm_names_in "$VSM_CONFIG_HOME/vaults.yml"; }
+complete_account() { _vsm_names_in "$ANFS_VSM_CONFIG_HOME/accounts.yml"; }
+complete_vault() { _vsm_names_in "$ANFS_VSM_CONFIG_HOME/vaults.yml"; }
 complete_purpose() { printf '%s\n' $VSM_PURPOSES; }
 complete_kind() { printf 'user\n'; }
 complete_cmd() {
@@ -303,8 +303,8 @@ complete_source() {
 
 # --- Helpers --------------------------------------------------------------------------------------
 
-# True when someone can answer: stdin is a terminal (ANFS_TEST_TERMINAL=1: a test's piped answers)
-_vsm_terminal() { [[ -t 0 || "${ANFS_TEST_TERMINAL:-}" == 1 ]]; }
+# True when someone can answer: stdin is a terminal (_ANFS_TEST_TERMINAL=1: a test's piped answers)
+_vsm_terminal() { [[ -t 0 || "${_ANFS_TEST_TERMINAL:-}" == 1 ]]; }
 
 _vsm_dry() { ${CLI_OPT[dry-run]:-false}; }
 
@@ -326,17 +326,17 @@ _vsm_plan() {
 }
 _vsm_done() { anfs_change "$2" "$1" done "${3:-}"; }
 
-# The account a command works on, into REPLY (its index): --account, else VSM_ACCOUNT, else the
+# The account a command works on, into REPLY (its index): --account, else ANFS_VSM_ACCOUNT, else the
 # only one, else the default
 _vsm_pick_account() {
-  local want="${1:-$VSM_ACCOUNT}"
+  local want="${1:-$ANFS_VSM_ACCOUNT}"
   (( ${#VSM_A_NAME[@]} )) || anfs_fail 1 "no accounts yet: vsm setup"
   if [[ -n "$want" ]]; then
     vsm_account_index "$want" || anfs_fail_next 1 "vsm account ls" "no account $want in accounts.yml"
     return 0
   fi
   vsm_account_implicit ||
-    cli_usage_err "which account? pass --account (or set VSM_ACCOUNT), one of: ${VSM_A_NAME[*]}"
+    cli_usage_err "which account? pass --account (or set ANFS_VSM_ACCOUNT), one of: ${VSM_A_NAME[*]}"
 }
 
 # The vault named <name> in vaults.yml, of <account> when given, into REPLY (its index). 1: none;
@@ -401,12 +401,12 @@ cmd_setup() {
   vsm_plugins_load
   vsm_source "${CLI_OPT[source]:-}"
   # What setup writes is the source's file, linked or not yet
-  VSM_CONFIG_HOME_SAVED=$VSM_CONFIG_HOME
+  VSM_CONFIG_HOME_SAVED=$ANFS_VSM_CONFIG_HOME
   local afile="$VSM_SRC_FILES/accounts.yml" vfile="$VSM_SRC_FILES/vaults.yml" first=false
   [[ -f "$afile" ]] || first=true
-  VSM_CONFIG_HOME=$VSM_SRC_FILES
+  ANFS_VSM_CONFIG_HOME=$VSM_SRC_FILES
   vsm_accounts_read
-  VSM_CONFIG_HOME=$VSM_CONFIG_HOME_SAVED
+  ANFS_VSM_CONFIG_HOME=$VSM_CONFIG_HOME_SAVED
 
   # The accounts the backends see that accounts.yml has not
   local type id url email remote j known taken
@@ -557,9 +557,9 @@ cmd_setup() {
     local none="No account added"
     [[ -n "${CLI_OPT[add]:-}" ]] || (( ${#offer[@]} )) || none="No new accounts"
     if ! _vsm_dry && ! $first; then
-      VSM_CONFIG_HOME=$VSM_SRC_FILES
+      ANFS_VSM_CONFIG_HOME=$VSM_SRC_FILES
       vsm_providers_write
-      VSM_CONFIG_HOME=$VSM_CONFIG_HOME_SAVED
+      ANFS_VSM_CONFIG_HOME=$VSM_CONFIG_HOME_SAVED
       [[ "$REPLY" == current ]] || _vsm_done update "$(anfs_display "$pfile")" "fnox's providers"
     fi
     anfs_result source "$VSM_SRC_ALIAS" added "" default "$current"
@@ -611,10 +611,10 @@ cmd_setup() {
   for j in "${ign_add[@]}"; do _vsm_done update "account ${n_url[j]}" "declined: not offered again (vsm setup --all)"; done
   [[ -z "$dflt" ]] || _vsm_done update "account $dflt" "the default"
 
-  VSM_CONFIG_HOME=$VSM_SRC_FILES
+  ANFS_VSM_CONFIG_HOME=$VSM_SRC_FILES
   vsm_accounts_read
   vsm_providers_write
-  VSM_CONFIG_HOME=$VSM_CONFIG_HOME_SAVED
+  ANFS_VSM_CONFIG_HOME=$VSM_CONFIG_HOME_SAVED
   _vsm_done update "$(anfs_display "$pfile")" "fnox's providers: a new shell reads them"
   local next="" rc=0
   if $install; then
@@ -1563,8 +1563,8 @@ cli_validate_secret() {
     else
       anfs_finding "$VSM_SRC_ALIAS" committed warn "$(anfs_display "$VSM_SRC_DIR") is not a git checkout" file="$VSM_SRC_DIR"
     fi
-  elif [[ -e "$VSM_CONFIG_HOME/accounts.yml" || -e "$VSM_CONFIG_HOME/vaults.yml" ]]; then
-    anfs_finding "~/.config/anfs/tools/vsm" committed warn "its files do not link into a source's packages/vsm" file="$VSM_CONFIG_HOME"
+  elif [[ -e "$ANFS_VSM_CONFIG_HOME/accounts.yml" || -e "$ANFS_VSM_CONFIG_HOME/vaults.yml" ]]; then
+    anfs_finding "~/.config/anfs/tools/vsm" committed warn "its files do not link into a source's packages/vsm" file="$ANFS_VSM_CONFIG_HOME"
   else
     anfs_finding "~/.config/anfs/tools/vsm" committed warn "no source yet (no ~/.config/anfs/tools/vsm/accounts.yml)" fix="vsm setup"
   fi
@@ -1580,7 +1580,7 @@ cli_validate_installed() {
     case "$REPLY" in
       current) anfs_finding "$(anfs_display "$pfile")" providers ok "fnox's providers: what accounts.yml and the cache settings give" file="$pfile" ;;
       missing) anfs_finding "$(anfs_display "$pfile")" providers fail "fnox's providers are missing" file="$pfile" fix="vsm setup" ;;
-      *) anfs_finding "$(anfs_display "$pfile")" providers fail "fnox's providers are stale, not what accounts.yml and VSM_CACHE_TTL, VSM_MAX_CACHE_TTL give" file="$pfile" fix="vsm setup" ;;
+      *) anfs_finding "$(anfs_display "$pfile")" providers fail "fnox's providers are stale, not what accounts.yml and ANFS_VSM_CACHE_TTL, ANFS_VSM_MAX_CACHE_TTL give" file="$pfile" fix="vsm setup" ;;
     esac
   fi
   # Working secrets in a vault they must not be in (decision 7): each account's plugin says which

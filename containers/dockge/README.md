@@ -18,7 +18,7 @@ runs it. `pcm installation validate dockge` reports it if it's missing.
 
 ## Stacks
 
-Dockge keeps its stacks in `$PCM_VOLUMES_HOME/dockge/stacks/<stack>/compose.yaml`.
+Dockge keeps its stacks in `$ANFS_PCM_VOLUMES_DIR/dockge/stacks/<stack>/compose.yaml`.
 To bring an existing compose project under Dockge, move it there and use
 **Scan Stacks Folder** in the UI.
 
@@ -34,7 +34,7 @@ socket. Compose turns relative paths in a stack (e.g. `./data`) into absolute
 paths based on where it sees the stack, and podman resolves those on the host.
 If the stacks directory were mounted at a different path inside the container,
 stack data would be written to the wrong place on the host. compose.yml mounts
-`${PCM_VOLUMES_HOME}/dockge/stacks` at that same path and sets
+`${ANFS_PCM_VOLUMES_DIR}/dockge/stacks` at that same path and sets
 `DOCKGE_STACKS_DIR` to match.
 
 ## Security

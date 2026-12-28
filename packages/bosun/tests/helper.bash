@@ -5,7 +5,7 @@
 # libraries come from a core checkout: ANFS_TEST_LIB's (a core checkout's distro/lib/anfs), else
 # the one beside this source (a job's worktrees: <work>/<job>-kernel beside <work>/<job>-extensions,
 # or the anfs space's kernel link), else the installed libraries'. The app runs on Homebrew's Ruby
-# (BOSUN_RUBY to choose) with a bundle that has its test group: BOSUN_TEST_BUNDLE (a BUNDLE_PATH),
+# (_BOSUN_RUBY to choose) with a bundle that has its test group: BOSUN_TEST_BUNDLE (a BUNDLE_PATH),
 # else the installed one's (~/.local/share/anfs/tools/bosun/bundle; without the test group the Minitest
 # suite skips). The Messages API is a fake (test/support/fake_api.rb) on 127.0.0.1, reached
 # through ANTHROPIC_BASE_URL with a dummy key; any other HTTPS goes to a dead proxy. PATH is the
@@ -32,10 +32,10 @@ _bosun_lib() {
   REPLY=$(cd -P "$lib" && pwd -P)
 }
 
-# Homebrew's Ruby into RUBY (BOSUN_RUBY first), as the launcher finds it; 1 when none
+# Homebrew's Ruby into RUBY (_BOSUN_RUBY first), as the launcher finds it; 1 when none
 _bosun_ruby() {
   local p
-  if [[ -n "${BOSUN_RUBY:-}" ]]; then RUBY="$BOSUN_RUBY"; [[ -x "$RUBY" ]]; return; fi
+  if [[ -n "${_BOSUN_RUBY:-}" ]]; then RUBY="$_BOSUN_RUBY"; [[ -x "$RUBY" ]]; return; fi
   for p in /opt/homebrew /home/linuxbrew/.linuxbrew /usr/local; do
     RUBY="$p/opt/ruby/bin/ruby"; [[ -x "$RUBY" ]] && return 0
   done
@@ -48,9 +48,9 @@ bosun_guard() {
   local tmp out d
   tmp=$(cd -P "$BATS_TEST_TMPDIR" && pwd -P)
   out=$(bash -c 'source "$HOME/.local/lib/anfs/paths.sh"
-    printf "%s\n" "$ANFS_STATE_HOME" "$ANFS_CONFIG_HOME" "$ANFS_DATA_HOME" "$ANFS_CACHE_HOME" "$ANFS_SOURCES_HOME" \
-      "${WSM_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/wsm}" "$ANFS_DATA_HOME/organizations" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
-      "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "${XDG_RUNTIME_DIR:-}" "${ANFSD_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/anfsd}" "$HOME"') ||
+    printf "%s\n" "$ANFS_STATE_HOME" "$ANFS_CONFIG_HOME" "$ANFS_DATA_HOME" "$ANFS_CACHE_HOME" "$_ANFS_SOURCES_DIR" \
+      "${ANFS_WSM_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/wsm}" "$ANFS_DATA_HOME/organizations" "$XDG_STATE_HOME" "$XDG_CONFIG_HOME" \
+      "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "${XDG_RUNTIME_DIR:-}" "${ANFS_ANFSD_STATE_HOME:-$XDG_STATE_HOME/anfs/tools/anfsd}" "$HOME"') ||
     { echo "bosun_guard: paths.sh failed" >&2; return 1; }
   while IFS= read -r d; do
     [[ -n "$d" ]] || continue
@@ -65,7 +65,7 @@ bosun_guard() {
 bosun_app() {
   PKG=$(cd -P "$BATS_TEST_DIRNAME/.." && pwd -P)
   APP="$PKG/home/.local/lib/bosun"
-  _bosun_ruby || skip "no Homebrew Ruby (brew install ruby, or BOSUN_RUBY)"
+  _bosun_ruby || skip "no Homebrew Ruby (brew install ruby, or _BOSUN_RUBY)"
   BUNDLE="${BOSUN_TEST_BUNDLE:-$_BOSUN_REAL_DATA/bosun/bundle}"
   BUNDLE_GEMFILE="$APP/Gemfile" BUNDLE_PATH="$BUNDLE" BUNDLE_APP_CONFIG="$BUNDLE/.bundle" \
     BUNDLE_WITHOUT= "${RUBY%/*}/bundle" check >/dev/null 2>&1 ||
@@ -86,19 +86,19 @@ bosun_setup() {
   chmod 700 "$XDG_RUNTIME_DIR"
   ANFS_CONFIG_HOME="$XDG_CONFIG_HOME/anfs" ANFS_DATA_HOME="$XDG_DATA_HOME/anfs"
   ANFS_CACHE_HOME="$XDG_CACHE_HOME/anfs" ANFS_STATE_HOME="$XDG_STATE_HOME/anfs"
-  WSM_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/wsm" WSM_DATA_HOME="$XDG_DATA_HOME/anfs/tools/wsm"
-  WSM_CACHE_HOME="$XDG_CACHE_HOME/anfs/tools/wsm" WSM_STATE_HOME="$XDG_STATE_HOME/anfs/tools/wsm"
-  ANFSD_STATE_HOME="$XDG_STATE_HOME/anfs/tools/anfsd" ANFSD_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/anfsd"
+  ANFS_WSM_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/wsm" ANFS_WSM_DATA_HOME="$XDG_DATA_HOME/anfs/tools/wsm"
+  ANFS_WSM_CACHE_HOME="$XDG_CACHE_HOME/anfs/tools/wsm" ANFS_WSM_STATE_HOME="$XDG_STATE_HOME/anfs/tools/wsm"
+  ANFS_ANFSD_STATE_HOME="$XDG_STATE_HOME/anfs/tools/anfsd" ANFS_ANFSD_CONFIG_HOME="$XDG_CONFIG_HOME/anfs/tools/anfsd"
   # the organisations' root: a space <org>/<rest> is ORGS/<org>/spaces/<rest> (core's anfs_space_dir; anfs-384f5)
   ORGS="$ANFS_DATA_HOME/organizations"
   # nothing of the session running the tests: its run, actor, harness, settings, keys
-  unset ANFS_JOB ANFS_JOB_SAID ANFS_EVENT_SPOOL ANFS_RUN ANFS_ACTOR ANFS_AS ANFS_SPACE AI_AGENT ANFS_TEST
-  unset ANFS_LEASE_NOW ANFS_COORDINATOR ANFS_MESSAGE_HINT WSM_ANFS ANFS_DEBUG ANFS_JSON ANFS_SCOPE
-  unset "${!CLAUDE@}" "${!AGM_@}" "${!BOSUN_@}" "${!ANTHROPIC_@}" DSM_AGENT DSM_SESSION
+  unset ANFS_JOB _ANFS_JOB_SAID ANFS_EVENT_SPOOL_DIR ANFS_RUN ANFS_ACTOR ANFS_AS ANFS_SPACE AI_AGENT _ANFS_TEST
+  unset _ANFS_LEASE_NOW ANFS_AGM_COORDINATOR ANFS_AGM_MESSAGE_HINT ANFS_WSM_ANFS ANFS_DEBUG ANFS_JSON ANFS_SCOPE
+  unset "${!CLAUDE@}" "${!ANFS_AGM_@}" "${!ANFS_BOSUN_@}" "${!ANTHROPIC_@}" DSM_AGENT DSM_SESSION
   export HOME XDG_STATE_HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME XDG_RUNTIME_DIR ORGS
   export ANFS_CONFIG_HOME ANFS_DATA_HOME ANFS_CACHE_HOME ANFS_STATE_HOME
-  export WSM_CONFIG_HOME WSM_DATA_HOME WSM_CACHE_HOME WSM_STATE_HOME ANFSD_STATE_HOME ANFSD_CONFIG_HOME
-  export ANFS_LOG=off ANFS_EVENT_LOG=on ANFS_MACHINE_DEFAULT= TMPDIR="$T"
+  export ANFS_WSM_CONFIG_HOME ANFS_WSM_DATA_HOME ANFS_WSM_CACHE_HOME ANFS_WSM_STATE_HOME ANFS_ANFSD_STATE_HOME ANFS_ANFSD_CONFIG_HOME
+  export ANFS_LOG=off ANFS_EVENT_LOG=on _ANFS_MACHINE_DEFAULT= TMPDIR="$T"
   # what ppm links: core's libraries, wsm and agm (its library, settings, anfsd's library), and
   # this package: its launcher, its app and agm's adapter (one link each)
   mkdir -p "$HOME/.local/bin" "$HOME/.local/lib/agm.d" "$XDG_CONFIG_HOME/anfs/tools/agm" "$XDG_CONFIG_HOME/anfs/tools/bosun"
@@ -124,7 +124,7 @@ bosun_setup() {
   PATH="$T/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
   export PATH USER=tester
   # bosun's Ruby and bundle (the launcher's internal settings), the fake API's key, a dead proxy
-  export BOSUN_RUBY="$RUBY" BOSUN_BUNDLE_PATH="$BUNDLE" ANTHROPIC_API_KEY=test-key
+  export _BOSUN_RUBY="$RUBY" _BOSUN_BUNDLE_PATH="$BUNDLE" ANTHROPIC_API_KEY=test-key
   export https_proxy=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 no_proxy=127.0.0.1,localhost NO_PROXY=127.0.0.1,localhost
   export GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_NOSYSTEM=1
   printf '[user]\n  name = t\n  email = t@t\n[init]\n  defaultBranch = main\n' > "$GIT_CONFIG_GLOBAL"
@@ -163,7 +163,7 @@ STUB
 }
 
 # A session host (agm.d/testhost/session-host) that runs each session as a real process here:
-# its stdin what deliver appends to its input (tail -f), its output its log, AGM_SESSION_NAME in
+# its stdin what deliver appends to its input (tail -f), its output its log, ANFS_AGM_SESSION_NAME in
 # its environment; $T/fx/sessions/<name>/ holds labels, pid, input, out
 stub_host() {
   mkdir -p "$HOME/.local/lib/agm.d/testhost" "$T/fx/sessions"
@@ -179,7 +179,7 @@ case "\$1" in
          done; shift
          q=\$(( \$(cat "\$S/.seq" 2>/dev/null || echo 0) + 1 )); echo "\$q" > "\$S/.seq"; echo "\$q" > "\$d/created"
          printf '%s\n' "\$*" > "\$d/command"
-         ( cd "\$cwd" && export AGM_SESSION_NAME="\$name" && exec bash -c 'tail -n +1 -f "\$1" | "\${@:2}"' _ "\$d/input" "\$@" ) > "\$d/out" 2>&1 </dev/null &
+         ( cd "\$cwd" && export ANFS_AGM_SESSION_NAME="\$name" && exec bash -c 'tail -n +1 -f "\$1" | "\${@:2}"' _ "\$d/input" "\$@" ) > "\$d/out" 2>&1 </dev/null &
          echo \$! > "\$d/pid" ;;
   status|wait) alive && echo idle || { echo exited; exit 1; } ;;
   deliver) alive || exit 1; cat >> "\$d/input" ;;

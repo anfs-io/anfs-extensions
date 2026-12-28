@@ -28,8 +28,8 @@ services:
       WEB_APP_PORT: ${NETBOOT_WEB_PORT}
       TZ: ${NETBOOT_TIMEZONE}
     volumes:
-      - ${PCM_VOLUMES_HOME}/netboot/config:/config
-      - ${PCM_VOLUMES_HOME}/netboot/assets:/assets
+      - ${ANFS_PCM_VOLUMES_DIR}/netboot/config:/config
+      - ${ANFS_PCM_VOLUMES_DIR}/netboot/assets:/assets
     healthcheck:
       # HTTP answers, and TFTP is listening on 69/udp (0045 in /proc/net/udp): TFTP is what
       # fails when the unprivileged-port sysctl is missing.

@@ -23,7 +23,7 @@ services:
       # postgres 18's image declares VOLUME /var/lib/postgresql and keeps the cluster in
       # <major>/docker under it (PGDATA=/var/lib/postgresql/18/docker): mount the parent, so a
       # later major's pg_upgrade --link sees both.
-      - ${PCM_VOLUMES_HOME}/postgres:/var/lib/postgresql
+      - ${ANFS_PCM_VOLUMES_DIR}/postgres:/var/lib/postgresql
       - ./check-data:/usr/local/bin/pcm-check-data:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]

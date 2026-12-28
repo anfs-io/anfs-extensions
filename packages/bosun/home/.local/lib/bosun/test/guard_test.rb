@@ -16,7 +16,7 @@ module Bosun
     test "asks agm's before-edit hook about the path, as the agent bosun" do
       check(answer("none", ""), 0, "/abs/a b.txt")
       argv, opts = @call
-      assert_equal [ENV.fetch("BOSUN_AGM"), "hook", "run", "before-edit", "--json", "--", "/abs/a b.txt"], argv
+      assert_equal [ENV.fetch("_BOSUN_AGM"), "hook", "run", "before-edit", "--json", "--", "/abs/a b.txt"], argv
       assert_equal({"AGM_AGENT" => "bosun"}, opts[:env])
     end
 

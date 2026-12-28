@@ -11,8 +11,8 @@ DEF="$BATS_TEST_DIRNAME/.."
 setup() {
   T=$(cd "$BATS_TEST_TMPDIR" && pwd -P)
   mkdir -p "$T/bin" "$T/vol"
-  export AUTHENTIK_HTTP_PORT=9000 PCM_VOLUMES_HOME="$T/vol" PCM_PROJECT=authentik
-  export PCM_DEPENDENT=test PCM_AUTHENTIK_WAIT=0 STUB_DIR="$T"
+  export AUTHENTIK_HTTP_PORT=9000 ANFS_PCM_VOLUMES_DIR="$T/vol" ANFS_PCM_PROJECT=authentik
+  export ANFS_PCM_DEPENDENT=test _PCM_AUTHENTIK_WAIT=0 STUB_DIR="$T"
   unset STUB_NO_WORKER STUB_SEED_ERROR STUB_LINUX AUTHENTIK_BOOTSTRAP_PASSWORD AUTHENTIK_WEB__BASE_URL
   BP="$T/vol/authentik/blueprints/pcm-shop.yaml"
   cat > "$T/bin/podman" <<'STUB'

@@ -9,7 +9,7 @@
 #
 # Drops the database bind created for it (its extensions go with it; the setting is accepted
 # and ignored), then the role bind made for it (named for the database), and forgets the role's
-# password (ROLE_PASSWORD_<role> in $PCM_STATE_HOME/containers/postgres/state.env). With no
+# password (ROLE_PASSWORD_<role> in $ANFS_PCM_STATE_HOME/containers/postgres/state.env). With no
 # database setting the dependent used the admin database (POSTGRES_DB), which is shared, so
 # nothing is dropped: not its role either, which owns its schema there.
 #
@@ -35,12 +35,12 @@ if [[ ! "$database" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
 fi
 
 if [[ "$database" == "$admin_db" || "$database" == postgres || "$database" == template* ]]; then
-  echo "unbind: not dropping shared database '$database' for ${PCM_DEPENDENT:-unknown}" >&2
+  echo "unbind: not dropping shared database '$database' for ${ANFS_PCM_DEPENDENT:-unknown}" >&2
   exit 0
 fi
 
 container=$(podman ps \
-  --filter "label=com.docker.compose.project=${PCM_PROJECT:-postgres}" \
+  --filter "label=com.docker.compose.project=${ANFS_PCM_PROJECT:-postgres}" \
   --filter "label=com.docker.compose.service=postgres" \
   --format '{{.Names}}' | head -n1)
 if [[ -z "$container" ]]; then
@@ -50,7 +50,7 @@ fi
 
 # --force terminates sessions left over from the dependent's containers
 podman exec "$container" dropdb -U "$user" --if-exists --force "$database" >&2
-echo "unbind: dropped database '$database' for ${PCM_DEPENDENT:-unknown}" >&2
+echo "unbind: dropped database '$database' for ${ANFS_PCM_DEPENDENT:-unknown}" >&2
 
 role="$database"
 if [[ "$role" == "$user" || "$role" == pg_* ]]; then
@@ -60,8 +60,8 @@ podman exec -e PGOPTIONS="-c client_min_messages=warning" "$container" \
   psql -U "$user" -d "$admin_db" -v ON_ERROR_STOP=1 -qc "DROP ROLE IF EXISTS \"$role\"" >&2
 echo "unbind: dropped role '$role'" >&2
 
-state_file="${PCM_STATE_HOME:-}/containers/${PCM_SERVICE:-postgres}/state.env"
-if [[ -n "${PCM_STATE_HOME:-}" && -f "$state_file" ]] && grep -q "^ROLE_PASSWORD_$role=" "$state_file"; then
+state_file="${ANFS_PCM_STATE_HOME:-}/containers/${ANFS_PCM_SERVICE:-postgres}/state.env"
+if [[ -n "${ANFS_PCM_STATE_HOME:-}" && -f "$state_file" ]] && grep -q "^ROLE_PASSWORD_$role=" "$state_file"; then
   tmp=$(mktemp "$state_file.XXXXXX")
   chmod 600 "$tmp"
   grep -v "^ROLE_PASSWORD_$role=" "$state_file" > "$tmp" || true

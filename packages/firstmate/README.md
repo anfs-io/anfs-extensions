@@ -62,12 +62,12 @@ for the repo (`projects.<root>.hasTrustDialogAccepted` in `~/.claude.json`, `tru
 `--dangerously-skip-permissions` does not skip that dialog. It is Claude Code's file, mostly its
 state; nothing else of it is touched.
 
-Operator state (backlog, briefs, reports, task state) lives in `FM_HOME`, which defaults to
+Operator state (backlog, briefs, reports, task state) lives in `_FM_HOME`, which defaults to
 `~/.local/share/anfs/tools/firstmate/home`. `ppm remove anfs/firstmate` deletes it along with the repo.
 
 Every agent pane inherits the herdr server's environment, so the server starts with an
 allowlisted one. The panes get the `PATH` of the shell that ran `firstmate up`, plus `HOME`,
-`USER`, `SHELL`, `TERM`, `LANG`, `TMPDIR`, `FM_HOME`, the XDG dirs, `CLAUDE_CODE_OAUTH_TOKEN`,
+`USER`, `SHELL`, `TERM`, `LANG`, `TMPDIR`, `_FM_HOME`, the XDG dirs, `CLAUDE_CODE_OAUTH_TOKEN`,
 `ANTHROPIC_API_KEY` and `DISABLE_AUTOUPDATER`. Nothing else is passed through, so a parent
 harness's variables (e.g. `CLAUDE_CODE_*` when started from inside Claude Code) do not leak.
 

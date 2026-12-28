@@ -5,7 +5,7 @@
 # and its value comes back into this process, kept in an array, exported only inside the subshell
 # that runs tofu (tofu.sh), masked in everything it prints, never written to a file.
 #
-# The resolver is PIM_RESOLVER: a command given one reference as its argument, printing the value
+# The resolver is ANFS_PIM_RESOLVER: a command given one reference as its argument, printing the value
 # on stdout, exit 0; anything else is "did not resolve". Empty (the default): fnox's, which cannot
 # resolve one reference for one process yet (fnox and vsm's part, anfs-mnbg), so nothing resolves
 # and pim deployment apply -n stops before planning, saying so. The tests' resolver is a fake.
@@ -21,10 +21,10 @@ pim_resolve() {
   local -a cmd=()
   PIM_ENV=() PIM_UNRESOLVED=() PIM_WHY=""
   [[ $# -gt 0 ]] || return 0
-  if [[ -n "${PIM_RESOLVER:-}" ]]; then
-    read -r -a cmd <<< "$PIM_RESOLVER"
+  if [[ -n "${ANFS_PIM_RESOLVER:-}" ]]; then
+    read -r -a cmd <<< "$ANFS_PIM_RESOLVER"
   else
-    PIM_WHY="no resolver: fnox cannot resolve a target's references for one process yet (PIM_RESOLVER)"
+    PIM_WHY="no resolver: fnox cannot resolve a target's references for one process yet (ANFS_PIM_RESOLVER)"
   fi
   while [[ $# -ge 2 ]]; do
     name="$1" ref="$2"

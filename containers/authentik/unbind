@@ -12,10 +12,10 @@
 # state: absent), then removes the blueprint file. Idempotent: nothing there, nothing done.
 # The users and groups bind seeded are site data: kept, and said so on stderr.
 #
-# pcm runs it under varlock, which sets PCM_VOLUMES_HOME from .env.schema.
+# pcm runs it under varlock, which sets ANFS_PCM_VOLUMES_DIR from .env.schema.
 set -euo pipefail
 
-volumes="${PCM_VOLUMES_HOME:?not set; run via pcm}"
+volumes="${ANFS_PCM_VOLUMES_DIR:?not set; run via pcm}"
 
 slug=""
 users=()
@@ -36,7 +36,7 @@ if [[ ! "$slug" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
 fi
 
 container=$(podman ps \
-  --filter "label=com.docker.compose.project=${PCM_PROJECT:-authentik}" \
+  --filter "label=com.docker.compose.project=${ANFS_PCM_PROJECT:-authentik}" \
   --filter "label=com.docker.compose.service=worker" \
   --format '{{.Names}}' | head -n1)
 if [[ -z "$container" ]]; then
@@ -52,7 +52,7 @@ as_owner mkdir -p "$dir"
 tmp=$(mktemp "${TMPDIR:-/tmp}/pcm-authentik-unbind.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 cat > "$tmp" <<EOF
-# Written by pcm's authentik unbind hook for ${PCM_DEPENDENT:-unknown}; removed once applied.
+# Written by pcm's authentik unbind hook for ${ANFS_PCM_DEPENDENT:-unknown}; removed once applied.
 version: 1
 metadata:
   name: pcm - ${slug} (removal)
@@ -87,6 +87,6 @@ if ! podman exec "$container" ak shell -c "$check" 2>/dev/null | grep -q '^PCM_G
   exit 1
 fi
 as_owner rm -f "${dir}/${file}"
-echo "unbind: removed application and OAuth2 provider '${slug}' for ${PCM_DEPENDENT:-unknown}" >&2
+echo "unbind: removed application and OAuth2 provider '${slug}' for ${ANFS_PCM_DEPENDENT:-unknown}" >&2
 for u in "${users[@]}"; do echo "unbind: user ${u} kept (users are site data: unbind never removes them)" >&2; done
 (( ${#users[@]} > 0 )) || echo "unbind: users and groups bind seeded, if any, kept (unbind never removes them)" >&2

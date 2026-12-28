@@ -25,16 +25,16 @@ fi
 source "$_anfs_lib/bash.sh"
 # shellcheck source=/dev/null
 source "$_anfs_lib/paths.sh"
-if [[ ! -f "$ANFS_LIB_DIR/table.sh" ]]; then
-  echo "git-account: $ANFS_LIB_DIR is out of date: upgrade anfs, or set ANFS_LIB" >&2
+if [[ ! -f "$_ANFS_LIB_DIR/table.sh" ]]; then
+  echo "git-account: $_ANFS_LIB_DIR is out of date: upgrade anfs, or set ANFS_LIB" >&2
   exit 69
 fi
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/log.sh"
+source "$_ANFS_LIB_DIR/log.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/cli.sh"
+source "$_ANFS_LIB_DIR/cli.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/table.sh"
+source "$_ANFS_LIB_DIR/table.sh"
 
 # gh's token as the shell's gh gets it (git_gh_env): this package's ppm extension, beside this
 # script in the package (a checkout runs its own)
@@ -121,13 +121,13 @@ _git_config_file() {
 # --- keys ------------------------------------------------------------------------------------
 
 _ssh_key() {
-  [[ -x "$ANFS_BIN_DIR/ssh-key" ]] || anfs_fail 69 "ssh-key is required (ppm install anfs/ssh)"
-  "$ANFS_BIN_DIR/ssh-key" "$@"
+  [[ -x "$_ANFS_BIN_DIR/ssh-key" ]] || anfs_fail 69 "ssh-key is required (ppm install anfs/ssh)"
+  "$_ANFS_BIN_DIR/ssh-key" "$@"
 }
 
 # fingerprint<TAB>public key<TAB>file, one per key here
 _local_keys() {
-  ANFS_TABLE= _ssh_key list --json </dev/null | yq -p json -r '.[] | .key + "\t" + .public + "\t" + (.file // "")'
+  _ANFS_TABLE= _ssh_key list --json </dev/null | yq -p json -r '.[] | .key + "\t" + .public + "\t" + (.file // "")'
 }
 
 # A key's THING in a row: its file (~ form), else key:<fingerprint> (an agent's). Usage: _key_thing <fp> <file>

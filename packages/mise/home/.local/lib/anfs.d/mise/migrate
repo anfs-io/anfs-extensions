@@ -6,7 +6,7 @@
 # old one taken away. The links tracked-configs keeps are mise's own record of configs seen: they
 # name the old places and mise prunes them (mise prune), left.
 #
-#   migrate [-n] [--check]      ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
+#   migrate [-n] [--check]      _ANFS_MIGRATE_MAP: the moves, "<old> TAB <new>" a line
 #
 # --check: nothing of mise's runs: 0. Declared in package.yml (meta: migrate, order 80); its one
 # linked directory is ~/.local/lib/anfs.d/mise. A second run finds nothing to trust again.
@@ -25,22 +25,22 @@ source "$_anfs_lib/bash.sh"
 # shellcheck source=/dev/null
 source "$_anfs_lib/paths.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/log.sh"
+source "$_ANFS_LIB_DIR/log.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/migrate.sh"
+source "$_ANFS_LIB_DIR/migrate.sh"
 
 CHECK=false
 for a in "$@"; do
   case "$a" in
-    -n|--dry-run) export ANFS_MIGRATE_DRY=true ;;
+    -n|--dry-run) export _ANFS_MIGRATE_DRY=true ;;
     --check) CHECK=true ;;
     *) echo "${0##*/}: usage: migrate [-n] [--check]" >&2; exit 64 ;;
   esac
 done
-: "${ANFS_MIGRATE_DRY:=false}"
+: "${_ANFS_MIGRATE_DRY:=false}"
 
 $CHECK && exit 0
-[[ -n "${ANFS_MIGRATE_MAP:-}" && -s "$ANFS_MIGRATE_MAP" ]] || exit 0
+[[ -n "${_ANFS_MIGRATE_MAP:-}" && -s "$_ANFS_MIGRATE_MAP" ]] || exit 0
 TC="${MISE_STATE_DIR:-$XDG_STATE_HOME/mise}/trusted-configs"
 [[ -d "$TC" ]] || exit 0
 rc=0 n=0

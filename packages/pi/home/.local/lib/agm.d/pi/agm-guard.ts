@@ -10,7 +10,7 @@
  *                 skip lets through: the call goes on and the message is added to its result
  *                 (tool_result), and shown to the person when Pi has a UI; else nothing. A
  *                 codemode script's tool calls reach tool_call too.
- *   the bash tool AGM_AGENT=pi and DSM_AGENT=pi in Pi's own environment, which every bash call's
+ *   the bash tool ANFS_ACTOR=pi in Pi's own environment, which every bash call's
  *                 environment is copied from: a skip an agent runs is refused (77).
  *
  * Written against Pi 1.9.0 (docs/extensions.md). A tool_call handler that throws blocks the tool;
@@ -40,7 +40,7 @@ function home(): string {
 // (agm finds them, and writes it)
 function guarded(): boolean {
 	const env = process.env;
-	const base = env.AGM_CACHE_HOME || path.join(env.XDG_CACHE_HOME || path.join(home(), ".cache"), "anfs", "tools", "agm");
+	const base = env.ANFS_AGM_CACHE_HOME || path.join(env.XDG_CACHE_HOME || path.join(home(), ".cache"), "anfs", "tools", "agm");
 	let text: string;
 	try {
 		text = fs.readFileSync(path.join(base, "guard.tsv"), "utf8");
@@ -101,7 +101,7 @@ function agm(args: string[]): string {
 		encoding: "utf8",
 		timeout: TIMEOUT_MS,
 		stdio: ["ignore", "pipe", "pipe"],
-		env: { ...process.env, AGM_AGENT: AGENT, DSM_AGENT: AGENT },
+		env: { ...process.env, ANFS_ACTOR: process.env.ANFS_ACTOR || AGENT },
 	});
 	const out = typeof r.stdout === "string" ? r.stdout : "";
 	if (!r.error && !r.signal && (r.status === 0 || (r.status === 1 && out.trim()))) return out;
@@ -146,8 +146,7 @@ function couldNot(abs: string, e: any): string {
 
 export default function agmGuard(pi: ExtensionAPI) {
 	// every bash call's environment is a copy of Pi's own (process.env, read at each call)
-	process.env.AGM_AGENT = AGENT;
-	process.env.DSM_AGENT = AGENT;
+	process.env.ANFS_ACTOR = process.env.ANFS_ACTOR || AGENT;
 
 	// messages for a tool call that goes on, added to its result: toolCallId -> text
 	const notes = new Map<string, string>();

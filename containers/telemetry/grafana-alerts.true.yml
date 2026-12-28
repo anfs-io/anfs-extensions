@@ -4,7 +4,7 @@
 services:
   grafana:
     environment:
-      ANFS_ALERT_WEBHOOK: ${TELEMETRY_ALERT_WEBHOOK}
+      _ANFS_ALERT_WEBHOOK: ${TELEMETRY_ALERT_WEBHOOK}
     volumes:
       - ./grafana-alerting-rules.yaml:/etc/grafana/provisioning/alerting/rules.yaml:ro
       - ./grafana-alerting-contact.yaml:/etc/grafana/provisioning/alerting/contact.yaml:ro

@@ -2,7 +2,7 @@
 #
 # Every test runs the script straight out of the package, with HOME and the XDG dirs inside the
 # per-test temp directory, so nothing reaches the real ~/vaults or the real home. Vaults are in
-# ~/vaults of that HOME (the old place, used while it holds them: OVM_VAULTS_HOME). anfs's
+# ~/vaults of that HOME (the old place, used while it holds them: ANFS_OVM_VAULTS_DIR). anfs's
 # libraries are ANFS_TEST_LIB's (stack's convention: a core checkout's distro/lib/anfs), else the
 # installed ones (ovm lives in another source than they do), linked into the test HOME. wsm is a stub that answers `wsm ls --json`, which is how ovm reads it, from a file the
 # test writes with `level`.
@@ -22,8 +22,8 @@ ovm_setup() {
   XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
   unset ANFS_CONFIG_HOME ANFS_DATA_HOME ANFS_CACHE_HOME ANFS_STATE_HOME ANFS_DEBUG
-  unset OVM_CONFIG_HOME OVM_DATA_HOME OVM_STATE_HOME OVM_CACHE_HOME OVM_VAULTS_HOME OVM_PROBE_SECONDS
-  unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+  unset ANFS_OVM_CONFIG_HOME ANFS_OVM_DATA_HOME ANFS_OVM_STATE_HOME ANFS_OVM_CACHE_HOME ANFS_OVM_VAULTS_DIR ANFS_OVM_PROBE_SECONDS
+  unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
   export HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
   export ANFS_LOG=off   # no log file from tests (lib/anfs/log.sh)
   mkdir -p "$HOME/.local/lib"

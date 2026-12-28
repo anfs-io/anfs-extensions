@@ -57,7 +57,7 @@
 # prints no keys.
 #
 # Registers an OAuth2/OpenID client: writes the blueprint
-# ${PCM_VOLUMES_HOME}/authentik/blueprints/pcm-<slug>.yaml (/blueprints/custom in the
+# ${ANFS_PCM_VOLUMES_DIR}/authentik/blueprints/pcm-<slug>.yaml (/blueprints/custom in the
 # worker) and applies it synchronously with `ak apply_blueprint`. Re-running with the
 # same settings changes nothing; with different ones it updates the provider in place.
 # Users, passwords and group memberships go through `ak shell` (Django's models), not the
@@ -72,11 +72,11 @@
 #   CLIENT_SECRET  the client secret (confidential only; a secret: pcm logs only key names)
 # (none in a directory-only bind)
 #
-# pcm runs it under varlock, which sets AUTHENTIK_* and PCM_VOLUMES_HOME from .env.schema.
+# pcm runs it under varlock, which sets AUTHENTIK_* and ANFS_PCM_VOLUMES_DIR from .env.schema.
 set -euo pipefail
 
 port="${AUTHENTIK_HTTP_PORT:?not set; run via pcm (varlock resolves it from .env.schema)}"
-volumes="${PCM_VOLUMES_HOME:?not set; run via pcm}"
+volumes="${ANFS_PCM_VOLUMES_DIR:?not set; run via pcm}"
 
 slug="" name="" client_type=public host="" password="" password_given=false
 redirects=()
@@ -169,7 +169,7 @@ if $password_given && [[ -z "$password" || "$password" =~ [[:cntrl:]] ]]; then
 fi
 
 container=$(podman ps \
-  --filter "label=com.docker.compose.project=${PCM_PROJECT:-authentik}" \
+  --filter "label=com.docker.compose.project=${ANFS_PCM_PROJECT:-authentik}" \
   --filter "label=com.docker.compose.service=worker" \
   --format '{{.Names}}' | head -n1)
 if [[ -z "$container" ]]; then
@@ -202,7 +202,7 @@ for (( i = 0; ; i++ )); do
     exit 1
   fi
   (( i == 0 )) && echo "bind: waiting for authentik's default blueprints" >&2
-  sleep "${PCM_AUTHENTIK_WAIT:-5}"
+  sleep "${_PCM_AUTHENTIK_WAIT:-5}"
 done
 
 # A YAML double-quoted scalar
@@ -249,7 +249,7 @@ install_blueprint() {
     echo "bind: blueprint ${file} unchanged" >&2
   else
     vol_place "$tmp" "${dir}/${file}"
-    echo "bind: wrote blueprint ${file} for ${PCM_DEPENDENT:-unknown}" >&2
+    echo "bind: wrote blueprint ${file} for ${ANFS_PCM_DEPENDENT:-unknown}" >&2
   fi
 }
 
@@ -284,7 +284,7 @@ print('PCM_OK' if Application.objects.filter(slug='${slug}', provider__oauth2pro
 if $client; then
   {
     cat <<EOF
-# Written by pcm's authentik bind hook for ${PCM_DEPENDENT:-unknown}; unbind removes it.
+# Written by pcm's authentik bind hook for ${ANFS_PCM_DEPENDENT:-unknown}; unbind removes it.
 version: 1
 metadata:
   name: pcm - ${slug}

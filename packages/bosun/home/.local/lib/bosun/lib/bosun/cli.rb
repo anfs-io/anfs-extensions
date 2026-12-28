@@ -40,7 +40,7 @@ module Bosun
       parser = OptionParser.new do |o|
         o.banner = USAGE
         o.on("--root DIR", "Workspace root (default: the current directory)") { |d| flags["root"] = d }
-        o.on("--model MODEL", "The model for this run (BOSUN_MODEL)") { |m| flags["BOSUN_MODEL"] = m }
+        o.on("--model MODEL", "The model for this run (ANFS_BOSUN_MODEL)") { |m| flags["ANFS_BOSUN_MODEL"] = m }
         o.on("--toolset NAME", TOOLSETS.keys, "Add a toolset to the global tools") { |t| flags["toolset"] = t }
         o.on("--yolo", "Run destructive tools without asking") { flags["yolo"] = true }
         o.on("--headless", "No prompts: input from stdin, tools run without asking (also when stdin " \
@@ -58,13 +58,13 @@ module Bosun
       fail!("#{e.message}\n#{parser.help}", status: 2)
     end
 
-    # Every command the tools run carries these: agm refuses a guard skip from an agent, and
-    # events name the actor bosun:<8 of the session id>.
+    # Every command the tools run carries these: ANFS_ACTOR, bosun:<last 8 of the session id>, so
+    # agm refuses a guard skip from an agent and events name the actor; _BOSUN and its session for
+    # the package's actor declaration.
     def mark_environment!(env = ENV)
-      env["AGM_AGENT"] = "bosun"
-      env["DSM_AGENT"] = "bosun"
-      env["BOSUN"] = "1"
-      env["BOSUN_SESSION_ID"] = SecureRandom.uuid
+      env["_BOSUN"] = "1"
+      env["_BOSUN_SESSION_ID"] = SecureRandom.uuid
+      env["ANFS_ACTOR"] = "bosun:#{env["_BOSUN_SESSION_ID"][-8..]}"
     end
 
     def run(settings, headless:, stdin:)
@@ -79,13 +79,13 @@ module Bosun
       gate = headless ? Gate.new(yolo: -> { true }) : Gate.new(yolo: -> { settings["yolo"] })
 
       commands = nil # assigned below; the request log reaches the current session through it
-      # With BOSUN_LOG on, every model call (phases' too) is appended to the session's log.
-      log_request = ->(params, message) { commands.session.log(params, message) if settings["BOSUN_LOG"] }
+      # With ANFS_BOSUN_LOG on, every model call (phases' too) is appended to the session's log.
+      log_request = ->(params, message) { commands.session.log(params, message) if settings["ANFS_BOSUN_LOG"] }
       # A phase is a fresh Agent: the lead's tools minus run_phase, its own budget, output indented.
       spawn = lambda do
         Agent.new(settings: settings, gate: gate, guard: guard, tools: Registry.new(tools),
                   system: Prompt.builder(role: Phases::PHASE_PROMPT, addon: addon, extra: extra, context: context),
-                  steps_setting: "BOSUN_PHASE_MAX_STEPS", indent: "#{Term::CYAN}│#{Term::RESET} ",
+                  steps_setting: "ANFS_BOSUN_PHASE_MAX_STEPS", indent: "#{Term::CYAN}│#{Term::RESET} ",
                   on_request: log_request)
       end
       agent = nil # assigned below; the phase tool reaches it when it runs
@@ -99,7 +99,7 @@ module Bosun
       commands = Commands.new(agent: agent, messages: messages, settings: settings)
 
       if headless
-        quiet = Float(ENV.fetch("BOSUN_INPUT_QUIET", ""), exception: false) || 0.3
+        quiet = Float(ENV.fetch("_BOSUN_INPUT_QUIET", ""), exception: false) || 0.3
         $stdout.sync = true
         Headless.new(agent: agent, commands: commands, messages: messages, input: stdin,
                      coordinator: coordinator, quiet: quiet).run

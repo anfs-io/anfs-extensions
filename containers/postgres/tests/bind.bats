@@ -19,7 +19,7 @@ exit 0
 STUB
   chmod +x "$T/bin/podman"
   export PATH="$T/bin:$PATH" POSTGRES_PASSWORD=x POSTGRES_USER=postgres POSTGRES_DB=postgres
-  export PCM_STATE_HOME="$T/state" PCM_DEPENDENT=app PCM_PROJECT=postgres
+  export ANFS_PCM_STATE_HOME="$T/state" ANFS_PCM_DEPENDENT=app ANFS_PCM_PROJECT=postgres
 }
 
 @test "the host has no underscore, and the URL is on it" {

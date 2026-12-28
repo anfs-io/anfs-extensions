@@ -26,16 +26,16 @@ fi
 source "$_anfs_lib/bash.sh"
 # shellcheck source=/dev/null
 source "$_anfs_lib/paths.sh"
-if [[ ! -f "$ANFS_LIB_DIR/table.sh" ]]; then
-  echo "gem-local: $ANFS_LIB_DIR is out of date: upgrade anfs, or set ANFS_LIB" >&2
+if [[ ! -f "$_ANFS_LIB_DIR/table.sh" ]]; then
+  echo "gem-local: $_ANFS_LIB_DIR is out of date: upgrade anfs, or set ANFS_LIB" >&2
   exit 69
 fi
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/log.sh"
+source "$_ANFS_LIB_DIR/log.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/cli.sh"
+source "$_ANFS_LIB_DIR/cli.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/table.sh"
+source "$_ANFS_LIB_DIR/table.sh"
 
 : "${RUBY_LOCAL_GEMS_HOME:=$XDG_DATA_HOME/gems}"
 : "${RUBY_LOCAL_GEMS_CONFIG:=$XDG_CONFIG_HOME/ruby/local-gems}"
@@ -180,7 +180,7 @@ cmd_build() {
   if anfs_run "bundle install" -- _bundle; then
     anfs_change "bundle install" run done "and the binstubs in $(anfs_display "$RUBY_LOCAL_GEMS_HOME/bin")"
   else
-    anfs_change "bundle install" run failed "${ANFS_RUN_TAIL##*$'\n'}"
+    anfs_change "bundle install" run failed "${_ANFS_RUN_TAIL##*$'\n'}"
   fi
   anfs_changes_end "Built $(anfs_display "$RUBY_LOCAL_GEMS_HOME")" "open a new shell: its PATH and RUBYLIB"
 }

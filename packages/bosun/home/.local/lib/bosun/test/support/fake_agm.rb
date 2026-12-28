@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Bosun
-  # A stub agm for the coordinator's and headless mode's tests: a bash script (BOSUN_AGM points
+  # A stub agm for the coordinator's and headless mode's tests: a bash script (_BOSUN_AGM points
   # at it) that answers session show, claim and release from files, and runs agm __listen's
   # answers in order. Every call is logged.
   module FakeAgm

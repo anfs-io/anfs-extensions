@@ -13,7 +13,7 @@ command -v hc >/dev/null 2>&1 || return 0
 #   hc run <options> -- "$SHELL" -lic '<agent> <args...>', each argument single-quoted
 #   hca pi                       pi in a terminal, here, until it ends
 #   hca --bg --name fix claude   in the background; hc attach fix to take over
-# HCA_SHELL picks another shell than $SHELL (with --on, the other machine's path to it).
+# _HCA_SHELL picks another shell than $SHELL (with --on, the other machine's path to it).
 hca() {
   local opts=() line="" a q="'" b='\'
   while [ $# -gt 0 ]; do
@@ -38,7 +38,7 @@ hca() {
   for a in "$@"; do
     line="$line${line:+ }'${a//$q/$q$b$q$q}'"
   done
-  hc run "${opts[@]}" -- "${HCA_SHELL:-${SHELL:-/bin/sh}}" -lic "$line"
+  hc run "${opts[@]}" -- "${_HCA_SHELL:-${SHELL:-/bin/sh}}" -lic "$line"
 }
 
 # hc has no completion command of its own, so this is a small one: its commands and the
@@ -53,7 +53,7 @@ _hc_sub() {
   esac
 }
 
-if [ "${ANFS_SHELL:-}" = zsh ]; then
+if [ "${ANFS_CLI_SHELL:-}" = zsh ]; then
   _hc_complete() {
     local subs
     if [ "$CURRENT" -eq 2 ]; then
@@ -66,7 +66,7 @@ if [ "${ANFS_SHELL:-}" = zsh ]; then
   }
   compdef _hc_complete hc
   compdef _precommand hca
-elif [ "${ANFS_SHELL:-}" = bash ]; then
+elif [ "${ANFS_CLI_SHELL:-}" = bash ]; then
   _hc_complete() {
     local cur="${COMP_WORDS[COMP_CWORD]}" subs
     if [ "$COMP_CWORD" -eq 1 ]; then

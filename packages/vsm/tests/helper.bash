@@ -4,12 +4,12 @@
 # (where the real op is). No backend, no network.
 
 # A person's or a run's variables never reach a test
-unset ANFS_JOB ANFS_JOB_SAID ANFS_RUN ANFS_ACTOR ANFS_SPACE ANFS_EVENT_SPOOL
+unset ANFS_JOB _ANFS_JOB_SAID ANFS_RUN ANFS_ACTOR ANFS_SPACE ANFS_EVENT_SPOOL_DIR
 unset "${!CLAUDE@}"
-# every VSM_* but the plugin a suite runs against (anfs/1password's and anfs/bitwarden's nested
+# every ANFS_VSM_* but the plugin a suite runs against (anfs/1password's and anfs/bitwarden's nested
 # runs set it; unset with the rest, they ran the fake plugin until vsm/05)
 _VSM_TEST_PLUGIN_KEEP=${VSM_TEST_PLUGIN:-}
-unset "${!VSM_@}"
+unset "${!ANFS_VSM_@}"
 [[ -z "$_VSM_TEST_PLUGIN_KEEP" ]] || export VSM_TEST_PLUGIN=$_VSM_TEST_PLUGIN_KEEP
 unset "${!OP_@}"
 
@@ -44,8 +44,8 @@ vsm_setup() {
   export HOME XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   export XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
   unset ANFS_CONFIG_HOME ANFS_DATA_HOME ANFS_CACHE_HOME ANFS_STATE_HOME ANFS_DEBUG ANFS_JSON
-  unset ANFS_TEST_TERMINAL FNOX_CONFIG_DIR FNOX_DAEMON_SOCKET_DIR
-  export ANFS_LOG=off ANFS_EVENT_LOG=off ANFS_TABLE=tsv
+  unset _ANFS_TEST_TERMINAL FNOX_CONFIG_DIR FNOX_DAEMON_SOCKET_DIR
+  export ANFS_LOG=off ANFS_EVENT_LOG=off _ANFS_TABLE=tsv
 
   STUB="$BATS_TEST_TMPDIR/bin"
   mkdir -p "$STUB"

@@ -7,11 +7,11 @@ module Bosun
     def setup
       super
       @client = FakeClient.new
-      settings = FakeSettings.new(@client, BOSUN_PHASE_MAX_STEPS: 2)
+      settings = FakeSettings.new(@client, ANFS_BOSUN_PHASE_MAX_STEPS: 2)
       registry = tools
       @spawn = lambda do
         Agent.new(settings: settings, system: "s", tools: registry, gate: Gate.new(yolo: -> { true }),
-                  steps_setting: "BOSUN_PHASE_MAX_STEPS", indent: "| ")
+                  steps_setting: "ANFS_BOSUN_PHASE_MAX_STEPS", indent: "| ")
       end
     end
 

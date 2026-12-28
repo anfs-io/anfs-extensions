@@ -4,7 +4,7 @@
 #
 #   bats packages/ssh/tests/ssh-key.bats
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 bats_require_minimum_version 1.5.0
 
@@ -20,7 +20,7 @@ setup() {
   export ANFS_LIB="$(cd -P "$BATS_TEST_TMPDIR/home/.local/lib/anfs" && pwd)"
   HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
   unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME SSH_AUTH_SOCK ANFS_JSON ANFS_DEBUG
-  export HOME ANFS_LOG=off ANFS_TABLE=tsv
+  export HOME ANFS_LOG=off _ANFS_TABLE=tsv
   export AGENT="$BATS_TEST_TMPDIR/agent"
   : > "$AGENT"
   cat > "$BATS_TEST_TMPDIR/bin/ssh-add" <<'EOF'
@@ -46,7 +46,7 @@ fp() { ssh-keygen -lf "$1" | awk '{print $2}'; }
   run "$SSH_KEY" list
   [ "$status" -eq 0 ]
   [ -z "$output" ]
-  ANFS_TABLE= run "$SSH_KEY" list --json
+  _ANFS_TABLE= run "$SSH_KEY" list --json
   [ "$output" = "[]" ]
 }
 
@@ -78,7 +78,7 @@ fp() { ssh-keygen -lf "$1" | awk '{print $2}'; }
   f=$(fp "$HOME/.ssh/id_ed25519.pub")
   run "$SSH_KEY" list
   [ "$output" = "$f	local	~/.ssh/id_ed25519.pub" ]
-  ANFS_TABLE= run "$SSH_KEY" ls --json
+  _ANFS_TABLE= run "$SSH_KEY" ls --json
   [ "$(yq -p json -r '.[0] | keys | join(" ")' <<< "$output")" = "key status file type comment public" ]
   [ "$(yq -p json -r '.[0].type' <<< "$output")" = ed25519 ]
   [ "$(yq -p json -r '.[0].file' <<< "$output")" = "$HOME/.ssh/id_ed25519.pub" ]

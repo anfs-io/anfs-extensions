@@ -107,7 +107,7 @@ Removing it leaves the plain shell.
 - Mounting directories on remote hosts over ssh is its own package: `remotefs` (utils)
 -  to pull a keys file to `$HOME/.ssh/authorizied_keys`:
 ```bash
-PPM_SSH_AUTHORIZED_KEYS_URL=https://github.com/[USERNAME].keys ppm install ssh
+_PPM_SSH_AUTHORIZED_KEYS_URL=https://github.com/[USERNAME].keys ppm install ssh
 ```
 - mount/unmount remote host directories at `$HOME/mnt/host`
 ```bash

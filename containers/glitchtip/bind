@@ -80,7 +80,7 @@ if [[ -n "$token" && "$token" != read ]]; then
 fi
 if [[ "$webhook" == anfsd ]]; then
   webhook=$(anfsd hooks url glitchtip </dev/null) || {
-    echo "bind: webhook=anfsd: anfsd's webhook receiver is off or anfsd is too old (ANFSD_HOOKS_PORT)" >&2
+    echo "bind: webhook=anfsd: anfsd's webhook receiver is off or anfsd is too old (ANFS_ANFSD_HOOKS_PORT)" >&2
     exit 1
   }
 fi
@@ -106,7 +106,7 @@ if (( ${#org} > 200 || ${#project} > 50 || ${#platform} > 64 )); then
 fi
 
 container=$(podman ps \
-  --filter "label=com.docker.compose.project=${PCM_PROJECT:-glitchtip}" \
+  --filter "label=com.docker.compose.project=${ANFS_PCM_PROJECT:-glitchtip}" \
   --filter "label=com.docker.compose.service=web" \
   --format '{{.Names}}' | head -n1)
 if [[ -z "$container" ]]; then
@@ -257,7 +257,7 @@ PY
 
 export GT_ADMIN_EMAIL="$GLITCHTIP_ADMIN_EMAIL" GT_ADMIN_PASSWORD="$GLITCHTIP_ADMIN_PASSWORD" \
   GT_ORG="$org" GT_PROJECT="$project" GT_PLATFORM="$platform" GT_PORT="$port" GT_HOST="$container" \
-  GT_DEPENDENT="${PCM_DEPENDENT:-unknown}" GT_TOKEN="$token" GT_WEBHOOK="$webhook"
+  GT_DEPENDENT="${ANFS_PCM_DEPENDENT:-unknown}" GT_TOKEN="$token" GT_WEBHOOK="$webhook"
 
 out=$(podman exec \
   -e GT_ADMIN_EMAIL -e GT_ADMIN_PASSWORD -e GT_ORG -e GT_PROJECT -e GT_PLATFORM \

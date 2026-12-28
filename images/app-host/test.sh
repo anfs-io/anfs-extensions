@@ -4,7 +4,7 @@
 # container runs (offline: an image imported from the guest's own files, no registry), and
 # nothing filters 80/443 (kamal-proxy's ports)
 set -uo pipefail
-u="${ANFS_IMAGE_USER:-pmm}" rc=0
+u="${ANFS_PMM_IMAGE_USER:-pmm}" rc=0
 ok()  { echo "ok  $*"; }
 bad() { echo "not ok  $*"; rc=1; }
 

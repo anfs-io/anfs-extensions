@@ -28,7 +28,7 @@
 # - The conversations name the old directories: the project's, its sessions' and memory's
 #   folders and the uploads' are rewritten to here's in the staged copy (_rewrite), the rest
 #   left as the old machine had them (BOOTSTRAP.md says so).
-# - A plain ssh session's PATH lacks claude (mise, Homebrew, ~/.local/bin): CLAUDE_IMPORT_PATH's
+# - A plain ssh session's PATH lacks claude (mise, Homebrew, ~/.local/bin): ANFS_CLAUDE_IMPORT_DIR's
 #   folders are added. No tty is asked for (-T): a script on stdin.
 # - The handoff prompt goes on stdin: --tools "" takes a following argument as its value.
 # - The ssh control socket is in /tmp: a socket's path is limited (macOS about 104 characters,
@@ -60,7 +60,7 @@ source "$_anfs_lib/bash.sh"
 source "$_anfs_lib/paths.sh"
 for _lib in log.sh cli.sh table.sh config.sh files.sh record.sh; do
   # shellcheck source=/dev/null
-  source "$ANFS_LIB_DIR/$_lib"
+  source "$_ANFS_LIB_DIR/$_lib"
 done
 unset _lib
 
@@ -68,11 +68,11 @@ unset _lib
 # claude-import.local.env, the environment over both). STATE: the imports (each one's plan,
 # rehearsal and undo record), the staging folders and the lock: this machine's working data
 anfs_tool_paths claude-import
-CLAUDE_IMPORT_IMPORTS="$CLAUDE_IMPORT_STATE_HOME/imports"
-CLAUDE_IMPORT_STAGING="$CLAUDE_IMPORT_STATE_HOME/staging"
-CLAUDE_IMPORT_LOCK="$CLAUDE_IMPORT_STATE_HOME/run.lock"
-[[ -n "${CLAUDE_IMPORT_PATH:-}" ]] ||
-  CLAUDE_IMPORT_PATH="~/.local/bin:~/.local/share/mise/shims:~/.claude/local:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin"
+CLAUDE_IMPORT_IMPORTS="$ANFS_CLAUDE_IMPORT_STATE_HOME/imports"
+CLAUDE_IMPORT_STAGING="$ANFS_CLAUDE_IMPORT_STATE_HOME/staging"
+CLAUDE_IMPORT_LOCK="$ANFS_CLAUDE_IMPORT_STATE_HOME/run.lock"
+[[ -n "${ANFS_CLAUDE_IMPORT_DIR:-}" ]] ||
+  ANFS_CLAUDE_IMPORT_DIR="~/.local/bin:~/.local/share/mise/shims:~/.claude/local:/opt/homebrew/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin"
 
 CLI_TOOL=claude-import
 CLI_DESCRIPTION="import a project's Claude Code sessions and memory from another machine"
@@ -234,7 +234,7 @@ _cleanup() {
 # killed is removed under it
 _lock() {
   anfs_record_lock "$CLAUDE_IMPORT_LOCK" ||
-    anfs_fail 75 "another claude-import run is importing or undoing${ANFS_LOCK_WHY:+ ($ANFS_LOCK_WHY)}"
+    anfs_fail 75 "another claude-import run is importing or undoing${_ANFS_LOCK_WHY:+ ($_ANFS_LOCK_WHY)}"
   anfs_on_exit _cleanup
   local d
   for d in "$CLAUDE_IMPORT_STAGING"/*/; do
@@ -523,8 +523,8 @@ _bootstrap() {
   [[ -z "$HAS_MEMORY" ]] || m="copied to \`$DMEM\`"
   [[ "$COUNT" != 0 ]] || what='memory was'
   [[ -n "$HAS_MEMORY" ]] || what='conversation was'
-  old=$(_machine remote "$CLAUDE_IMPORT_PATH" 2>/dev/null) || return 1
-  new=$(_machine local "$CLAUDE_IMPORT_PATH" 2>/dev/null) || new=$' | | | unknown | unknown |\nunknown'
+  old=$(_machine remote "$ANFS_CLAUDE_IMPORT_DIR" 2>/dev/null) || return 1
+  new=$(_machine local "$ANFS_CLAUDE_IMPORT_DIR" 2>/dev/null) || new=$' | | | unknown | unknown |\nunknown'
   # each row's kernel (its second line): another one is said, with what changes with it
   oos="${old#*$'\n'}" nos="${new#*$'\n'}" old="${old%%$'\n'*}" new="${new%%$'\n'*}"
   if [[ "$oos" != "$nos" ]]; then
@@ -628,14 +628,14 @@ _load() {
   _kv_read "$REC/rehearsal" REHV
 }
 
-# A free name: CLAUDE_IMPORT_NAME_TRY's words first, then a word of core's list no import here has
+# A free name: _CLAUDE_IMPORT_NAME_TRY's words first, then a word of core's list no import here has
 _new_name() {
   local w tries=0 n
   local -a words=() tried=()
-  read -ra tried <<< "${CLAUDE_IMPORT_NAME_TRY:-}"
+  read -ra tried <<< "${_CLAUDE_IMPORT_NAME_TRY:-}"
   for w in "${tried[@]}"; do [[ -e "$CLAUDE_IMPORT_IMPORTS/$w" ]] || { REPLY="$w"; return 0; }; done
-  [[ -f "$ANFS_LIB_DIR/words" ]] || anfs_fail 69 "$ANFS_LIB_DIR/words: core's word list is missing: upgrade anfs, or give --name"
-  mapfile -t words < <(grep -v '^#' "$ANFS_LIB_DIR/words")
+  [[ -f "$_ANFS_LIB_DIR/words" ]] || anfs_fail 69 "$_ANFS_LIB_DIR/words: core's word list is missing: upgrade anfs, or give --name"
+  mapfile -t words < <(grep -v '^#' "$_ANFS_LIB_DIR/words")
   n=${#words[@]}
   while (( tries++ < 100 )); do
     w="${words[((RANDOM << 15) | RANDOM) % n]}"
@@ -1115,7 +1115,7 @@ cmd_run() {
   local asked=""
   if [[ -n "$bootstrap" ]]; then
     [[ -z "$handoff" ]] || anfs_note "asking the old session for a handoff note..."
-    _ask_handoff "$SSESS" "$SDIR" "$ids" "$handoff" "$CLAUDE_IMPORT_PATH" > "$TMP/handoff.md" 2> "$TMP/handoff.err" ||
+    _ask_handoff "$SSESS" "$SDIR" "$ids" "$handoff" "$ANFS_CLAUDE_IMPORT_DIR" > "$TMP/handoff.md" 2> "$TMP/handoff.err" ||
       { : > "$TMP/handoff.md"; anfs_warn "no handoff note: BOOTSTRAP.md goes without it"; }
     _relay "$TMP/handoff.err"
     [[ -z "$handoff" || -s "$TMP/handoff.err" ]] || asked=1

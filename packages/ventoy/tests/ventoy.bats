@@ -1,11 +1,11 @@
 #!/usr/bin/env bats
-# ventoy — offline: a temp HOME (the ISO store with it), the disk is a directory (VENTOY_DISK),
+# ventoy — offline: a temp HOME (the ISO store with it), the disk is a directory (ANFS_VENTOY_DISK),
 # nothing is mounted, and a download is a stubbed `curl`.
 # The Linux disks, and finding the Ventoy one, are read from stubbed `uname` and `lsblk`.
 #
 #   bats packages/ventoy/tests/ventoy.bats
 
-unset ANFS_JOB ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
+unset ANFS_JOB _ANFS_JOB_SAID  # a person's ANFS_JOB never reaches a test (lib/anfs/job.sh)
 
 # a check that something did not happen (a bare `! cmd` counts only as the last line)
 not() { ! "$@"; }
@@ -41,15 +41,15 @@ setup() {
   HOME=$(cd "$BATS_TEST_TMPDIR/home" && pwd -P)
   XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share"
   XDG_STATE_HOME="$HOME/.local/state" XDG_CACHE_HOME="$HOME/.cache"
-  unset VENTOY_HOME VENTOY_DISK VENTOY_ARCH ANFS_DEBUG ANFS_JSON
-  unset ANFS_CONFIG_HOME ANFS_DATA_HOME ANFS_CACHE_HOME ANFS_STATE_HOME ANFS_ISO_HOME
-  unset VENTOY_CONFIG_HOME VENTOY_DATA_HOME VENTOY_STATE_HOME VENTOY_CACHE_HOME
+  unset ANFS_VENTOY_DIR ANFS_VENTOY_DISK ANFS_VENTOY_ARCH ANFS_DEBUG ANFS_JSON
+  unset ANFS_CONFIG_HOME ANFS_DATA_HOME ANFS_CACHE_HOME ANFS_STATE_HOME ANFS_CACHE_ISOS_HOME
+  unset ANFS_VENTOY_CONFIG_HOME ANFS_VENTOY_DATA_HOME ANFS_VENTOY_STATE_HOME ANFS_VENTOY_CACHE_HOME
   export HOME XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
-  export ANFS_LOG=off ANFS_TABLE=tsv
+  export ANFS_LOG=off _ANFS_TABLE=tsv
   STICK="$HOME/stick"
   STORE="$XDG_CACHE_HOME/anfs/isos"
   mkdir -p "$STICK" "$STORE" "$XDG_CONFIG_HOME/anfs"
-  export VENTOY_DISK="$STICK"
+  export ANFS_VENTOY_DISK="$STICK"
   cat > "$XDG_CONFIG_HOME/anfs/isos.yml" <<'EOF'
 ---
 - id: debian
@@ -86,7 +86,7 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == *"list, ls "* && "$output" == *"store  The ISOs ventoy copies"* ]]
   run "$VENTOY" help store
-  [[ "$output" == *"VENTOY_ARCH"* ]]
+  [[ "$output" == *"ANFS_VENTOY_ARCH"* ]]
   [[ "$output" != *"VENTOY_ISO_DIR"* && "$output" != *" sync "* && "$output" != *"info "* ]]
   run "$VENTOY" bogus
   [ "$status" -eq 64 ]
@@ -143,7 +143,7 @@ EOF
   rm "$STICK/sub/alp-3.2.0-x86_64.iso"
   run "$VENTOY" ls disk: --file='alp*'
   [[ "$output" == *"alp"$'\t'"outdated"$'\t'"amd64"$'\t'"3.1.0"$'\t'"alp-3.1.0-x86_64.iso"* ]]
-  run env -u ANFS_TABLE "$VENTOY" ls disk: --file=mine.iso --json
+  run env -u _ANFS_TABLE "$VENTOY" ls disk: --file=mine.iso --json
   [[ "$output" == *'"iso":null,"status":"unlisted","architecture":null,"version":null,"file":"mine.iso","size":"1","newest":null}'* ]]
   run "$VENTOY" ls 'disk:alp*'
   [ "$status" -eq 64 ]
@@ -166,7 +166,7 @@ EOF
   [ "${#lines[@]}" -eq 1 ]
   run "$VENTOY" ls --status='not on disk' --sort=file --columns=file
   [ "$output" = $'arch.iso\nstray.iso' ]
-  run env -u ANFS_TABLE "$VENTOY" ls store: --file=arch.iso --json
+  run env -u _ANFS_TABLE "$VENTOY" ls store: --file=arch.iso --json
   [[ "$output" == *'"iso":"local/arch","status":"not on disk","architecture":"amd64","version":null,"file":"arch.iso","size":"5","newest":null}'* ]]
   # completion: the places, the disk's ISOs (a directory: no mount), the store's files, the ids
   run "$VENTOY" __complete ls ""
@@ -399,7 +399,7 @@ STUB
     printf '#!/bin/sh\necho "%s $*" >> "$HOME/mount.log"\ncase "%s $1" in *umount*|*unmount*) touch "$HOME/unmounted" ;; *mount*) rm -f "$HOME/unmounted" ;; esac\n' "$cmd" "$cmd" > "$BATS_TEST_TMPDIR/bin/$cmd"
   done
   chmod +x "$BATS_TEST_TMPDIR/bin"/*
-  unset VENTOY_DISK
+  unset ANFS_VENTOY_DISK
 }
 
 @test "disks on Linux: usb disks only, from lsblk, and which have Ventoy on them" {
@@ -443,7 +443,7 @@ State: unknown (not prepared by ventoy: ventoy disk install reads it, and update
   grep -q "^umount " "$HOME/mount.log"
 }
 
-@test "no Ventoy disk, or more than one: VENTOY_DISK has to say" {
+@test "no Ventoy disk, or more than one: ANFS_VENTOY_DISK has to say" {
   disk_stubs
   echo "/dev/sdc usb no -" > "$HOME/disks.txt"
   run "$VENTOY" ls disk:
@@ -452,10 +452,10 @@ State: unknown (not prepared by ventoy: ventoy disk install reads it, and update
   printf '%s\n' "/dev/sdb usb yes -" "/dev/sdc usb yes -" > "$HOME/disks.txt"
   run "$VENTOY" ls disk:
   [ "$status" -eq 1 ]
-  [[ "$output" == *"2 Ventoy disks plugged in (/dev/sdb /dev/sdc)"*"VENTOY_DISK"* ]]
-  VENTOY_DISK="$STICK" run "$VENTOY" ls disk:
+  [[ "$output" == *"2 Ventoy disks plugged in (/dev/sdb /dev/sdc)"*"ANFS_VENTOY_DISK"* ]]
+  ANFS_VENTOY_DISK="$STICK" run "$VENTOY" ls disk:
   [ "$status" -eq 0 ]
-  VENTOY_DISK=/dev/sdc run "$VENTOY" disk path
+  ANFS_VENTOY_DISK=/dev/sdc run "$VENTOY" disk path
   [ "$output" = /dev/sdc ]
 }
 
@@ -468,7 +468,7 @@ State: unknown (not prepared by ventoy: ventoy disk install reads it, and update
 @test "a disk image as a target needs Linux" {
   [[ "$(uname -s)" != Linux ]] || skip "this is Linux"
   : > "$HOME/v.img"
-  VENTOY_DISK="$HOME/v.img" run "$VENTOY" list disk:
+  ANFS_VENTOY_DISK="$HOME/v.img" run "$VENTOY" list disk:
   [ "$status" -eq 69 ]
   [[ "$output" == *"disk images need Linux (losetup)"* ]]
 }
@@ -499,7 +499,7 @@ STUB
 @test "an image that is attached already is not attached a second time" {
   linux_stubs
   : > "$HOME/v.img"
-  ATTACHED=/dev/loop7 VENTOY_DISK="$HOME/v.img" run "$VENTOY" list disk:
+  ATTACHED=/dev/loop7 ANFS_VENTOY_DISK="$HOME/v.img" run "$VENTOY" list disk:
   [ "$status" -eq 1 ]
   [[ "$output" == *"is already attached as /dev/loop7"* ]]
   [ "$(cat "$HOME/losetup.log")" = "losetup -j $HOME/v.img" ]
@@ -511,11 +511,11 @@ STUB
   cp "$BATS_TEST_DIRNAME/../home/.config/anfs/tools/ventoy/ventoy.env" "$XDG_CONFIG_HOME/anfs/tools/ventoy/"
   run "$VENTOY" config list
   [ "$status" -eq 0 ]
-  [[ "$output" == *"VENTOY_IMAGE_SIZE"$'\t'"64G"$'\t'"default"* ]]
-  run "$VENTOY" config set VENTOY_IMAGE_SIZE=32G
+  [[ "$output" == *"ANFS_VENTOY_IMAGE_SIZE"$'\t'"64G"$'\t'"default"* ]]
+  run "$VENTOY" config set ANFS_VENTOY_IMAGE_SIZE=32G
   [ "$status" -eq 0 ]
-  grep -qx "VENTOY_IMAGE_SIZE=32G" "$XDG_CONFIG_HOME/anfs/tools/ventoy/ventoy.local.env"
-  run "$VENTOY" config show VENTOY_IMAGE_SIZE
+  grep -qx "ANFS_VENTOY_IMAGE_SIZE=32G" "$XDG_CONFIG_HOME/anfs/tools/ventoy/ventoy.local.env"
+  run "$VENTOY" config show ANFS_VENTOY_IMAGE_SIZE
   [ "$output" = "32G" ]
 }
 
@@ -529,7 +529,7 @@ STUB
   [ -z "$bad" ] || { printf '%s' "$bad"; false; }
 }
 
-@test "a product's older release on the disk comes in as that release; store:<id> is its newest there, for VENTOY_ARCH" {
+@test "a product's older release on the disk comes in as that release; store:<id> is its newest there, for ANFS_VENTOY_ARCH" {
   cat > "$XDG_CONFIG_HOME/anfs/isos.yml" <<EOF
 ---
 - id: alp
@@ -552,7 +552,7 @@ EOF
   run "$VENTOY" ls store:
   [[ "$output" == *"alp"$'\t'*$'\t'"amd64"$'\t'"3.1.0"$'\t'"alp-3.1.0-x86_64.iso"* ]]
   [[ "$output" == *"alp"$'\t'*$'\t'"amd64"$'\t'"3.2.0"$'\t'"alp-3.2.0-x86_64.iso"* ]]
-  # the id is the newest of VENTOY_ARCH's in the store; cp keeps the disk's older one beside it,
+  # the id is the newest of ANFS_VENTOY_ARCH's in the store; cp keeps the disk's older one beside it,
   # and says disk prune deletes it; which deletes only that one (never arm64's, the only one of it)
   rm -f "$STICK"/*.iso
   printf old > "$STICK/alp-3.1.0-x86_64.iso"
@@ -560,7 +560,7 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == *"1 older release on the disk, replaced by a newer one there: ventoy disk prune deletes it"* ]]
   [ -f "$STICK/alp-3.2.0-x86_64.iso" ] && [ -f "$STICK/alp-3.1.0-x86_64.iso" ]
-  VENTOY_ARCH=arm64 run "$VENTOY" copy store:alp disk:
+  ANFS_VENTOY_ARCH=arm64 run "$VENTOY" copy store:alp disk:
   [ -f "$STICK/alp-3.1.0-aarch64.iso" ]
   run "$VENTOY" disk prune </dev/null
   [ "$status" -eq 77 ]
@@ -578,7 +578,7 @@ EOF
 }
 
 # A real block device for the -b checks (every command that would touch it is a stub), into D;
-# a Ventoy release of our own (VENTOY_HOME) whose Ventoy2Disk.sh logs, says $ON_DISK for -l, and
+# a Ventoy release of our own (ANFS_VENTOY_DIR) whose Ventoy2Disk.sh logs, says $ON_DISK for -l, and
 # fails with $V2D_RC
 prepare_stubs() {
   D=""
@@ -586,10 +586,10 @@ prepare_stubs() {
   for d in /dev/loop0 /dev/sda /dev/vda /dev/mmcblk0 /dev/nvme0n1; do [[ -b "$d" ]] && { D="$d"; break; }; done
   [[ -n "$D" ]] || skip "no block device to stand in"
   disk_stubs
-  export VENTOY_HOME="$HOME/vt" ON_DISK=1.1.17
-  mkdir -p "$VENTOY_HOME/ventoy"
-  echo 1.1.18 > "$VENTOY_HOME/ventoy/version"
-  printf '#!/bin/sh\n[ "$1" = -l ] && { echo "Ventoy Version in Disk: $ON_DISK"; exit 0; }\necho "Ventoy2Disk $*" >> "$HOME/mount.log"\nexit ${V2D_RC:-0}\n' > "$VENTOY_HOME/Ventoy2Disk.sh"
+  export ANFS_VENTOY_DIR="$HOME/vt" ON_DISK=1.1.17
+  mkdir -p "$ANFS_VENTOY_DIR/ventoy"
+  echo 1.1.18 > "$ANFS_VENTOY_DIR/ventoy/version"
+  printf '#!/bin/sh\n[ "$1" = -l ] && { echo "Ventoy Version in Disk: $ON_DISK"; exit 0; }\necho "Ventoy2Disk $*" >> "$HOME/mount.log"\nexit ${V2D_RC:-0}\n' > "$ANFS_VENTOY_DIR/Ventoy2Disk.sh"
 }
 
 @test "disk install on a Ventoy disk updates it: unmounted for it, mounted again where it was, also when it fails" {
@@ -658,12 +658,12 @@ udisksctl mount -b ${d}1" ]
   run "$VENTOY" disk status
   [ "$status" -eq 0 ]
   [[ "$output" == *$'\nVentoy: 1.1.17\nPrepared: 2026-11-01\nPinned: 1.1.18\nState: outdated (1.1.18 is pinned here: ventoy disk install updates it, ISOs kept)' ]]
-  run env -u ANFS_TABLE "$VENTOY" disk status --json
+  run env -u _ANFS_TABLE "$VENTOY" disk status --json
   [[ "$output" == *'"ventoy":"1.1.17","prepared":"2026-11-01","pinned":"1.1.18","state":"outdated"}'* ]]
   # the documented keys (stack AGENTS.md), and from; null for what is not there
   [ "$(yq -p json -o json -I0 'keys' <<< "$output")" = '["disk","from","size","name","mounted","ventoy","prepared","pinned","state"]' ]
   # cp to the disk says so (no terminal: no question), and copies
-  unset VENTOY_HOME
+  unset ANFS_VENTOY_DIR
   mkdir -p "$HOME/.local/lib/ventoy"
   cp "$BATS_TEST_DIRNAME/../home/.local/lib/ventoy/pins.yml" "$HOME/.local/lib/ventoy/"
   echo debian > "$STORE/debian-13.iso"
@@ -678,8 +678,8 @@ udisksctl mount -b ${d}1" ]
 
 @test "the pinned release is fetched the first time a disk command needs it, checked, and kept" {
   prepare_stubs
-  unset VENTOY_HOME
-  export ANFS_PIN_PLATFORM=linux-arm64  # uname is a stub that only says Linux
+  unset ANFS_VENTOY_DIR
+  export _ANFS_PIN_PLATFORM=linux-arm64  # uname is a stub that only says Linux
   local d="$D" mnt="$HOME/mnt/v"
   echo "$d usb yes $mnt" > "$HOME/disks.txt"
   # a release tarball, served by curl, its sum pinned
@@ -883,10 +883,10 @@ EOF
 
 @test "disk install -n: a new image (made, attached, Ventoy installed): nothing made, nothing attached" {
   linux_stubs
-  export VENTOY_HOME="$HOME/vt"
-  mkdir -p "$VENTOY_HOME/ventoy"
-  echo 1.1.18 > "$VENTOY_HOME/ventoy/version"
-  printf '#!/bin/sh\necho "Ventoy2Disk $*" >> "$HOME/mount.log"\n' > "$VENTOY_HOME/Ventoy2Disk.sh"
+  export ANFS_VENTOY_DIR="$HOME/vt"
+  mkdir -p "$ANFS_VENTOY_DIR/ventoy"
+  echo 1.1.18 > "$ANFS_VENTOY_DIR/ventoy/version"
+  printf '#!/bin/sh\necho "Ventoy2Disk $*" >> "$HOME/mount.log"\n' > "$ANFS_VENTOY_DIR/Ventoy2Disk.sh"
   local before
   before=$(snapshot)
   run "$VENTOY" disk install -n "$HOME/v.img" --size 2G -g

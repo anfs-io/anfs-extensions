@@ -45,7 +45,7 @@ _bash_backup_next() {
 # glibc. anfs/zsh's package.yml makes the same call for the same reason, taking zsh from the
 # distro so the login shell is a path in /etc/shells.
 #
-# ppm_login_shell makes it the login shell only when PPM_LOGIN_SHELL is bash (ppm.env).
+# ppm_login_shell makes it the login shell only when ANFS_PPM_LOGIN_SHELL is bash (ppm.env).
 # The path is $(brew_prefix)/bin/bash, never `command -v bash`: hooks run under whatever bash won
 # the PATH race, which in a nested login shell may be /bin/bash itself, so resolving through PATH
 # could register the very 3.2 we are escaping and still look like a success. It is also the

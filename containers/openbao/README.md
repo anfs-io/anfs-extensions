@@ -8,7 +8,7 @@ the open fork of Vault), single node:
                              ^ unix socket (run/)
     snapshots (sidecar) -----+--> OPENBAO_SNAPSHOT_DIR (a site: an NFS dataset on the NAS)
 
-- **Storage**: integrated Raft on local disk (`$PCM_VOLUMES_HOME/openbao/raft`), never on NFS.
+- **Storage**: integrated Raft on local disk (`$ANFS_PCM_VOLUMES_DIR/openbao/raft`), never on NFS.
 - **Seal**: the static seal, a key made on the first start: nobody unseals after a restart or a
   reboot. With lingering and `podman-restart.service` (cim's pcm-openbao kind sets both), the
   `restart: always` containers come back at boot, unsealed.
@@ -52,7 +52,7 @@ pcm exec openbao -s server -- sh -c 'BAO_TOKEN=$(cat /openbao/state/root-token) 
 
 ## State
 
-Made once, by the first start, into `$PCM_VOLUMES_HOME/openbao/state/` (0700, each file 0600,
+Made once, by the first start, into `$ANFS_PCM_VOLUMES_DIR/openbao/state/` (0700, each file 0600,
 the account's own: the containers run as their root, which rootless podman maps to the account):
 
 | File | What |
@@ -66,7 +66,7 @@ None is ever printed: openbao-pcm hands tokens to `bao` through `BAO_TOKEN`. The
 recovery keys (self-init makes none); make them when they are wanted:
 `bao operator rotate-keys -target=recovery` as pcm-root (anfs-avta slice 6).
 
-Not in `$PCM_STATE_HOME/containers/openbao`: pcm has no hook before `up`, and a mount from there
+Not in `$ANFS_PCM_STATE_HOME/containers/openbao`: pcm has no hook before `up`, and a mount from there
 does not exist on a first `up` (validate refuses it on Linux). So the key lives beside the data in
 pcm's volume, where `pcm remove` and `pcm reset` take both together; never in the snapshots.
 
@@ -122,7 +122,7 @@ maps it (`mapall`, the pcm-openbao kind's README, "The snapshots share").
 
 A first start that failed after initializing (its log says why) leaves Raft data without
 self-init's tokens. Start over: `pcm down openbao`, then remove
-`$PCM_VOLUMES_HOME/openbao/{raft,state}`, then `pcm up openbao`.
+`$ANFS_PCM_VOLUMES_DIR/openbao/{raft,state}`, then `pcm up openbao`.
 
 ## Files
 

@@ -31,9 +31,9 @@ Writing a blueprint: the `pim-blueprints` skill (anfs/extensions' skills/).
 | The run lock (the machine's) | `~/.local/state/anfs/tools/pim/run.lock` |
 | Providers | `~/.cache/anfs/tools/pim/plugins` (`TF_PLUGIN_CACHE_DIR`) |
 | OpenTofu | `mise x opentofu@1.13.9` (`lib/pim/tofu.sh`'s pin, cim's) |
-| Settings | `~/.config/anfs/tools/pim/pim.env`: `PIM_RESOLVER` |
+| Settings | `~/.config/anfs/tools/pim/pim.env`: `ANFS_PIM_RESOLVER` |
 
-**Credentials** are the target's: references, resolved by `PIM_RESOLVER` (a command given one
+**Credentials** are the target's: references, resolved by `ANFS_PIM_RESOLVER` (a command given one
 reference, printing its value) for the one tofu process, exported in its subshell alone and
 masked in its log. Empty, the default, is fnox's, which cannot resolve one reference for one
 process yet: `pim deployment apply -n` then writes and validates, and says it stopped before planning.

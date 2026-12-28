@@ -14,7 +14,7 @@
  *                        before-edit --json`. block: throw, the message agm's reason (OpenCode fails the tool
  *                        call with it); warn, or a change a skip lets through: the call goes on and
  *                        the message is added to its result (execute.after); else nothing.
- *   shell.hook("create.before")     AGM_AGENT and DSM_AGENT=opencode in every shell the session
+ *   shell.hook("create.before")     ANFS_ACTOR=opencode in every shell the session
  *                        runs: a skip an agent runs is refused (77).
  *
  * agm missing or failing is not a block: the edit goes through and the agent is told agm could not
@@ -48,7 +48,7 @@ function home(): string {
 // (agm finds them, and writes it)
 function guarded(): boolean {
 	const env = process.env;
-	const base = env.AGM_CACHE_HOME || path.join(env.XDG_CACHE_HOME || path.join(home(), ".cache"), "anfs", "tools", "agm");
+	const base = env.ANFS_AGM_CACHE_HOME || path.join(env.XDG_CACHE_HOME || path.join(home(), ".cache"), "anfs", "tools", "agm");
 	let text: string;
 	try {
 		text = fs.readFileSync(path.join(base, "guard.tsv"), "utf8");
@@ -109,7 +109,7 @@ function agm(args: string[]): string {
 		encoding: "utf8",
 		timeout: TIMEOUT_MS,
 		stdio: ["ignore", "pipe", "pipe"],
-		env: { ...process.env, AGM_AGENT: AGENT, DSM_AGENT: AGENT },
+		env: { ...process.env, ANFS_ACTOR: process.env.ANFS_ACTOR || AGENT },
 	});
 	const out = typeof r.stdout === "string" ? r.stdout : "";
 	if (!r.error && !r.signal && (r.status === 0 || (r.status === 1 && out.trim()))) return out;
@@ -247,7 +247,7 @@ async function setup(ctx: any) {
 	});
 
 	await ctx.shell.hook("create.before", async (event: any) => {
-		if (event && event.env) { event.env.AGM_AGENT = AGENT; event.env.DSM_AGENT = AGENT; }
+		if (event && event.env) { event.env.ANFS_ACTOR = process.env.ANFS_ACTOR || AGENT; }
 	});
 }
 

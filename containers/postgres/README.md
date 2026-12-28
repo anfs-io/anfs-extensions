@@ -27,7 +27,7 @@ x-pcm:
 - creates each extension in `extensions=` as the superuser and grants its functions to the
   role (an untrusted one, e.g. `amcheck`; trusted ones such as `pg_trgm` the owner creates
   itself);
-- prints the role's connection, which pcm injects as `PCM_POSTGRES_URL`, `_HOST`, `_PORT`,
+- prints the role's connection, which pcm injects as `_PCM_POSTGRES_URL`, `_HOST`, `_PORT`,
   `_USER`, `_PASSWORD`, `_DATABASE`; the host is `postgres`, its name on the shared network (not the
   container name, whose underscores strict URL parsers, the JVM's among them, reject). A dependent
   uses only these, never the superuser's.
@@ -93,8 +93,8 @@ and says what to do. Dev data is throwaway, so `pcm reset -y postgres` (fresh, e
 other way.
 
 The image is `postgres:18-alpine`; 18's image keeps its cluster at `/var/lib/postgresql/18/docker`,
-and pcm mounts `$PCM_VOLUMES_HOME/postgres` at `/var/lib/postgresql` (until 2026-12, 17 kept it at
-`$PCM_VOLUMES_HOME/postgres/pgdata`). The 17 to 18 upgrade of 2026-12-17 was by hand, the old
+and pcm mounts `$ANFS_PCM_VOLUMES_DIR/postgres` at `/var/lib/postgresql` (until 2026-12, 17 kept it at
+`$ANFS_PCM_VOLUMES_DIR/postgres/pgdata`). The 17 to 18 upgrade of 2026-12-17 was by hand, the old
 cluster moved aside to `pgdata-17.old`; `pcm upgrade postgres --from <it> --from-tag 17-alpine`
 carries it over. A dependent that keeps state of its own tied to its database (GitLab's
 `/etc/gitlab` secrets, n8n's encryption key with its credentials) may want `pcm reset -y <it>`

@@ -13,7 +13,7 @@ Checked against GitLab's docs for 19.x (2026-12-17; the pinned tag is 19.6.4):
 - **PostgreSQL**: GitLab 19.x needs PostgreSQL 17 at least, 18 at most
   (<https://docs.gitlab.com/install/requirements/>). The shared postgres is
   `postgres:18-alpine`: supported. Its bind makes the `gitlab` database and the `gitlab` role
-  owning it (`database: gitlab`) and GitLab's connection comes from `PCM_POSTGRES_HOST/PORT/USER/PASSWORD/
+  owning it (`database: gitlab`) and GitLab's connection comes from `ANFS_PCM_POSTGRES_HOST/PORT/USER/PASSWORD/
   DATABASE` (`gitlab_rails['db_*']`, read through `ENV` in the omnibus config).
 - **Extensions**: GitLab requires `amcheck` (since 18.4), `btree_gist`, `pg_trgm` and `plpgsql`
   in its database, and creating one takes a superuser. The alpine image ships the contrib
@@ -32,7 +32,7 @@ Checked against GitLab's docs for 19.x (2026-12-17; the pinned tag is 19.6.4):
   standalone (no Cluster). The shared valkey is 9 (9.1 when checked): above the version GitLab
   names and tests, a Redis-compatible server; the risk is a 9.x behaviour change GitLab has not
   met, which the Sapphire run is the first test of. GitLab uses its own logical db
-  (`gitlab_rails['redis_database']` from `PCM_VALKEY_DATABASE`; omnibus puts it in every
+  (`gitlab_rails['redis_database']` from `_PCM_VALKEY_DATABASE`; omnibus puts it in every
   component's Redis URL, Workhorse's too), which GitLab's docs do not discuss either way. The
   shared valkey's `noeviction` is what Sidekiq needs.
 - **Monitoring**: GitLab's bundled Prometheus, Alertmanager and exporters are off (the memory
@@ -56,7 +56,7 @@ have no `memory:` limit. GitLab's requirements page asks 8 GB minimum and 16 GB 
 node serving real users: raise `memory:` and the profile together for that.
 
 It fits a 32 GB amd64 host, or Sapphire. On a Mac whose podman machine has 4 GiB: pcm resizes
-the machine to the sum plus `PCM_MACHINE_HEADROOM` when nothing runs, and refuses when something
+the machine to the sum plus `ANFS_PCM_MACHINE_HEADROOM` when nothing runs, and refuses when something
 does; give the machine room first (`pcm machine resize 8g`). The image is published for amd64
 and arm64; it is about 1.5 GB to pull, 3-4 GB unpacked.
 
@@ -85,7 +85,7 @@ the host from `GITLAB_HOSTS`, `gitlab.localhost` when empty). Sign in as `root` 
 `GITLAB_ROOT_PASSWORD`, which GitLab reads on the first start only (an empty database). Set
 your own in a `.env` beside the schema (or fnox) before the first `pcm up`; the default is
 insecure. If GitLab rejected it (too weak or a common one), root has none: the image writes a
-random one to `/etc/gitlab/initial_root_password` (`$PCM_VOLUMES_HOME/gitlab/config/`) and
+random one to `/etc/gitlab/initial_root_password` (`$ANFS_PCM_VOLUMES_DIR/gitlab/config/`) and
 deletes it after 24 hours. Or reset it:
 
 ```sh
@@ -157,14 +157,14 @@ one (pg_upgrade, for all its databases) before GitLab, not a PostgreSQL of GitLa
 ## Backups
 
 Two places: the `gitlab` database in the shared postgres, and three directories under
-`$PCM_VOLUMES_HOME/gitlab/`: `config` (gitlab.rb and `gitlab-secrets.json`), `logs`, `data`
+`$ANFS_PCM_VOLUMES_DIR/gitlab/`: `config` (gitlab.rb and `gitlab-secrets.json`), `logs`, `data`
 (repositories, uploads, CI artifacts). GitLab's backup, `gitlab-backup`, dumps the database
 over the same connection (with the image's own `pg_dump`, which must be the server's major or
 newer: check on the first run) and leaves out the config:
 
 ```sh
 pcm exec gitlab -- gitlab-backup create             # -> data/backups/<ts>_gitlab_backup.tar
-cp -a "$PCM_VOLUMES_HOME/gitlab/config" <safe place>  # gitlab-secrets.json: without it a restore
+cp -a "$ANFS_PCM_VOLUMES_DIR/gitlab/config" <safe place>  # gitlab-secrets.json: without it a restore
                                                       # loses CI variables and 2FA
 ```
 
@@ -180,6 +180,6 @@ on its own now; pair it with `podman exec postgres_postgres_1 pg_dump -U postgre
 - Valkey's and postgres's hosts are their names on the shared network (`valkey`, `postgres`),
   which bind prints, not the containers' own names (`valkey_valkey_1`, with underscores that a
   JVM's URI parser rejects; anfs-0hny).
-- Reconfigure reads the `PCM_*` values from the container's environment, so a `pcm exec gitlab --
+- Reconfigure reads the `ANFS_PCM_*` values from the container's environment, so a `pcm exec gitlab --
   gitlab-ctl reconfigure` has them; after the shared postgres's password changes, `pcm up gitlab`
   (a new container), not a reconfigure.

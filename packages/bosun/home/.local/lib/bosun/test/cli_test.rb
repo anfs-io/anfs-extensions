@@ -6,7 +6,7 @@ module Bosun
   class CLITest < Test
     test "parses the flags into settings names" do
       flags = CLI.parse(%w[--root /x --model claude-opus-5-5 --toolset tasks --yolo --headless])
-      assert_equal({"root" => "/x", "BOSUN_MODEL" => "claude-opus-5-5", "toolset" => "tasks", "yolo" => true,
+      assert_equal({"root" => "/x", "ANFS_BOSUN_MODEL" => "claude-opus-5-5", "toolset" => "tasks", "yolo" => true,
                     "headless" => true}, flags)
     end
 
@@ -21,9 +21,9 @@ module Bosun
     end
 
     test "--model is the run's model, from the command line" do
-      settings = Settings.load({"BOSUN_MODEL" => "claude-opus-5-5"})
-      assert_equal "claude-opus-5-5", settings["BOSUN_MODEL"]
-      assert_equal "command line", settings.rows.find { |r| r[0] == "BOSUN_MODEL" }[2]
+      settings = Settings.load({"ANFS_BOSUN_MODEL" => "claude-opus-5-5"})
+      assert_equal "claude-opus-5-5", settings["ANFS_BOSUN_MODEL"]
+      assert_equal "command line", settings.rows.find { |r| r[0] == "ANFS_BOSUN_MODEL" }[2]
     end
 
     test "refuses a root that isn't a folder, and a run with no credential" do
@@ -33,7 +33,7 @@ module Bosun
     end
 
     test "refuses a setting of the wrong kind" do
-      ENV["BOSUN_MAX_STEPS"] = "lots"
+      ENV["ANFS_BOSUN_MAX_STEPS"] = "lots"
       ENV["ANTHROPIC_API_KEY"] = "test-key"
       assert_includes capture_err { assert_equal 1, CLI.main(["--root", root, "--headless"]) }, "positive whole number"
     end
@@ -41,8 +41,8 @@ module Bosun
     test "marks the environment every tool's command inherits" do
       env = {}
       CLI.mark_environment!(env)
-      assert_equal %w[bosun bosun 1], env.values_at("AGM_AGENT", "DSM_AGENT", "BOSUN")
-      assert_match(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/, env["BOSUN_SESSION_ID"])
+      assert_equal %w[bosun bosun 1], env.values_at("AGM_AGENT", "DSM_AGENT", "_BOSUN")
+      assert_match(/\A\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\z/, env["_BOSUN_SESSION_ID"])
     end
   end
 end

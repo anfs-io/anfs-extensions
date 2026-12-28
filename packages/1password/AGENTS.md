@@ -64,7 +64,7 @@ handler needs no guard: without anfs/ssh the hook never runs.
    via `ps`. The vsm plugin passes only names and stamps.
 6. **`opm` and the vsm plugin run `op` via `env -u OP_SERVICE_ACCOUNT_TOKEN`**,
    so they authenticate as the human even inside a provisioned directory.
-7. **Every token item is tagged `$OPM_TAG` and carries scope metadata
+7. **Every token item is tagged `$ANFS_OPM_TAG` and carries scope metadata
    fields.** It is the only queryable index of what has been provisioned, because
    vaults and service accounts cannot be tagged. Do not stop writing the tag or
    the fields; `list` depends on them.

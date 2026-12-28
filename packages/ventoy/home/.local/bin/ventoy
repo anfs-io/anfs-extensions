@@ -23,39 +23,39 @@ fi
 source "$_anfs_lib/bash.sh"
 # shellcheck source=/dev/null
 source "$_anfs_lib/paths.sh"
-if [[ ! -f "$ANFS_LIB_DIR/table.sh" || ! -f "$ANFS_LIB_DIR/iso.sh" || ! -f "$ANFS_LIB_DIR/pins.sh" ]]; then
-  echo "ventoy: $ANFS_LIB_DIR is out of date: upgrade anfs, or set ANFS_LIB" >&2
+if [[ ! -f "$_ANFS_LIB_DIR/table.sh" || ! -f "$_ANFS_LIB_DIR/iso.sh" || ! -f "$_ANFS_LIB_DIR/pins.sh" ]]; then
+  echo "ventoy: $_ANFS_LIB_DIR is out of date: upgrade anfs, or set ANFS_LIB" >&2
   exit 69
 fi
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/log.sh"
+source "$_ANFS_LIB_DIR/log.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/sources.sh"
+source "$_ANFS_LIB_DIR/sources.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/iso.sh"
+source "$_ANFS_LIB_DIR/iso.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/cli.sh"
+source "$_ANFS_LIB_DIR/cli.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/table.sh"
+source "$_ANFS_LIB_DIR/table.sh"
 # shellcheck source=/dev/null
-source "$ANFS_LIB_DIR/pins.sh"
+source "$_ANFS_LIB_DIR/pins.sh"
 # The config group (lib/anfs/config.sh), when core has it
 # shellcheck source=/dev/null
-if [[ -f "$ANFS_LIB_DIR/config.sh" ]]; then source "$ANFS_LIB_DIR/config.sh"; fi
+if [[ -f "$_ANFS_LIB_DIR/config.sh" ]]; then source "$_ANFS_LIB_DIR/config.sh"; fi
 
 anfs_tool_paths ventoy
 anfs_gitsrc_env
 # Empty: the release pins.yml pins, fetched when a disk command needs it (ventoy_release)
-: "${VENTOY_HOME:=}"
+: "${ANFS_VENTOY_DIR:=}"
 VENTOY_PINS="$HOME/.local/lib/ventoy/pins.yml"
-VENTOY_MOUNT="$VENTOY_CACHE_HOME/mnt"
+VENTOY_MOUNT="$ANFS_VENTOY_CACHE_HOME/mnt"
 # What disk install records on a disk's data partition: the Ventoy it installed, and when
 VENTOY_RECORD=ventoy/anfs.json
-: "${VENTOY_IMAGE_SIZE:=64G}"
+: "${ANFS_VENTOY_IMAGE_SIZE:=64G}"
 # The architecture of what goes on a disk: the releases the store and the catalog mean by an id
-# (lib/anfs/iso.sh's ANFS_ISO_ARCH), whatever this machine is
-: "${VENTOY_ARCH:=amd64}"
-export ANFS_ISO_ARCH="$VENTOY_ARCH"
+# (lib/anfs/iso.sh's _ANFS_ISO_ARCH), whatever this machine is
+: "${ANFS_VENTOY_ARCH:=amd64}"
+export _ANFS_ISO_ARCH="$ANFS_VENTOY_ARCH"
 
 EX_UNAVAIL=69
 # The STATUS colors of ventoy ls (table.sh): green there and current, yellow superseded, dim not there
@@ -76,7 +76,7 @@ cli_cmd "disk install" "Install or update Ventoy on a disk, to the release pinne
 A disk with Ventoy on it is updated, its ISOs kept: nothing to do when it has the
 pinned release already, and never a downgrade. Any other disk is installed on,
 which erases it (the device path typed to confirm); -f reinstalls over Ventoy.
-Linux. The disk is the one named, else VENTOY_DISK, else the Ventoy disk found.
+Linux. The disk is the one named, else ANFS_VENTOY_DISK, else the Ventoy disk found.
 A path that does not exist yet is created as a sparse disk image:
   ventoy disk install ~/ventoy.img --size 32G
 A mounted disk is unmounted for an update and mounted again where it was. The
@@ -87,7 +87,7 @@ mounted again) and changes nothing: no fetch, no attach, no mount; the plan
 comes before the question." \
   --opt "-n --dry-run: Print the plan: the disk, what is erased or kept; change nothing" \
   --opt "-f --force: Reinstall even if Ventoy is already on the disk (erases it)" \
-  --opt "--size SIZE: Size of a new image (default \$VENTOY_IMAGE_SIZE, else 64G)" \
+  --opt "--size SIZE: Size of a new image (default \$ANFS_VENTOY_IMAGE_SIZE, else 64G)" \
   --opt "-y --yes: Do not ask before an update (an install always asks)" \
   --passthrough --arg "[disk]" --changes
 cli_cmd "disk status" "The disk, and its Ventoy against the release pinned here
@@ -104,7 +104,7 @@ names. As iso prune does for the store. Lists them, and asks first. -n prints
 the plan and changes nothing (the disk mounted already: -n mounts nothing)." \
   --opt "-n --dry-run: Print the plan: each ISO deleted and what replaces it; change nothing" \
   --opt "-y --yes: Do not ask before deleting" --changes
-cli_cmd "disk path" "Print the disk: VENTOY_DISK, else the Ventoy disk plugged in
+cli_cmd "disk path" "Print the disk: ANFS_VENTOY_DISK, else the Ventoy disk plugged in
 
 For another tool's line: pmm up <machine> --media \"\$(ventoy disk path)\""
 cli_group plugin "The disk's plugin files: ventoy/ (ventoy.json and what it names)"
@@ -180,19 +180,19 @@ cli_topic store "The ISOs ventoy copies: the iso command's store"
 
 topic_disk() {
   cat <<'TOPIC'
-The disk is VENTOY_DISK when it is set, else found: the one USB disk with
-Ventoy on it (ventoy disk list says which; more than one, and VENTOY_DISK has
-to choose). VENTOY_DISK is a disk or its data partition (Linux), a disk image
+The disk is ANFS_VENTOY_DISK when it is set, else found: the one USB disk with
+Ventoy on it (ventoy disk list says which; more than one, and ANFS_VENTOY_DISK has
+to choose). ANFS_VENTOY_DISK is a disk or its data partition (Linux), a disk image
 file (Linux; attached with losetup and detached again), or a mounted
 directory, e.g. /dev/disk/by-id/usb-... (stable across replugs, unlike
 /dev/sdX) or /srv/nfs/pikvm/ventoy.img. A data partition that is mounted
 already (a desktop's automount, macOS's /Volumes/Ventoy) is used where it is;
 one that is not is mounted for the command and unmounted again (Linux). For
-one command: VENTOY_DISK=/dev/sdc ventoy ls disk:. Only *.iso files on the
+one command: ANFS_VENTOY_DISK=/dev/sdc ventoy ls disk:. Only *.iso files on the
 disk are ever copied or removed, and the files under ventoy/ by plugin apply.
 
-VENTOY_IMAGE_SIZE is the size of images disk install creates (default 64G);
-VENTOY_HOME a Ventoy release of your own for disk install (default: the one
+ANFS_VENTOY_IMAGE_SIZE is the size of images disk install creates (default 64G);
+ANFS_VENTOY_DIR a Ventoy release of your own for disk install (default: the one
 ~/.local/lib/ventoy/pins.yml pins, fetched when first needed). ventoy config
 ls shows the settings.
 TOPIC
@@ -210,8 +210,8 @@ topic_store() {
   cat <<'TOPIC'
 The catalog and the store are the iso command's (anfs/iso): iso pull <id>
 fills the store (~/.cache/anfs/isos), iso catalog ls lists what it could hold.
-VENTOY_ARCH is what ventoy means by an id (default amd64: store:alpine is its
-x86_64 release, whatever this machine is); iso has its own ISO_ARCH (amd64
+ANFS_VENTOY_ARCH is what ventoy means by an id (default amd64: store:alpine is its
+x86_64 release, whatever this machine is); iso has its own ANFS_ISO_ARCH (amd64
 too).
 TOPIC
 }
@@ -269,10 +269,10 @@ attach_image() {
   DISK="$LOOP_DEV"
 }
 
-# Sets DISK from the argument, else $VENTOY_DISK. Symlinks such as /dev/disk/by-id/... resolve to
+# Sets DISK from the argument, else $ANFS_VENTOY_DISK. Symlinks such as /dev/disk/by-id/... resolve to
 # the real device; a disk image file is attached to a loop device ("ro" or "rw", default rw).
 resolve_disk() {
-  DISK="${1:-${VENTOY_DISK:-}}"
+  DISK="${1:-${ANFS_VENTOY_DISK:-}}"
   [[ -z "$DISK" || ! -L "$DISK" ]] || DISK="$(readlink -f "$DISK")"
   [[ ! -f "$DISK" ]] || attach_image "$(readlink -f "$DISK")" "${2:-rw}"
 }
@@ -337,11 +337,11 @@ ventoy_disks() {
   done < <(usb_disks)
 }
 
-# Sets DISK_SPEC to the disk the commands use, and DISK_FROM to where it came from: VENTOY_DISK
-# when it is set, else the one Ventoy disk plugged in. More than one, and VENTOY_DISK has to choose.
+# Sets DISK_SPEC to the disk the commands use, and DISK_FROM to where it came from: ANFS_VENTOY_DISK
+# when it is set, else the one Ventoy disk plugged in. More than one, and ANFS_VENTOY_DISK has to choose.
 pick_disk() {
   local -a found=()
-  DISK_SPEC="${VENTOY_DISK:-}" DISK_FROM=VENTOY_DISK
+  DISK_SPEC="${ANFS_VENTOY_DISK:-}" DISK_FROM=ANFS_VENTOY_DISK
   [[ -z "$DISK_SPEC" ]] || return 0
   mapfile -t found < <(ventoy_disks)
   DISK_FROM=found
@@ -353,9 +353,9 @@ pick_disk() {
         DISK_SPEC=/Volumes/Ventoy
         return 0
       fi
-      anfs_fail "$EX_UNAVAIL" "no Ventoy disk plugged in (ventoy disk list shows the USB disks; ventoy disk install <disk> installs Ventoy on one), and VENTOY_DISK is not set"
+      anfs_fail "$EX_UNAVAIL" "no Ventoy disk plugged in (ventoy disk list shows the USB disks; ventoy disk install <disk> installs Ventoy on one), and ANFS_VENTOY_DISK is not set"
       ;;
-    *) die "${#found[@]} Ventoy disks plugged in (${found[*]}): choose one with ventoy config set VENTOY_DISK=<disk>, or for one command VENTOY_DISK=<disk> ventoy ..." ;;
+    *) die "${#found[@]} Ventoy disks plugged in (${found[*]}): choose one with ventoy config set ANFS_VENTOY_DISK=<disk>, or for one command ANFS_VENTOY_DISK=<disk> ventoy ..." ;;
   esac
 }
 
@@ -416,7 +416,7 @@ open_stick() {
   MOUNTED_PART="$part"
 }
 
-# A disk command's disk: the one named, else pick_disk's (VENTOY_DISK, else the one found)
+# A disk command's disk: the one named, else pick_disk's (ANFS_VENTOY_DISK, else the one found)
 disk_or_pick() {
   if [[ -n "${1:-}" ]]; then
     DISK_SPEC="$1"
@@ -430,30 +430,30 @@ disk_or_pick() {
 # The pinned version ("1.1.18"), into REPLY; "" when pins.yml does not read
 pinned_version() {
   REPLY=""
-  ANFS_PIN_PLATFORM="${ANFS_PIN_PLATFORM:-linux-amd64}" anfs_pin_read "$VENTOY_PINS" ventoy 2>/dev/null || return 0
+  _ANFS_PIN_PLATFORM="${_ANFS_PIN_PLATFORM:-linux-amd64}" anfs_pin_read "$VENTOY_PINS" ventoy 2>/dev/null || return 0
   REPLY="${PIN_VERSION#v}"
 }
 
-# The release disk install installs: VENTOY_HOME when set, else the pinned one, fetched (and
-# checked) the first time. VENTOY_REL (its directory), VENTOY_REL_VERSION.
+# The release disk install installs: ANFS_VENTOY_DIR when set, else the pinned one, fetched (and
+# checked) the first time. _VENTOY_REL (its directory), VENTOY_REL_VERSION.
 ventoy_release() {
-  if [[ -n "$VENTOY_HOME" ]]; then
-    [[ -f "$VENTOY_HOME/Ventoy2Disk.sh" ]] || anfs_fail "$EX_UNAVAIL" "VENTOY_HOME is $(anfs_display "$VENTOY_HOME"), which has no Ventoy2Disk.sh (unset it for the pinned release)"
-    VENTOY_REL="$VENTOY_HOME"
+  if [[ -n "$ANFS_VENTOY_DIR" ]]; then
+    [[ -f "$ANFS_VENTOY_DIR/Ventoy2Disk.sh" ]] || anfs_fail "$EX_UNAVAIL" "ANFS_VENTOY_DIR is $(anfs_display "$ANFS_VENTOY_DIR"), which has no Ventoy2Disk.sh (unset it for the pinned release)"
+    _VENTOY_REL="$ANFS_VENTOY_DIR"
   else
     [[ -f "$VENTOY_PINS" ]] || anfs_fail "$EX_UNAVAIL" "$(anfs_display "$VENTOY_PINS") is missing; install anfs/ventoy again (ppm install ventoy)"
     anfs_pin_read "$VENTOY_PINS" ventoy || anfs_fail "$EX_UNAVAIL" "$PIN_ERR"
-    [[ -d "$VENTOY_DATA_HOME/$PIN_VERSION/${PIN_DIR##*/}" ]] || anfs_note "fetching Ventoy ${PIN_VERSION#v} (the release anfs/ventoy pins)"
+    [[ -d "$ANFS_VENTOY_DATA_HOME/$PIN_VERSION/${PIN_DIR##*/}" ]] || anfs_note "fetching Ventoy ${PIN_VERSION#v} (the release anfs/ventoy pins)"
     anfs_pin_fetch "$VENTOY_PINS" ventoy ventoy || anfs_fail "$EX_UNAVAIL" "Ventoy: $PIN_ERR"
-    VENTOY_REL="$REPLY"
+    _VENTOY_REL="$REPLY"
   fi
-  VENTOY_REL_VERSION="$(cat "$VENTOY_REL/ventoy/version" 2>/dev/null)" || VENTOY_REL_VERSION=""
+  VENTOY_REL_VERSION="$(cat "$_VENTOY_REL/ventoy/version" 2>/dev/null)" || VENTOY_REL_VERSION=""
 }
 
 # Run Ventoy2Disk.sh from its own directory, as it expects
 ventoy2disk() {
-  [[ -n "${VENTOY_REL:-}" ]] || ventoy_release
-  (cd "$VENTOY_REL" && sudo sh ./Ventoy2Disk.sh "$@")
+  [[ -n "${_VENTOY_REL:-}" ]] || ventoy_release
+  (cd "$_VENTOY_REL" && sudo sh ./Ventoy2Disk.sh "$@")
 }
 
 # The Ventoy version on <disk>, read by Ventoy2Disk.sh (root: the VTOYEFI partition), into REPLY
@@ -519,15 +519,15 @@ dry_stick() {
 # The release disk install would put on a disk, without fetching it: VENTOY_REL_VERSION, and a
 # row of the plan when the pinned release is not fetched yet
 dry_release() {
-  if [[ -n "$VENTOY_HOME" ]]; then
-    VENTOY_REL_VERSION="$(cat "$VENTOY_HOME/ventoy/version" 2>/dev/null)" || VENTOY_REL_VERSION=""
+  if [[ -n "$ANFS_VENTOY_DIR" ]]; then
+    VENTOY_REL_VERSION="$(cat "$ANFS_VENTOY_DIR/ventoy/version" 2>/dev/null)" || VENTOY_REL_VERSION=""
     return 0
   fi
   [[ -f "$VENTOY_PINS" ]] || anfs_fail "$EX_UNAVAIL" "$(anfs_display "$VENTOY_PINS") is missing; install anfs/ventoy again (ppm install ventoy)"
   anfs_pin_read "$VENTOY_PINS" ventoy || anfs_fail "$EX_UNAVAIL" "$PIN_ERR"
   VENTOY_REL_VERSION="${PIN_VERSION#v}"
-  [[ -d "$VENTOY_DATA_HOME/$PIN_VERSION/${PIN_DIR##*/}" ]] ||
-    anfs_change "ventoy@$VENTOY_REL_VERSION" create plan "the release anfs/ventoy pins, fetched into $(anfs_display "$VENTOY_DATA_HOME/$PIN_VERSION") and checked against its pin"
+  [[ -d "$ANFS_VENTOY_DATA_HOME/$PIN_VERSION/${PIN_DIR##*/}" ]] ||
+    anfs_change "ventoy@$VENTOY_REL_VERSION" create plan "the release anfs/ventoy pins, fetched into $(anfs_display "$ANFS_VENTOY_DATA_HOME/$PIN_VERSION") and checked against its pin"
 }
 
 # The rows of an update of <disk> from <on disk> to the release here, as <status>: the
@@ -563,7 +563,7 @@ install_plan() {
   dry_release
   if [[ ! -e "$target" ]]; then
     [[ "$target" != /dev/* ]] || die "$target not found (list disks with: ventoy disk list)"
-    anfs_change "$target" create plan "a sparse disk image of ${size:-$VENTOY_IMAGE_SIZE}: it is not there"
+    anfs_change "$target" create plan "a sparse disk image of ${size:-$ANFS_VENTOY_IMAGE_SIZE}: it is not there"
     anfs_change "$target" run plan "attached as a loop device (losetup), detached at the end"
     IMAGE="$target" install_rows "$target" "$mode" plan "$@"
     anfs_changes_plan "Would make the image $target and install Ventoy $VENTOY_REL_VERSION on it"
@@ -584,8 +584,8 @@ install_plan() {
     part="$(data_partition "$DISK")" mnt=""
     [[ -z "$part" ]] || mnt="$(mountpoint_of "$part")"
     if [[ -n "$mnt" ]] && read_record "$mnt"; then on_disk="$RECORD_VERSION"
-    elif [[ -n "$VENTOY_HOME" || -d "$VENTOY_DATA_HOME/${PIN_VERSION:-none}/${PIN_DIR##*/}" ]]; then
-      [[ -n "$VENTOY_HOME" ]] || VENTOY_REL="$VENTOY_DATA_HOME/$PIN_VERSION/${PIN_DIR##*/}"
+    elif [[ -n "$ANFS_VENTOY_DIR" || -d "$ANFS_VENTOY_DATA_HOME/${PIN_VERSION:-none}/${PIN_DIR##*/}" ]]; then
+      [[ -n "$ANFS_VENTOY_DIR" ]] || _VENTOY_REL="$ANFS_VENTOY_DATA_HOME/$PIN_VERSION/${PIN_DIR##*/}"
       disk_ventoy_version "$DISK"; on_disk="$REPLY"
     fi
     if [[ -n "$on_disk" && "$on_disk" == "$VENTOY_REL_VERSION" ]]; then
@@ -649,8 +649,8 @@ cmd_disk_install() {
   # A path that does not exist yet becomes a new (sparse) disk image
   if [[ ! -e "$target" ]]; then
     [[ "$target" != /dev/* ]] || die "$target not found (list disks with: ventoy disk list)"
-    truncate -s "${size:-$VENTOY_IMAGE_SIZE}" "$target" || die "could not create image $target"
-    anfs_change "$target" create done "a sparse disk image of ${size:-$VENTOY_IMAGE_SIZE}"
+    truncate -s "${size:-$ANFS_VENTOY_IMAGE_SIZE}" "$target" || die "could not create image $target"
+    anfs_change "$target" create done "a sparse disk image of ${size:-$ANFS_VENTOY_IMAGE_SIZE}"
     new_image=true
   elif [[ -n "$size" ]]; then
     cli_usage_err "--size only sizes a new image; $target exists (delete it to recreate it with another size)"
@@ -678,7 +678,7 @@ cmd_disk_install() {
   fi
   anfs_change "$DISK" create done "Ventoy $VENTOY_REL_VERSION installed (Ventoy2Disk.sh $mode${opts[*]:+ ${opts[*]}})"
   record_row "$DISK" "$VENTOY_REL_VERSION"
-  anfs_changes_end "Installed Ventoy $VENTOY_REL_VERSION on $target" "ventoy disk status${VENTOY_DISK:+ $target}"
+  anfs_changes_end "Installed Ventoy $VENTOY_REL_VERSION on $target" "ventoy disk status${ANFS_VENTOY_DISK:+ $target}"
 }
 
 # A Ventoy disk to the release here, its ISOs kept: nothing when it has it, never a downgrade
@@ -767,17 +767,17 @@ remount_parts() {
 
 # Mount <part> on <mnt> again. The update rewrote the partition table, so the partition comes
 # back a moment later (udisks recreates its object after udev): tried each second for
-# VENTOY_REMOUNT_WAIT seconds, and done when the desktop's automount got there first.
+# ANFS_VENTOY_REMOUNT_WAIT seconds, and done when the desktop's automount got there first.
 remount_part() {
   local part="$1" mnt="$2" i
-  for ((i = 0; i <= ${VENTOY_REMOUNT_WAIT:-15}; i++)); do
+  for ((i = 0; i <= ${ANFS_VENTOY_REMOUNT_WAIT:-15}; i++)); do
     [[ -z "$(mountpoint_of "$part")" ]] || return 0
     if udisks_mount "$mnt"; then
       udisksctl mount -b "$part" >/dev/null 2>&1 && return 0
     else
       sudo mount "$part" "$mnt" 2>/dev/null && return 0
     fi
-    [[ $i -eq ${VENTOY_REMOUNT_WAIT:-15} ]] || sleep 1
+    [[ $i -eq ${ANFS_VENTOY_REMOUNT_WAIT:-15} ]] || sleep 1
   done
   return 1
 }
@@ -786,7 +786,7 @@ remount_part() {
 # a disk that is not mounted is mounted read-only for it, as ls does)
 cmd_disk_status() {
   local spec size="" name="" mounted pinned state dev rest
-  [[ -z "${1:-}" ]] || VENTOY_DISK="$1"
+  [[ -z "${1:-}" ]] || ANFS_VENTOY_DISK="$1"
   pick_disk
   spec="$DISK_SPEC"
   [[ ! -L "$spec" ]] || spec="$(readlink -f "$spec")"
@@ -802,8 +802,8 @@ cmd_disk_status() {
   mounted="$STICK_DIR"
   [[ -z "$MOUNTED_PART" ]] || mounted=""
   read_record "$STICK_DIR" || true
-  if [[ -n "$VENTOY_HOME" ]]; then
-    pinned="$(cat "$VENTOY_HOME/ventoy/version" 2>/dev/null)" || pinned=""
+  if [[ -n "$ANFS_VENTOY_DIR" ]]; then
+    pinned="$(cat "$ANFS_VENTOY_DIR/ventoy/version" 2>/dev/null)" || pinned=""
   else
     pinned_version
     pinned="$REPLY"
@@ -1000,7 +1000,7 @@ list_disk() {
     fi
     rows+="$(anfs_row "$(anfs_iso_qualified "$id")" "$status" "${DISK_ARCH[$rel]:-}" "$version" "$rel" "$(human_size "$STICK_DIR/$rel")" "$REPLY")"$'\n'
   done
-  printf '%s' "$rows" | ANFS_TABLE_TONES="$VENTOY_TONES" anfs_table
+  printf '%s' "$rows" | _ANFS_TABLE_TONES="$VENTOY_TONES" anfs_table
   [[ -n "$rows" ]] || anfs_json_on || warn "no ISOs on the disk"
 }
 
@@ -1019,7 +1019,7 @@ list_store() {
     for file in "$dir"/*; do [[ -f "$file" ]] && on_disk[${file##*/}]="$(file_size "$file")"; done
   fi
   shopt -s nullglob
-  for file in "$ANFS_ISO_HOME"/*; do
+  for file in "$ANFS_CACHE_ISOS_HOME"/*; do
     name="${file##*/}"
     [[ -f "$file" ]] && is_store_iso "$name" || continue
     status=""
@@ -1029,8 +1029,8 @@ list_store() {
     ref="${by_name[$name]:-}"
     rows+="$(anfs_row "$(anfs_iso_qualified "${ref%%@*}")" "$status" "${arch_of[$name]:-}" "$([[ "$ref" != *@* ]] || echo "${ref#*@}")" "$name" "$(human_size "$file")" "")"$'\n'
   done
-  printf '%s' "$rows" | ANFS_TABLE_TONES="$VENTOY_TONES" anfs_table
-  [[ -n "$rows" ]] || anfs_json_on || warn "no ISOs in the store ($(anfs_display "$ANFS_ISO_HOME"))"
+  printf '%s' "$rows" | _ANFS_TABLE_TONES="$VENTOY_TONES" anfs_table
+  [[ -n "$rows" ]] || anfs_json_on || warn "no ISOs in the store ($(anfs_display "$ANFS_CACHE_ISOS_HOME"))"
 }
 
 # --- places: disk:<glob>, store:<id|glob>; ls, cp and rm take them --------------------------
@@ -1048,7 +1048,7 @@ catalog_by_name() {
   local name ref arch file
   local -a names=()
   shopt -s nullglob
-  for file in "$ANFS_ISO_HOME"/*; do
+  for file in "$ANFS_CACHE_ISOS_HOME"/*; do
     name="${file##*/}"
     [[ -f "$file" ]] && is_store_iso "$name" && names+=("$name")
   done
@@ -1080,14 +1080,14 @@ resolve_store() {
     # An id is its newest release in the store (an older one when that is all there is)
     if [[ "$pat" != *[\*\?\[]* ]] && anfs_iso_known "$pat"; then
       local -a of=()
-      anfs_iso_files_of of "$pat" "$VENTOY_ARCH"
+      anfs_iso_files_of of "$pat" "$ANFS_VENTOY_ARCH"
       [[ ${#of[@]} -gt 0 ]] || die "$pat is not in the store (download it with: iso pull $pat)"
       file="${of[0]}"
       [[ -n "${seen[$file]:-}" ]] || { seen[$file]=1; STORE_FILES+=("$file"); STORE_IDS+=("${pat%%@*}"); }
       continue
     fi
     matched=false
-    for file in "$ANFS_ISO_HOME"/*; do
+    for file in "$ANFS_CACHE_ISOS_HOME"/*; do
       name="${file##*/}"
       [[ -f "$file" ]] && is_store_iso "$name" || continue
       id="${by_name[$name]:-}"
@@ -1137,7 +1137,7 @@ place_of() {
   esac
 }
 
-# The disk's ISO directory when it is there without mounting anything (VENTOY_DISK a directory,
+# The disk's ISO directory when it is there without mounting anything (ANFS_VENTOY_DISK a directory,
 # or a data partition mounted already): for completion, which must never mount or ask for sudo
 reachable_disk_dir() {
   local part mounted
@@ -1173,7 +1173,7 @@ complete_place() {
     while IFS= read -r -d '' file; do printf 'disk:%s\n' "${file#"$dir"/}"; done < <(stick_isos)
   fi
   shopt -s nullglob
-  for file in "$ANFS_ISO_HOME"/*; do
+  for file in "$ANFS_CACHE_ISOS_HOME"/*; do
     name="${file##*/}"
     [[ -f "$file" ]] && is_store_iso "$name" || continue
     seen[$name]=1
@@ -1209,7 +1209,7 @@ store_rows() {
     [[ -n "${by_name[$name]:-}" ]] || { by_name[$name]="$ref"; arch_of[$name]="$arch"; }
   done < <(anfs_iso_names_of "${names[@]}")
   for rel in "$@"; do
-    name="$(basename "$rel")" ref="${by_name[$(basename "$rel")]:-}" file="$ANFS_ISO_HOME/$(basename "$rel")"
+    name="$(basename "$rel")" ref="${by_name[$(basename "$rel")]:-}" file="$ANFS_CACHE_ISOS_HOME/$(basename "$rel")"
     if [[ -z "$ref" ]]; then
       if ${CLI_OPT[add]:-false}; then
         row_add "disk:$rel" create - "into the store as ${name%.*}, a catalog entry of your own (iso catalog create)" add "$rel"
@@ -1276,7 +1276,7 @@ cmd_copy() {
     resolve_disk_globs "${srcs[@]}"
     if [[ "$dest" == store: ]]; then
       store_rows "${DISK_RELS[@]}"
-      dir="$ANFS_ISO_HOME"
+      dir="$ANFS_CACHE_ISOS_HOME"
     else
       dir="$dest"
       dir_rows dir disk: "$STICK_DIR" "$dir" "${DISK_RELS[@]}"
@@ -1294,10 +1294,10 @@ cmd_copy() {
         open_stick rw
       fi
       dir="$STICK_DIR"
-      dir_rows disk store: "$ANFS_ISO_HOME" "$dir" "${names[@]}"
+      dir_rows disk store: "$ANFS_CACHE_ISOS_HOME" "$dir" "${names[@]}"
     else
       dir="$dest"
-      dir_rows dir store: "$ANFS_ISO_HOME" "$dir" "${names[@]}"
+      dir_rows dir store: "$ANFS_CACHE_ISOS_HOME" "$dir" "${names[@]}"
     fi
   fi
   # room for them, where they go
@@ -1354,7 +1354,7 @@ cmd_copy() {
 # asks to update it first at a terminal); nothing asked, nothing mounted
 offer_update_note() {
   local dir pinned
-  [[ -z "$VENTOY_HOME" ]] || return 0
+  [[ -z "$ANFS_VENTOY_DIR" ]] || return 0
   dir="$(reachable_disk_dir)" || return 0
   read_record "$dir" || return 0
   pinned_version
@@ -1423,7 +1423,7 @@ cmd_disk_prune() {
 # A disk not mounted is not looked at here: nothing is mounted only to ask.
 offer_update() {
   local dir pinned
-  [[ -z "$VENTOY_HOME" ]] || return 0
+  [[ -z "$ANFS_VENTOY_DIR" ]] || return 0
   dir="$(reachable_disk_dir)" || return 0
   read_record "$dir" || return 0
   pinned_version
@@ -1513,7 +1513,7 @@ cmd_remove() {
     status=done
     case "${things[$i]}" in
       disk:*) remove_iso "${things[$i]#disk:}" || status=failed ;;
-      store:*) file="$ANFS_ISO_HOME/${things[$i]#store:}"; rm -f "${file:?}" "${file:?}.sha256" "${file:?}.id" || status=failed ;;
+      store:*) file="$ANFS_CACHE_ISOS_HOME/${things[$i]#store:}"; rm -f "${file:?}" "${file:?}.sha256" "${file:?}.id" || status=failed ;;
     esac
     anfs_change "${things[$i]}" remove "$status" "${details[$i]}"
   done
