@@ -156,13 +156,13 @@ fp() { ssh-keygen -lf "$HOME/.ssh/id_ed25519.pub" | awk '{print $2}'; }
   [ ! -e "$ST/gh-added" ]
 }
 
-@test "no key here: ssh-key add makes one first, and -y is passed on" {
+@test "no key here: ssh-key create makes one first, and -y is passed on" {
   on_account github.com octo
   echo octo > "$ST/gh-login"
   run "$ACCOUNT" create -y --user octo </dev/null
   [ "$status" -eq 0 ]
   [ -f "$HOME/.ssh/id_ed25519.pub" ]
-  [[ "$output" == *"Made SHA256:"* ]]
+  [[ "$output" =~ "~/.ssh/id_ed25519.pub"\ +create\ +done\ +SHA256: ]]
   [ "$(cat "$ST/gh-added")" = "$(cat "$HOME/.ssh/id_ed25519.pub")" ]
 }
 
@@ -293,7 +293,7 @@ snapshot() { (cd "$HOME" && find . -path ./.cache -prune -o -print | LC_ALL=C so
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
   [[ "${lines[0]}" =~ ^THING\ +CHANGE\ +STATUS\ +DETAIL$ ]]
   [[ "${lines[1]}" =~ ^github.com/octo\ +create\ +plan\ +"git config --global account.github.com.user octo"$ ]]
-  [[ "${lines[2]}" =~ ^"~/.ssh/id_ed25519.pub"\ +create\ +plan\ +"an ssh key (ssh-key add): there is none here"$ ]]
+  [[ "${lines[2]}" =~ ^"~/.ssh/id_ed25519.pub"\ +create\ +plan\ +"an ssh key (ssh-key create): there is none here"$ ]]
   [[ "${lines[3]}" =~ ^"~/.ssh/id_ed25519.pub"\ +create\ +plan\ +"the new key on github.com/octo (gh ssh-key add, titled " ]]
   [[ "${lines[4]}" == "Would create 3; nothing is changed (-n)"* ]]
   [ "${lines[5]}" = "next: git-account create --user octo" ]

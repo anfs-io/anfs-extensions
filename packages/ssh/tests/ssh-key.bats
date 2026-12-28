@@ -50,25 +50,30 @@ fp() { ssh-keygen -lf "$1" | awk '{print $2}'; }
   [ "$output" = "[]" ]
 }
 
-@test "add makes ~/.ssh/id_ed25519 with no passphrase without a terminal; again does nothing" {
-  run "$SSH_KEY" add </dev/null
+@test "create makes ~/.ssh/id_ed25519 with no passphrase without a terminal; again does nothing" {
+  run "$SSH_KEY" create </dev/null
   [ "$status" -eq 0 ]
   [ -f "$HOME/.ssh/id_ed25519" ] && [ -f "$HOME/.ssh/id_ed25519.pub" ]
+  # the plan's rows, then the run's
+  [[ "$output" =~ "~/.ssh"\ +create\ +plan\ +"mode 700: only you read it" ]]
+  [[ "$output" =~ "~/.ssh/id_ed25519.pub"\ +create\ +done\ +"$(fp "$HOME/.ssh/id_ed25519.pub"), and ~/.ssh/id_ed25519" ]]
+  [[ "${lines[-1]}" == "Made $(fp "$HOME/.ssh/id_ed25519.pub")"* ]]
   [ "$(stat -f %Lp "$HOME/.ssh" 2>/dev/null || stat -c %a "$HOME/.ssh")" = 700 ]
   [[ "$(cat "$HOME/.ssh/id_ed25519.pub")" == *" $(id -un)@$(hostname -s)" ]]
   ssh-keygen -y -P "" -f "$HOME/.ssh/id_ed25519" >/dev/null
   local before
   before=$(cat "$HOME/.ssh/id_ed25519.pub")
 
-  run "$SSH_KEY" add --type rsa </dev/null
+  run "$SSH_KEY" create --type rsa </dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" == "You have a key already: $(fp "$HOME/.ssh/id_ed25519.pub") (local ~/.ssh/id_ed25519.pub)" ]]
+  [[ "${lines[1]}" =~ ^"~/.ssh/id_ed25519.pub"\ +keep\ +done\ +"you have a key already: $(fp "$HOME/.ssh/id_ed25519.pub") (local)"$ ]]
+  [[ "${lines[2]}" == "Nothing to do"* ]]
   [ ! -e "$HOME/.ssh/id_rsa" ]
   [ "$(cat "$HOME/.ssh/id_ed25519.pub")" = "$before" ]
 }
 
 @test "list shows a local key, and --json has its keys" {
-  "$SSH_KEY" add </dev/null >/dev/null
+  "$SSH_KEY" create </dev/null >/dev/null
   local f
   f=$(fp "$HOME/.ssh/id_ed25519.pub")
   run "$SSH_KEY" list
@@ -87,13 +92,13 @@ fp() { ssh-keygen -lf "$1" | awk '{print $2}'; }
   [ -z "$output" ]
 }
 
-@test "an agent key is listed, once, and add then does nothing" {
+@test "an agent key is listed, once, and create then does nothing" {
   elsewhere laptop > "$AGENT"
   run "$SSH_KEY" list
   [ "$output" = "$(fp "$BATS_TEST_TMPDIR/keys/laptop.pub")	agent	-" ]
-  run "$SSH_KEY" add </dev/null
+  run "$SSH_KEY" create </dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" == "You have a key already: "*" (agent)" ]]
+  [[ "$output" =~ key:SHA256:[^\ ]+\ +keep\ +done\ +"you have a key already: SHA256:"[^\ ]+" (agent)" ]]
   [ ! -e "$HOME/.ssh/id_ed25519" ]
 
   # A key both on disk and in the agent is one row: local
@@ -105,7 +110,7 @@ fp() { ssh-keygen -lf "$1" | awk '{print $2}'; }
 }
 
 @test "list takes the list flags: a filter on a column, the columns, --sort" {
-  "$SSH_KEY" add </dev/null >/dev/null
+  "$SSH_KEY" create </dev/null >/dev/null
   elsewhere laptop > "$AGENT"
   run "$SSH_KEY" list --status=agent --columns=status,type
   [ "$output" = "agent	ed25519" ]
@@ -118,36 +123,40 @@ agent" ]
   [ "$status" -eq 64 ]
 }
 
-@test "public: the only key; with several, the one named; none is an error" {
-  run "$SSH_KEY" public
+@test "show: the public key as written, the only one; with several, the one named; none is an error" {
+  run "$SSH_KEY" show
   [ "$status" -eq 1 ]
-  [[ "$output" == *"ssh-key add"* ]]
+  [[ "$output" == *"next: ssh-key create"* ]]
 
-  "$SSH_KEY" add </dev/null >/dev/null
-  run "$SSH_KEY" public
+  "$SSH_KEY" create </dev/null >/dev/null
+  run "$SSH_KEY" show
   [ "$status" -eq 0 ]
   [ "$output" = "$(cat "$HOME/.ssh/id_ed25519.pub")" ]
 
   local agent
   agent=$(elsewhere laptop)
   echo "$agent" > "$AGENT"
-  run "$SSH_KEY" public
+  run "$SSH_KEY" show
   [ "$status" -eq 64 ]
-  run "$SSH_KEY" public "$(fp "$BATS_TEST_TMPDIR/keys/laptop.pub")"
+  run "$SSH_KEY" show "$(fp "$BATS_TEST_TMPDIR/keys/laptop.pub")"
   [ "$output" = "$agent" ]
-  run "$SSH_KEY" public SHA256:nope
+  run "$SSH_KEY" show SHA256:nope
   [ "$status" -eq 1 ]
 }
 
-@test "add --type is checked; completion offers the keys" {
-  run "$SSH_KEY" add --type dsa </dev/null
+@test "create --type is checked; completion offers the keys; add and public are gone" {
+  run "$SSH_KEY" create --type dsa </dev/null
   [ "$status" -eq 64 ]
-  "$SSH_KEY" add </dev/null >/dev/null
-  run "$SSH_KEY" __complete public ""
+  "$SSH_KEY" create </dev/null >/dev/null
+  run "$SSH_KEY" __complete show ""
   [[ "$output" == "SHA256:"*"local ~/.ssh/id_ed25519.pub"* ]]
+  run "$SSH_KEY" add </dev/null
+  [ "$status" -eq 64 ]
+  run "$SSH_KEY" public </dev/null
+  [ "$status" -eq 64 ]
 }
 
-@test "add -n: the plan (~/.ssh, the key files, no passphrase), nothing made; with a key, nothing" {
+@test "create -n: the plan (~/.ssh, the key files, no passphrase), nothing made; with a key, nothing" {
   # ssh-keygen recorded: under -n only its reads (-l) run
   local real calls="$BATS_TEST_TMPDIR/calls"
   real=$(command -v ssh-keygen)
@@ -156,22 +165,24 @@ agent" ]
   : > "$calls"
   local before
   before=$(find "$HOME" | LC_ALL=C sort)
-  run "$SSH_KEY" add -n </dev/null
+  run "$SSH_KEY" create -n </dev/null
   [ "$status" -eq 0 ] || { echo "$output"; return 1; }
-  [[ "$output" == "Plan for ssh-key add; nothing is changed (-n):"* ]]
-  [[ "$output" == *"make     ~/.ssh (mode 700"* ]]
-  [[ "$output" == *"make     ~/.ssh/id_ed25519 and ~/.ssh/id_ed25519.pub (ssh-keygen -t ed25519, comment $(id -un)@$(hostname -s); no passphrase"* ]]
-  [[ "$output" == *"Nothing is changed (-n)" ]]
+  [[ "${lines[0]}" =~ ^THING\ +CHANGE\ +STATUS\ +DETAIL$ ]]
+  [[ "${lines[1]}" =~ ^"~/.ssh"\ +create\ +plan\ +"mode 700: only you read it"$ ]]
+  [[ "${lines[2]}" =~ ^"~/.ssh/id_ed25519.pub"\ +create\ +plan\ +"and ~/.ssh/id_ed25519 (ssh-keygen -t ed25519, comment $(id -un)@$(hostname -s); no passphrase" ]]
+  [[ "${lines[3]}" == "Would make 2; nothing is changed (-n)"* ]]
+  [ "${lines[4]}" = "next: ssh-key create" ]
   [ "$(find "$HOME" | LC_ALL=C sort)" = "$before" ]
   not grep -q -- ' -f ' "$calls"
-  run "$SSH_KEY" add --dry-run --type rsa </dev/null
-  [[ "$output" == *"~/.ssh/id_rsa and ~/.ssh/id_rsa.pub (ssh-keygen -t rsa"* ]]
+  run "$SSH_KEY" create --dry-run --type rsa </dev/null
+  [[ "$output" =~ "~/.ssh/id_rsa.pub"\ +create\ +plan\ +"and ~/.ssh/id_rsa (ssh-keygen -t rsa" ]]
   [ "$(find "$HOME" | LC_ALL=C sort)" = "$before" ]
 
   # a key already: the plan says nothing would be made
   elsewhere laptop > "$AGENT"
-  run "$SSH_KEY" add -n </dev/null
+  run "$SSH_KEY" create -n </dev/null
   [ "$status" -eq 0 ]
-  [[ "$output" == *"nothing  you have a key already: "*" (agent)"* ]]
+  [[ "$output" =~ key:SHA256:[^\ ]+\ +keep\ +plan\ +"you have a key already: " ]]
+  [[ "$output" == *"Nothing to do; nothing is changed (-n)"* ]]
   [ ! -e "$HOME/.ssh" ]
 }

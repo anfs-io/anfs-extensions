@@ -40,16 +40,17 @@ CLI_TOOL=ssh-key
 cli_cmd list "Each key this machine can use
 
 STATUS local: in ~/.ssh, its private key beside it; agent: held by ssh-agent. KEY is its
-fingerprint; --json adds its type, comment and public key." --alias ls \
+fingerprint; --json adds its type, comment and public key." \
   --table "KEY:key STATUS:status FILE:file :type :comment :public"
-cli_cmd add "Make a key in ~/.ssh, unless there is one already (any of list): then nothing is done.
+cli_cmd create "Make a key in ~/.ssh, unless there is one already (any of list): then nothing is done.
 At a terminal ssh-keygen asks for a passphrase; without one (or with -y) it has none.
--n prints the plan (the key there already, or the files it would make) and changes nothing" \
+-n prints the plan (the key there already, or ~/.ssh and the key it would make) and changes nothing" \
   --opt "-n --dry-run: Print the plan: the key there already, or ~/.ssh and the key files it makes; change nothing" \
   --opt "-t --type TYPE: The key type (default: ed25519)" \
   --opt "-y --yes: Ask nothing: no passphrase" --changes \
-  --example "ssh-key add -n  # what it would make"
-cli_cmd public "Print a public key: the only one, or the one named by its fingerprint" --arg "[key]"
+  --example "ssh-key create -n  # what it would make"
+cli_cmd show "A public key, as written: the only one, or the one named by its fingerprint" --arg "[key]" \
+  --detail text --example "ssh-key show | pbcopy"
 cli_standard
 
 # Fingerprint, type and comment of the public key on stdin, tab-separated
@@ -99,22 +100,21 @@ cmd_list() {
   _ssh_keys | anfs_table
 }
 
-cmd_add() {
-  local type="${CLI_OPT[type]:-ed25519}" first fp status file file_key
+# A key's THING in a row: its file (~ form), else key:<fingerprint> (an agent's)
+_ssh_key_thing() { if [[ -n "${2:-}" ]]; then anfs_display "$2"; else printf 'key:%s\n' "$1"; fi; }
+
+cmd_create() {
+  local type="${CLI_OPT[type]:-ed25519}" first fp status file file_key mode pass thing dir=false
   local -a args=()
-  local dry=${CLI_OPT[dry-run]:-false}
   first=$(_ssh_keys | head -n 1)
   if [[ -n "$first" ]]; then
     IFS="$ANFS_US" read -r fp status file _ <<< "$first"
-    if $dry; then
-      _say "Plan for ssh-key add; nothing is changed (-n):"
-      _say "  nothing  you have a key already: $fp ($status${file:+ $(anfs_display "$file")})"
-      _say "Nothing is changed (-n)"
-      return 0
-    fi
-    anfs_json_on || anfs_info "You have a key already: $fp ($status${file:+ $(anfs_display "$file")})"
+    thing=$(_ssh_key_thing "$fp" "$file")
+    anfs_item_width "$thing"
+    anfs_change "$thing" keep - "you have a key already: $fp ($status)"
     anfs_result key "$fp" status "$status" file "$file" created false
-    return 0
+    anfs_changes_end "Nothing to do"
+    return
   fi
   case "$type" in
     ed25519|ecdsa|rsa) ;;
@@ -124,42 +124,43 @@ cmd_add() {
   file_key="$HOME/.ssh/id_$type"
   [[ ! -e "$file_key" ]] ||
     anfs_die "$file_key is there without its public key: ssh-keygen -y -f $file_key > $file_key.pub"
-  if $dry; then
-    _ssh_add_plan "$type" "$file_key"
-    return 0
-  fi
-  mkdir -p "$HOME/.ssh"
-  chmod 700 "$HOME/.ssh"
-  args=(-q -t "$type" -f "$file_key" -C "$(id -un)@$(hostname -s)")
-  # ssh-keygen asks for a passphrase itself; with nobody to ask there is none
-  if ${CLI_OPT[yes]:-false} || [[ ! -t 0 ]]; then args+=(-N ""); fi
-  ssh-keygen "${args[@]}" || anfs_die "ssh-keygen failed"
-  fp=$(_ssh_key_info < "$file_key.pub" | cut -f1)
-  anfs_json_on || anfs_info "Made $fp: $(anfs_display "$file_key")"
-  anfs_result key "$fp" status local file "$file_key.pub" created true
-}
 
-# A line of a plan (-n): printed even under -q (it is what was asked for); a JSON line under --json
-_say() { if anfs_json_lines; then anfs_info "$*"; else printf '%s\n' "$*"; fi; }
-
-# What `ssh-key add` would do when there is no key, nothing changed: ~/.ssh made or its mode set,
-# the key pair ssh-keygen would write, its comment and whether it has a passphrase
-_ssh_add_plan() {
-  local type="$1" file_key="$2" mode pass
-  _say "Plan for ssh-key add; nothing is changed (-n):"
+  # the plan: ~/.ssh made or its mode set, the key pair ssh-keygen writes, its comment and
+  # whether it has a passphrase
+  thing=$(anfs_display "$file_key.pub")
+  anfs_item_width "$thing"
   if [[ ! -d "$HOME/.ssh" ]]; then
-    _say "  make     ~/.ssh (mode 700: only you read it)"
+    anfs_change "~/.ssh" create plan "mode 700: only you read it"
+    dir=true
   else
     mode=$(stat -f %Lp "$HOME/.ssh" 2>/dev/null || stat -c %a "$HOME/.ssh")
-    [[ "$mode" == 700 ]] || _say "  chmod    ~/.ssh $mode -> 700 (only you read it)"
+    [[ "$mode" == 700 ]] || { anfs_change "~/.ssh" update plan "mode $mode -> 700: only you read it"; dir=true; }
   fi
   if ${CLI_OPT[yes]:-false} || [[ ! -t 0 ]]; then pass="no passphrase (-y, or no terminal)"
   else pass="ssh-keygen asks for its passphrase"; fi
-  _say "  make     $(anfs_display "$file_key") and $(anfs_display "$file_key.pub") (ssh-keygen -t $type, comment $(id -un)@$(hostname -s); $pass): no key here, local or in the agent"
-  _say "Nothing is changed (-n)"
+  anfs_change "$thing" create plan "and $(anfs_display "$file_key") (ssh-keygen -t $type, comment $(id -un)@$(hostname -s); $pass): no key here, local or in the agent"
+  if $dir; then anfs_changes_plan "Would make 2"; else anfs_changes_plan "Would make 1"; fi
+
+  if $dir; then
+    mkdir -p "$HOME/.ssh"
+    chmod 700 "$HOME/.ssh"
+    anfs_change "~/.ssh" create done "mode 700"
+  fi
+  args=(-q -t "$type" -f "$file_key" -C "$(id -un)@$(hostname -s)")
+  # ssh-keygen asks for a passphrase itself; with nobody to ask there is none
+  if ${CLI_OPT[yes]:-false} || [[ ! -t 0 ]]; then args+=(-N ""); fi
+  if ! ssh-keygen "${args[@]}"; then
+    anfs_change "$thing" create failed "ssh-keygen failed"
+    anfs_changes_end "Made no key"
+    return
+  fi
+  fp=$(_ssh_key_info < "$file_key.pub" | cut -f1)
+  anfs_change "$thing" create done "$fp, and $(anfs_display "$file_key")"
+  anfs_result key "$fp" status local file "$file_key.pub" created true
+  anfs_changes_end "Made $fp"
 }
 
-cmd_public() {
+cmd_show() {
   local want="${1:-}" fp line n=0 found=""
   while IFS="$ANFS_US" read -r fp _ _ _ _ line; do
     n=$((n + 1))
@@ -169,7 +170,7 @@ cmd_public() {
       found="$line"
     fi
   done < <(_ssh_keys)
-  (( n > 0 )) || anfs_die "no ssh key here (make one: ssh-key add)"
+  (( n > 0 )) || anfs_die_next "ssh-key create" "no ssh key here"
   [[ -n "$want" ]] || (( n == 1 )) || cli_usage_err "there are $n keys: name one (ssh-key list)"
   [[ -n "$found" ]] || anfs_die "no key $want (ssh-key list)"
   printf '%s\n' "$found"

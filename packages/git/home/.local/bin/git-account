@@ -211,7 +211,7 @@ _create_plan() {
   keys=$(_local_keys)
   if [[ -z "$keys" ]]; then
     thing=$(anfs_display "$HOME/.ssh/id_ed25519.pub")
-    _row "$thing" create plan "an ssh key (ssh-key add): there is none here"
+    _row "$thing" create plan "an ssh key (ssh-key create): there is none here"
     fp="the new key"
   elif _key_on_account "$keys"; then
     _key_thing "$REPLY" "$KEY_FILE"
@@ -274,9 +274,10 @@ cmd_create() {
   if [[ -z "$keys" ]]; then
     ! ${CLI_OPT[yes]:-false} || pass+=(-y)
     ! ${CLI_OPT[interactive]:-false} || pass+=(-i)
-    _ssh_key add "${pass[@]}" >&2
+    # its rows are this one's (the row below): -q leaves it only what failed
+    _ssh_key create -q "${pass[@]}" >&2
     keys=$(_local_keys)
-    [[ -n "$keys" ]] || anfs_die "ssh-key add made no key"
+    [[ -n "$keys" ]] || anfs_die "ssh-key create made no key"
     IFS=$'\t' read -r fp pub file <<< "${keys%%$'\n'*}"
     _key_thing "$fp" "$file"
     _row "$REPLY" create done "an ssh key, $fp"
