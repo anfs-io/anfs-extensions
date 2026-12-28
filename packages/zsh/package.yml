@@ -13,4 +13,3 @@ meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on). A framework package
   # (anfs-k0ski, the person 2026-12-24: the shells are common)
   layer: common
-links: [.local/lib/anfs.d/zsh/]

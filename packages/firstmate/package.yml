@@ -20,4 +20,3 @@ meta:
     # @puppeteer/browsers at that version into ~/.local/share/anfs/tools/firstmate/browsers (install.sh)
     chrome: 159.0.8154.112
     browsers: 3.3.3
-links: [.local/lib/anfs.d/firstmate/]
