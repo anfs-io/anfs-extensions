@@ -79,8 +79,8 @@ GUARD_TIMEOUT=5
 START_TIMEOUT=15
 EDIT_TOOLS="Edit|Write|MultiEdit|NotebookEdit"
 
-cli_cmd install "Merge the coordinator's hooks and the status line into ~/.claude/settings.json"
-cli_cmd remove "Take them out of ~/.claude/settings.json" --alias rm
+cli_cmd install "Merge the coordinator's hooks and the status line into ~/.claude/settings.json" --host
+cli_cmd remove "Take them out of ~/.claude/settings.json" --host --alias rm
 cli_cmd status "Whether they are in ~/.claude/settings.json as install writes them" --detail text
 cli_cmd guard "Whether agm's guard (its before-edit hook) is in ~/.claude/settings.json" --detail text
 cli_standard

@@ -340,3 +340,12 @@ snapshot() { (cd "$HOME" && find . -path ./.cache -prune -o -print | LC_ALL=C so
   [[ "$output" =~ github.com/octo\ +remove\ +plan ]]
   [ "$(git config --global account.github.com.user)" = octo ]
 }
+
+@test "create and remove in a job's sandbox (the user's own HOME): refused, the global git config untouched (anfs-dvzsb)" {
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run "$ACCOUNT" create --host github.com --user user -y
+  [ "$status" -eq 1 ] && [[ "$output" == *"git-account create left alone"* ]] || { echo "$output"; false; }
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run "$ACCOUNT" remove github.com -y
+  [ "$status" -eq 1 ] && [[ "$output" == *"git-account remove left alone"* ]]
+  [ ! -s "$HOME/gitconfig" ]
+  [ ! -s "$ST/curl.log" ]
+}

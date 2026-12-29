@@ -113,7 +113,7 @@ is refused even with --force (two copies break claude --resume). -n does
 all of it, then throws the copy away and records the result on the import
 (claude-import show NAME), its BOOTSTRAP.md kept to read. An import that
 was made is not run again: remove it first. claude-import help bootstrap:
-what the agent here is told." --changes \
+what the agent here is told." --host --changes \
   --arg "import: The import's name" \
   --opt "-f --force: Replace what differs here (remove puts it back)" \
   --opt "-n --dry-run: Rehearse all of it and record the result; change nothing" \
@@ -138,7 +138,7 @@ ones it changed, as they were; nothing else is touched. Refused when its
 files were changed since, which would lose that work, unless --force
 (which asks first, at a terminal); an import run after it is taken back
 first. A planned or rehearsed import: its record is deleted. -n prints
-what it would do." --changes \
+what it would do." --host --changes \
   --arg "import: The import's name" \
   --opt "-f --force: Take it back though its files were changed since" \
   --opt "-n --dry-run: Print what would be removed and restored; change nothing" \

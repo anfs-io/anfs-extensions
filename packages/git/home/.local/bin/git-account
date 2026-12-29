@@ -46,7 +46,7 @@ CLI_TOOL=git-account
 cli_cmd create "Record your account at a git host, and see that your ssh key is on it: if not,
 gh adds it (github.com, signed in), else the key and where to add it are printed.
 The plan comes first, a row a thing (the record, a key made, the key on the account); -n
-prints it and changes nothing; a different user than the one recorded is asked for" \
+prints it and changes nothing; a different user than the one recorded is asked for" --host \
   --opt "-n --dry-run: Print the plan: the account recorded, a key made, the key added; change nothing" \
   --opt "--host HOST: The git host (default: the one recorded, else github.com)" \
   --opt "--user USER: Your user name there (default: the one recorded)" \
@@ -61,7 +61,7 @@ account, unreachable. Each account's keys are read from its host: only the accou
 cli_cmd remove "Forget the account at a host (your keys stay where they are)
 
 Forget the account at a host: its record in git's global config goes; your keys stay where
-they are. -n prints the plan and changes nothing; without -y the plan comes before the question" \
+they are. -n prints the plan and changes nothing; without -y the plan comes before the question" --host \
   --opt "-n --dry-run: Print the plan: the record that goes; change nothing" \
   --opt "-y --yes: Do not ask" --arg "host" --changes
 cli_standard

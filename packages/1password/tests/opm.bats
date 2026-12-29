@@ -420,3 +420,10 @@ EOF
   run "$PROV" config show ANFS_OPM_TAG
   [ "$output" = "x-tag" ]
 }
+
+@test "create, rotate and remove are the host's (an outside service): declared --host, refused in a job's sandbox (anfs-dvzsb)" {
+  run bash -c '"$1" __hosts | tr "\\0" "\\n"' _ "$PROV"
+  [ "$output" = $'create\thost\nrotate\thost\nremove\thost' ] || { echo "$output"; false; }
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run "$PROV" remove demo -y
+  [ "$status" -eq 1 ] && [[ "$output" == *"opm remove left alone"* ]] || { echo "$output"; false; }
+}

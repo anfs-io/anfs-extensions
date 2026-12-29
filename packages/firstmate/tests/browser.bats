@@ -95,3 +95,12 @@ hook() {
   run bash -c 'source <(sed -n "/^cmd_doctor()/,/^}/p" "$1"); FM_ROOT=$2/repo; seed_home() { :; }; herdr() { :; }; cmd_doctor --no-auth' _ "$PKG/home/.local/bin/firstmate" "$FMH"
   [[ "$output" == *"ok    browser mac_arm-$CHROME/"* ]]
 }
+
+@test "up in a job's sandbox (the user's own HOME): refused before ~/.claude.json or herdr (anfs-dvzsb)" {
+  local lib="${ANFS_TEST_LIB:-$BATS_TEST_DIRNAME/../../../../kernel/distro/lib/anfs}"
+  [[ -f "$lib/paths.sh" ]] || skip "no anfs library at $lib"
+  mkdir -p "$FMH/repo/.git"
+  ANFS_LIB="$lib" ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run "$PKG/home/.local/bin/firstmate" up --headless
+  [ "$status" -eq 1 ] && [[ "$output" == *"firstmate up (it writes"*"left alone"* ]] || { echo "$output"; false; }
+  [ ! -e "$HOME/.claude.json" ]
+}

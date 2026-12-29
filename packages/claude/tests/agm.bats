@@ -39,6 +39,15 @@ setup() {
   [[ "$output" == *ok* ]]
 }
 
+@test "hooks sync in a job's sandbox (the user's own HOME): refused, ~/.claude/settings.json not written; check still reads (anfs-dvzsb)" {
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run "$A" hooks sync
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"claude-anfs install left alone: this shell is in job sandbox-guard's sandbox"* ]] || { echo "$output"; false; }
+  [ ! -e "$HOME/.claude/settings.json" ]
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run "$A" hooks check
+  [ "$status" -eq 1 ] && [[ "$output" == *missing* ]]
+}
+
 @test "a command it does not have: 69; the retired ones too (interactive, turn, attach, statusline)" {
   local c
   for c in frobnicate interactive turn attach statusline; do

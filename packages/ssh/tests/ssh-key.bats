@@ -186,3 +186,12 @@ agent" ]
   [[ "$output" == *"Nothing to do; nothing is changed (-n)"* ]]
   [ ! -e "$HOME/.ssh" ]
 }
+
+@test "create in a job's sandbox (the user's own HOME): refused, ~/.ssh untouched; -n and list go on (anfs-dvzsb)" {
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run "$SSH_KEY" create
+  [ "$status" -eq 1 ] && [[ "$output" == *"ssh-key create left alone: this shell is in job sandbox-guard's sandbox"* ]] || { echo "$output"; false; }
+  [ ! -e "$HOME/.ssh" ]
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run "$SSH_KEY" create -n
+  [[ "$output" != *"left alone"* ]]
+  [ ! -e "$HOME/.ssh/id_ed25519" ]
+}

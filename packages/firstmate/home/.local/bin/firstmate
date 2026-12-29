@@ -104,7 +104,15 @@ start_agent() {
   die "could not start the first mate in pane $pane"
 }
 
+# up writes ~/.claude.json (trust_root), HOME's, not the XDG homes a job's sandbox moves: never
+# from one (core's paths.sh anfs_host_ok, anfs-dvzsb; this tool has no cli.sh table to declare
+# --host in, so it asks itself)
 cmd_up() {
+  if [[ -f "$_anfs_lib/paths.sh" ]]; then
+    # shellcheck source=/dev/null
+    . "$_anfs_lib/paths.sh"
+    anfs_host_ok "firstmate up (it writes $CLAUDE_JSON)" || exit 1
+  fi
   [[ -d "$FM_ROOT/.git" ]] || die "Firstmate repo missing at $FM_ROOT (ppm install anfs/firstmate)"
   seed_home
   session_running || start_server

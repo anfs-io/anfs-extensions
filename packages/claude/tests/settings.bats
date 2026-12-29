@@ -31,6 +31,17 @@ handlers() {
 
 # --- ~/.claude/settings.json -------------------------------------------------------------------
 
+@test "install and remove in a job's sandbox (the user's own HOME) are refused, the file untouched; a test's HOME is no sandbox's (anfs-dvzsb)" {
+  mkdir -p "$HOME/.claude"; echo '{"mine":1}' > "$S"
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run settings install
+  [ "$status" -eq 1 ] && [[ "$output" == *"claude-anfs install left alone"* ]] || { echo "$output"; false; }
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run settings remove
+  [ "$status" -eq 1 ] && [[ "$output" == *"claude-anfs remove left alone"* ]]
+  [ "$(cat "$S")" = '{"mine":1}' ]
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$BATS_TEST_TMPDIR/elsewhere" run settings install
+  [ "$status" -eq 0 ] && [ "$(jq -r .mine "$S")" = 1 ] && [ "$(handlers PreToolUse)" = "G|before-edit|sync|5" ]
+}
+
 @test "install: the five entries, the absolute path, exec form, asyncRewake with a day's timeout" {
   run settings install
   [ "$status" -eq 0 ]

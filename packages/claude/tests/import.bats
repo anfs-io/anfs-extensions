@@ -852,3 +852,11 @@ EOF
   grep -qx "from=~/spaces" "$IMPORTS/falcon/plan"
   grep -qx "sessions=" "$IMPORTS/falcon/plan"
 }
+
+@test "import run and remove in a job's sandbox (the user's own HOME): refused before anything is read or copied (anfs-dvzsb)" {
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run "$TOOL" import run nothing
+  [ "$status" -eq 1 ] && [[ "$output" == *"claude-import run left alone"* ]] || { echo "$output"; false; }
+  ANFS_AGM_SANDBOX=sandbox-guard _ANFS_UNIT_USER_HOME="$HOME" run "$TOOL" import remove nothing
+  [ "$status" -eq 1 ] && [[ "$output" == *"claude-import remove left alone"* ]]
+  [ ! -e "$HOME/.claude/projects" ]
+}
