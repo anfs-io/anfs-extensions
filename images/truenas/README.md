@@ -14,7 +14,7 @@ the disk (`set_pmbr` under BIOS, as the text UI's "Legacy Boot" yes), with `true
 generated password and DHCP on every interface, follows the progress into the build's
 `installer.log`, and reboots, which ends the VM. The package's README has the steps.
 
-- **The admin password** is `~/.local/state/pmm/installs/truenas/admin-password` (0600): made at
+- **The admin password** is `~/.local/state/anfs/tools/pmm/installs/truenas/admin-password` (0600): made at
   the first build and kept for the next ones. The web UI's user is `truenas_admin`.
 - **pmm has no login in it**, and none is faked: the build is the install, with no provision
   steps (`validate` refuses them), no finalize, and nothing `from:` it. A machine run from it is
@@ -31,7 +31,7 @@ generated password and DHCP on every interface, follows the progress into the bu
 ppm install anfs/pmm-installers         # the kind (python3's standard library)
 pmm validate image truenas
 pmm image build -v --test truenas        # one install, a few minutes with KVM
-cat ~/.local/state/pmm/installs/truenas/admin-password
+cat ~/.local/state/anfs/tools/pmm/installs/truenas/admin-password
 ```
 
 ## In the lab
