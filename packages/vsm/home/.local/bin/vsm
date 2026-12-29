@@ -289,6 +289,19 @@ _vsm_names_in() {
 complete_account() { _vsm_names_in "$ANFS_VSM_CONFIG_HOME/accounts.yml"; }
 complete_vault() { _vsm_names_in "$ANFS_VSM_CONFIG_HOME/vaults.yml"; }
 complete_purpose() { printf '%s\n' $VSM_PURPOSES; }
+# validate's SECRET: the names your fnox values files declare; item move's ITEM: the items their
+# references name (by title or id, as written). The files only: no provider is asked
+complete_secret() {
+  ( local f
+    vsm_plugins_load && vsm_accounts_read && vsm_vaults_read || exit 0
+    while IFS= read -r f; do [[ -z "$f" ]] || vsm_secret_names "$f"; done < <(_vsm_fnox_person_files)
+  ) 2>/dev/null </dev/null | LC_ALL=C sort -u
+}
+complete_item() {
+  ( vsm_plugins_load && vsm_accounts_read && vsm_vaults_read && vsm_refs_read "" || exit 0
+    printf '%s\n' "${VSM_R_ITEM[@]}"
+  ) 2>/dev/null </dev/null | awk 'NF && !seen[$0]++'
+}
 complete_kind() { printf 'user\n'; }
 complete_cmd() {
   local f="$XDG_STATE_HOME/fnox/wraps" cmd rest

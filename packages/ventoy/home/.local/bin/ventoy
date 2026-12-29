@@ -106,7 +106,7 @@ the plan and changes nothing (the disk mounted already: -n mounts nothing)." \
   --opt "-y --yes: Do not ask before deleting" --changes
 cli_cmd "disk path" "Print the disk: ANFS_VENTOY_DISK, else the Ventoy disk plugged in
 
-For another tool's line: pmm up <machine> --media \"\$(ventoy disk path)\""
+For another tool's line: pmm up <machine> --media \"\$(ventoy disk path)\"" --file
 cli_group plugin "The disk's plugin files: ventoy/ (ventoy.json and what it names)"
 cli_cmd "plugin list" "The files in the disk's ventoy/ directory
 
@@ -1157,6 +1157,17 @@ reachable_disk_dir() {
 }
 
 # What completion offers for ls: the places alone
+# What disk install and status take: the USB disks, by device (no disk is read: a tab press has a
+# budget; disk list says which has Ventoy)
+complete_disk() {
+  if is_linux; then
+    lsblk -dpn -o NAME,TRAN 2>/dev/null | awk '$2 == "usb" { print $1 }'
+  else
+    ioreg -r -c IOUSBHostDevice -l -w0 2>/dev/null | awk '/"BSD Name" = "disk[0-9]+"/ { sub(/.*= "/, ""); sub(/"$/, ""); print "/dev/" $0 }'
+  fi
+  return 0
+}
+
 complete_location() {
   printf '%s\t%s\n' "disk:" "the disk's ISOs" "store:" "the store's ISOs"
 }
