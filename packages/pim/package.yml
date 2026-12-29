@@ -23,3 +23,7 @@ meta:
     - {name: blueprints, noun: blueprint, summary: "Infrastructure: blueprints and targets"}
     - {name: targets, noun: target}
     - {name: deployments, class: state, noun: deployment}
+  # its instances (anfs-imyze): the deployments in deployments/ at the top of a repository
+  # flagged instances: true (wsm repo find deployments)
+  instances:
+    - {directory: deployments}
