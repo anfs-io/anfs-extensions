@@ -45,8 +45,16 @@ CLI_TOOL=gem-local
 cli_cmd build "Link every gem found in the configured repos and bundle them (rebuilds from scratch)"
 cli_cmd list "The linked gems, and the repo dir each links to" \
   --table "GEM:gem STATUS:status DIR:dir"
-cli_cmd path "Print the gems dir, or a gem's repo dir" --arg "[gem]"
-cli_cmd cd "Change to the gems dir, or a gem's repo dir (requires ~/.config/sh/20-tools/ruby.sh)" --arg "[gem]"
+cli_cmd path "Print the gems dir, or a gem's repo dir (--bundled: the bundle's)
+
+The gems dir, or a linked gem's repo dir; --bundled: where bundle show
+puts the gem in the current directory's bundle. With a SUBPATH, that
+directory in it (it must be there)" --opt "-b --bundled: The gem of the current directory's bundle" \
+  --arg "[gem]" --arg "[subpath]" --result text --example "gem-local path rails" \
+  --example "gem-local path -b rack lib"
+cli_cmd cd "Go to the gems dir, or a gem's repo dir (--bundled: the bundle's; bucd)" \
+  --opt "-b --bundled: The gem of the current directory's bundle" --arg "[gem]" --arg "[subpath]" \
+  --example "gem-local cd rails" --example "gem-local cd -b rack lib"
 cli_group source "The repos gems are looked for in"
 cli_cmd "source list" "The configured repos, and whether each is there" \
   --table "REPO:path STATUS:status"
@@ -200,19 +208,24 @@ cmd_list() {
 }
 
 cmd_path() {
-  if [[ $# -eq 0 ]]; then
+  local dir
+  if ${CLI_OPT[bundled]:-false}; then
+    [[ $# -gt 0 ]] || cli_usage_err "--bundled names a gem of the bundle: which one?"
+    anfs_require bundle "gem install bundler"
+    dir=$(bundle show "$1" 2>/dev/null) || dir=""
+    [[ -n "$dir" && -d "$dir" ]] || anfs_fail_next 1 "bundle list" "no gem '$1' in this directory's bundle"
+  elif [[ $# -eq 0 ]]; then
     echo "$RUBY_LOCAL_GEMS_HOME"
     return 0
+  else
+    local link="$RUBY_LOCAL_GEMS_HOME/$1"
+    [[ -L "$link" ]] || die "gem '$1' is not linked (see: gem-local list)"
+    [[ -d "$link" ]] || die "gem '$1' links to missing $(readlink "$link")"
+    dir=$(cd -P "$link" && pwd -P)
   fi
-
-  local link="$RUBY_LOCAL_GEMS_HOME/$1"
-  [[ -L "$link" ]] || die "gem '$1' is not linked (see: gem-local list)"
-  [[ -d "$link" ]] || die "gem '$1' links to missing $(readlink "$link")"
-  (cd -P "$link" && pwd -P)
-}
-
-cmd_cd() {
-  die "cd requires the gem-local shell function (source ~/.config/sh/20-tools/ruby.sh)"
+  [[ -z "${2:-}" ]] || dir="$dir/$2"
+  [[ -d "$dir" ]] || anfs_fail 1 "no directory $(anfs_display "$dir")"
+  printf '%s\n' "$dir"
 }
 
 cmd_source_list() {
@@ -295,11 +308,25 @@ cmd_source_remove() {
 }
 
 # What cli.sh asks for on a tab press (complete_<kind>): one candidate per line, quickly
+# The linked gems; in a bundle's directory, its gems too (Gemfile.lock's specs, read: no Bundler)
 complete_gem() {
   local link
   for link in "$RUBY_LOCAL_GEMS_HOME"/*; do
     [[ -L "$link" ]] && echo "${link##*/}"
   done
+  [[ ! -f Gemfile.lock ]] || awk '/^    [A-Za-z0-9_.-]+ \(/ { print $1 }' Gemfile.lock
+  return 0
+}
+
+# A directory below the gem already on the line (a linked one's; else, in a bundle, its gem's)
+complete_subpath() {
+  local d=""
+  [[ ${#CLI_COMPLETE_ARGS[@]} -gt 0 ]] || return 0
+  if [[ -L "$RUBY_LOCAL_GEMS_HOME/${CLI_COMPLETE_ARGS[0]}" ]]; then d="$RUBY_LOCAL_GEMS_HOME/${CLI_COMPLETE_ARGS[0]}"
+  elif [[ -f Gemfile.lock ]]; then d=$(bundle show "${CLI_COMPLETE_ARGS[0]}" 2>/dev/null) || return 0
+  fi
+  [[ -n "$d" ]] || return 0
+  for d in "$d"/*/; do [[ -d "$d" ]] && { d="${d%/}"; printf '%s\n' "${d##*/}"; }; done
   return 0
 }
 

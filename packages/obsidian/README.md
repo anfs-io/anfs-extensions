@@ -47,8 +47,8 @@ ovm validate [path...]                # documents against the vault's vocabulary
 ovm doc mint [-n] [path...]           # give the documents with no id one (validate only reads)
 ```
 
-`ovm cd` is a shell function (`~/.config/sh/20-tools/ovm.sh`, bash and zsh) through core's `_anfs_cd`,
-like `wsm cd`: it goes where `ovm path --dir` says, a vault's directory or a document's, and with
+`ovm cd` is the shell function core's shell init gives ovm (bash and zsh, `_anfs_cd`), like `wsm
+cd`: it goes where `ovm path` says, a vault's directory or a document's (its directory), and with
 no argument the vault you are in (outside one it fails and you stay put). It completes vault names.
 
 ### A workflow-ready vault

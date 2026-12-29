@@ -131,7 +131,7 @@ cli_cmd "vault upgrade" "Bring the plugins in a vault to the pinned versions; no
   --arg "[vault...]" --changes --example "ovm upgrade notes -n"
 cli_cmd "vault list" "The entries of the vaults home: the vaults" \
   --table "VAULT:name ID:id STATUS:status PATH:path"
-cli_cmd "vault cd" "Change to a vault (default: the one you are in) or a document's directory (requires the ovm shell function)" \
+cli_cmd "vault cd" "Go to a vault (default: the one you are in) or a document's directory" \
   --arg "[vault-or-doc]" --example "ovm cd notes"
 cli_cmd "vault path" "Print the path of a vault (default: the one you are in) or of a document" \
   --opt "--dir: A document's directory, not the file (what ovm cd goes to)" --arg "[vault-or-doc]" \
@@ -1209,12 +1209,6 @@ _doc_find() {
       exit "$EX_AMBIGUOUS"
       ;;
   esac
-}
-
-# ovm cd is the shell function's (sh/20-tools/ovm.sh): it cds to what `ovm path --dir` prints
-cmd_cd() {
-  echo "ovm cd needs the ovm shell function (source ~/.config/sh/20-tools/ovm.sh)" >&2
-  exit 1
 }
 
 cmd_path() {
@@ -2547,6 +2541,15 @@ complete_vault() {
   done < <(_entries)
 }
 complete_vault_or_doc() { complete_vault; }
+# doc show's DOC: the ids of the live vaults' documents (their frontmatter's id:)
+complete_doc() {
+  local v path state id rest
+  _live_vaults 2>/dev/null || return 0
+  for v in "${!LIVE[@]}"; do
+    while IFS="$US" read -r path state id rest; do [[ -z "$id" ]] || printf '%s\n' "$id"; done < <(_doc_scan "${LIVE[$v]}" "${LIVE[$v]}" 2>/dev/null)
+  done
+  return 0
+}
 
 # The spaces_path of the vault at <root>, into REPLY: its line in vault.yml, read in bash
 _complete_spaces_path() {

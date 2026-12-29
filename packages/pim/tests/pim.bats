@@ -595,11 +595,17 @@ EOF
   [ -f "$output/target.yml" ]
   run "$TOOL" path anfs/nothing
   [ "$status" -eq 1 ]
-  # the shell function: _anfs_cd (anfs/core's sh/10-lib/anfs.sh) asks pim <group> path
+  # the shell function: core's shell init reads pim's cd's from its __schema (anfs_complete) and
+  # _anfs_cd (sh/10-lib/anfs.sh) asks pim <group> path
   local sh="$ANFS_LIB/../../../packages/core/home/.config/sh/10-lib/anfs.sh"
   [[ -f "$sh" ]] || sh="$(dirname "$ANFS_LIB")/../../packages/core/home/.config/sh/10-lib/anfs.sh"
   [[ -f "$sh" ]] || skip "anfs/core's shell library is not beside $ANFS_LIB"
-  run bash -c "anfs_complete() { :; }; PATH='$PKG/home/.local/bin':\$PATH; . '$sh'; . '$PKG/home/.config/sh/20-tools/pim.sh'; pim blueprint cd anfs/dns-zone && pwd -P; pim cd anfs/dns-zone && pwd -P; pim target cd lgat/cloudflare && test -f target.yml && echo target-ok"
+  run "$TOOL" cd anfs/dns-zone
+  [ "$status" -eq 69 ]
+  [[ "$output" == *'cd "$(pim path anfs/dns-zone)"'* ]]
+  run bash -c "PATH='$PKG/home/.local/bin':\$PATH ANFS_PACKAGE_ROOT='$PKG/home' ANFS_CLI_SHELL=bash _ANFS_SHELL_LIB='$ANFS_LIB' XDG_CACHE_HOME='$BATS_TEST_TMPDIR/cache'
+    . '${sh%/*}/anfs-shell.sh'; . '$sh'; . '$PKG/home/.config/sh/20-tools/pim.sh'
+    pim blueprint cd anfs/dns-zone && pwd -P; pim cd anfs/dns-zone && pwd -P; pim target cd lgat/cloudflare && test -f target.yml && echo target-ok"
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = "$(cd -P "$SRC/blueprints/dns-zone" && pwd -P)" ]
   [ "${lines[1]}" = "${lines[0]}" ]

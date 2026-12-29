@@ -64,10 +64,9 @@ opm, ovm, vsm and bitwarden do. Core's AGENTS.md has the
 rules ("The Command Line", "Lists and --json", "Messages, Debugging and the Log");
 core's `packages/ppm/home/.local/bin/ppm` is the model (its help, topics, lists and per-item
 output: units/cli/03), and each tool has `tests/*.bats`
-(`bats packages/<name>/tests </dev/null`). A tool's `cd` is core's pattern too: `cli_cmd cd` whose
-`cmd_cd` only says the shell function is missing, and a wrapper in the package's
-`home/.config/sh/20-tools/<tool>.sh` through `_anfs_cd` (core's AGENTS.md, "Shell Integration"); `ovm cd`
-is the one here.
+(`bats packages/<name>/tests </dev/null`). A tool's `cd` is core's pattern too: `cli_cmd "<noun> cd"` beside its path,
+nothing else; core's shell init gives the tool its function (core's AGENTS.md, "Shell Integration";
+`ovm cd`, `pim cd`, `gem-local cd`; remotefs's own function mounts first, then calls core's).
 
 `isos/isos.yml` holds this source's ISO entries (core's `lib/anfs/iso.sh`; most entries are products that find their releases, `iso catalog pull`): what `iso pull <id>`
 downloads into the shared store (`~/.cache/anfs/isos`), what `ventoy cp store:<id> disk:` puts on a Ventoy disk

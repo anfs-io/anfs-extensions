@@ -110,6 +110,30 @@ setup() {
   [ "$status" -eq 0 ] && [ -z "$output" ]
 }
 
+@test "path: a subpath in it; --bundled: the bundle's gem (bundle show); cd says how without the shell function (anfs-glxb9)" {
+  ln -s "$HOME/repo/alpha" "$GEMS/alpha"
+  mkdir -p "$HOME/repo/alpha/lib" "$HOME/bundled/rack/lib" "$BATS_TEST_TMPDIR/bin"
+  run "$GL" path alpha lib
+  [ "$status" -eq 0 ] && [ "$output" = "$HOME/repo/alpha/lib" ]
+  run "$GL" path alpha nope
+  [ "$status" -eq 1 ]
+  printf '#!/bin/sh\n[ "$1 $2" = "show rack" ] && { echo "%s/bundled/rack"; exit 0; }\nexit 7\n' "$HOME" > "$BATS_TEST_TMPDIR/bin/bundle"
+  chmod +x "$BATS_TEST_TMPDIR/bin/bundle"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run "$GL" path --bundled rack lib
+  [ "$status" -eq 0 ] && [ "$output" = "$HOME/bundled/rack/lib" ]
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run "$GL" path -b nope
+  [ "$status" -eq 1 ] && [[ "$output" == *"no gem 'nope' in this directory's bundle"* ]]
+  run "$GL" path --bundled
+  [ "$status" -eq 64 ]
+  run "$GL" cd -b rack lib
+  [ "$status" -eq 69 ] && [[ "$output" == *'cd "$(gem-local path -b rack lib)"'* ]]
+  printf 'GEM\n  specs:\n    rack (3.1.0)\n      x (>= 1)\n' > Gemfile.lock
+  run "$GL" __complete cd ""
+  [ "$output" = "alpha"$'\n'"rack" ]
+  run "$GL" __complete cd alpha ""
+  [ "$output" = lib ]
+}
+
 @test "no gems: a hint on stderr, and [] with --json" {
   run "$GL" list
   [ "$status" -eq 0 ]

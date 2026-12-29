@@ -67,7 +67,7 @@ cli_cmd "blueprint show" "One blueprint: its contract and its implementations" -
   --detail "blueprint:Name description source path category[]:Categories provider[]:Implementations input[name,required?,sensitive?,path?,description]:Inputs output[name,description]:Outputs"
 cli_cmd "blueprint path" "Print a blueprint's directory" --arg "blueprint" --result text \
   --example "pim path anfs/dns-zone"
-cli_cmd "blueprint cd" "Change to a blueprint's directory (requires the pim shell function)" --arg "blueprint" \
+cli_cmd "blueprint cd" "Go to a blueprint's directory" --arg "blueprint" \
   --example "pim cd anfs/dns-zone"
 
 cli_group target "The targets: the places a deployment is made, and how to reach them"
@@ -83,7 +83,7 @@ cli_cmd "target show" "One target: its provider, inputs and credentials' names" 
 
 cli_cmd "target path" "Print a target's directory" --arg "target" --result text \
   --example "pim target path lgat/cloudflare"
-cli_cmd "target cd" "Change to a target's directory (requires the pim shell function)" --arg "target" \
+cli_cmd "target cd" "Go to a target's directory" --arg "target" \
   --example "pim target cd lgat/cloudflare"
 
 cli_group deployment "The deployments: blueprints applied to targets, in the spaces"
@@ -203,8 +203,6 @@ cmd_target_path() {
   pim_target "$1" || anfs_die_next "pim target list" "$PIM_ERR"
   echo "${PIM_T_FILE%/*}"
 }
-cmd_cd() { echo "pim cd needs the pim shell function (source ~/.config/sh/20-tools/pim.sh)" >&2; return 1; }
-cmd_target_cd() { echo "pim target cd needs the pim shell function (source ~/.config/sh/20-tools/pim.sh)" >&2; return 1; }
 
 cmd_target_show() {
   pim_target "$1" || anfs_die_next "pim target list" "$PIM_ERR"
