@@ -23,7 +23,7 @@ variable "magic_dns" {
 
 variable "nameservers" {
   type        = list(string)
-  description = "The global nameservers, IPv4 or IPv6 addresses"
+  description = "The global nameservers, IPv4 or IPv6 addresses; none: the tailnet's left as they are"
   default     = []
 }
 
@@ -56,7 +56,9 @@ resource "tailscale_acl" "this" {
   reset_acl_on_destroy       = var.reset_policy_on_destroy
 }
 
+# Tailscale's resource takes one nameserver at least: none is the tailnet's left as they are
 resource "tailscale_dns_nameservers" "this" {
+  count       = length(var.nameservers) > 0 ? 1 : 0
   nameservers = var.nameservers
 }
 
@@ -79,9 +81,9 @@ output "magic_dns" {
 }
 
 output "nameservers" {
-  value = tailscale_dns_nameservers.this.nameservers
+  value = length(tailscale_dns_nameservers.this) > 0 ? tailscale_dns_nameservers.this[0].nameservers : tolist([])
 }
 
 output "device_tags" {
-  value = { for id, d in tailscale_device_tags.this : id => sort(tolist(d.tags)) }
+  value = tomap({ for id, d in tailscale_device_tags.this : id => sort(tolist(d.tags)) })
 }

@@ -19,13 +19,13 @@ inputs:
   magic_dns:
     description: "MagicDNS on (true, the default) or off"
   nameservers:
-    description: "The global nameservers, IPv4 or IPv6 addresses (none: the default)"
+    description: "The global nameservers, IPv4 or IPv6 addresses (none, the default: left as they are)"
   device_tags:
     description: "Each device's tags, by device id (its node id, n...): {<id>: [tag:<name>...]}"
 outputs:
   magic_dns:
     description: "Whether MagicDNS is on, as applied"
   nameservers:
-    description: "The global nameservers, as applied"
+    description: "The global nameservers, as applied (none: not managed here)"
   device_tags:
     description: "Each device's tags, as applied: {<id>: [tag:<name>...]}"

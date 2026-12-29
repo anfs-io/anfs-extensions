@@ -31,8 +31,8 @@ run "defaults" {
     error_message = "MagicDNS is on by default."
   }
   assert {
-    condition     = length(output.nameservers) == 0
-    error_message = "No nameservers by default."
+    condition     = length(tailscale_dns_nameservers.this) == 0 && length(output.nameservers) == 0
+    error_message = "No nameservers by default: the tailnet's left as they are (Tailscale's resource takes one at least)."
   }
   assert {
     condition     = length(tailscale_device_tags.this) == 0 && length(output.device_tags) == 0
@@ -65,7 +65,7 @@ run "dns_and_tags" {
     error_message = "A device is tagged by its id."
   }
   assert {
-    condition     = output.device_tags == tomap({ "nAbc123CNTRL" = ["tag:anfs", "tag:node"], "nDef456CNTRL" = ["tag:node"] })
+    condition     = jsonencode(output.device_tags) == jsonencode({ "nAbc123CNTRL" = ["tag:anfs", "tag:node"], "nDef456CNTRL" = ["tag:node"] })
     error_message = "Each device's tags, as applied, sorted."
   }
 }
