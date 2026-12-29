@@ -38,6 +38,17 @@ variable "device_tags" {
   }
 }
 
+variable "authorized_devices" {
+  type        = set(string)
+  description = "The devices approved on a tailnet that asks for approval, by device id (its node id)"
+  default     = []
+
+  validation {
+    condition     = alltrue([for id in var.authorized_devices : length(id) > 0])
+    error_message = "A device to authorize is its id: not empty."
+  }
+}
+
 variable "overwrite_existing_policy" {
   type        = bool
   description = "Tailscale's own: replace a policy that is not the tailnet's default without importing it first (once)"
@@ -76,6 +87,16 @@ resource "tailscale_device_tags" "this" {
   depends_on = [tailscale_acl.this]
 }
 
+# A device is approved after the policy (its tags' owners): where the tailnet asks for approval, the
+# fleet's nodes and devices are the list, reviewed in the plan (anfs-zob9x Q6 a). Destroying it
+# takes the approval back, never the device: deleting one is the host's tailnet adapter's
+resource "tailscale_device_authorization" "this" {
+  for_each   = var.authorized_devices
+  device_id  = each.key
+  authorized = true
+  depends_on = [tailscale_acl.this]
+}
+
 output "magic_dns" {
   value = tailscale_dns_preferences.this.magic_dns
 }
@@ -86,4 +107,8 @@ output "nameservers" {
 
 output "device_tags" {
   value = tomap({ for id, d in tailscale_device_tags.this : id => sort(tolist(d.tags)) })
+}
+
+output "authorized_devices" {
+  value = sort([for id, d in tailscale_device_authorization.this : d.device_id if d.authorized])
 }

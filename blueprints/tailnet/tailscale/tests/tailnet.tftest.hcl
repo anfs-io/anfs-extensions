@@ -38,6 +38,37 @@ run "defaults" {
     condition     = length(tailscale_device_tags.this) == 0 && length(output.device_tags) == 0
     error_message = "No device is tagged by default."
   }
+  assert {
+    condition     = length(tailscale_device_authorization.this) == 0 && length(output.authorized_devices) == 0
+    error_message = "No device is authorized by default."
+  }
+}
+
+run "authorized_devices" {
+  command = apply
+
+  variables {
+    authorized_devices = ["nDef456CNTRL", "nAbc123CNTRL"]
+  }
+
+  assert {
+    condition     = tailscale_device_authorization.this["nAbc123CNTRL"].device_id == "nAbc123CNTRL" && tailscale_device_authorization.this["nAbc123CNTRL"].authorized
+    error_message = "A device is authorized by its id."
+  }
+  assert {
+    condition     = output.authorized_devices == tolist(["nAbc123CNTRL", "nDef456CNTRL"])
+    error_message = "The devices authorized, sorted."
+  }
+}
+
+run "an_empty_device_id_is_refused" {
+  command = plan
+
+  variables {
+    authorized_devices = [""]
+  }
+
+  expect_failures = [var.authorized_devices]
 }
 
 run "dns_and_tags" {

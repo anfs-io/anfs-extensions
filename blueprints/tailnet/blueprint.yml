@@ -1,5 +1,5 @@
-# The contract every implementation of tailnet keeps (pim validate): a tailnet's policy, its DNS
-# and its devices' tags (anfs-boxs0). fleet renders a tailnet deployment's values from the
+# The contract every implementation of tailnet keeps (pim validate): a tailnet's policy, its DNS,
+# its devices' tags (anfs-boxs0) and the devices it authorizes (anfs-zob9x Q6 a). fleet renders a tailnet deployment's values from the
 # fleet's facts (badger, anfs-gu7u9); pim plans and applies it; the person applies.
 #
 # The target names the tailnet and the API credential, by reference only: `provider: tailscale`,
@@ -8,9 +8,9 @@
 # TAILSCALE_API_KEY.
 #
 # Left out on purpose: auth keys (tailscale_tailnet_key: the key is a secret in the state; its own
-# later step, with encrypted state), device authorization (a join's step, fleet's) and the
-# tailnet's settings (tailscale_tailnet_settings: tailnet-wide, no fleet fact derives them yet).
-description: "A tailnet: its policy file, MagicDNS and nameservers, and its devices' tags"
+# later step, with encrypted state), deleting a device (no provider resource does: the host's
+# tailnet adapter's API call, at dvm's revoke) and the tailnet's settings (tailscale_tailnet_settings: tailnet-wide, no fleet fact derives them yet).
+description: "A tailnet: its policy file, MagicDNS and nameservers, its devices' tags and approval"
 categories: [network]
 inputs:
   policy:
@@ -22,6 +22,8 @@ inputs:
     description: "The global nameservers, IPv4 or IPv6 addresses (none, the default: left as they are)"
   device_tags:
     description: "Each device's tags, by device id (its node id, n...): {<id>: [tag:<name>...]}"
+  authorized_devices:
+    description: "The devices approved on a tailnet that asks for approval, by device id (none, the default)"
 outputs:
   magic_dns:
     description: "Whether MagicDNS is on, as applied"
@@ -29,3 +31,5 @@ outputs:
     description: "The global nameservers, as applied (none: not managed here)"
   device_tags:
     description: "Each device's tags, as applied: {<id>: [tag:<name>...]}"
+  authorized_devices:
+    description: "The devices authorized here, by device id, sorted"

@@ -221,7 +221,7 @@ EOF
   [[ "$output" == *$'anfs/static-site/cloudflare\textras\twarn\tproviders cloudflare; extras with no default: account_id'* ]]
   [[ "$output" == *$'anfs/static-site/digitalocean\textras\twarn\tproviders digitalocean; extras with no default: repository'* ]]
   [[ "$output" == *$'anfs/dns-record/cloudflare\timplementation\tok\tproviders cloudflare; every input and output, 1 extras'* ]]
-  [[ "$output" == *$'anfs/tailnet\tcontract\tok\tcontract: 4 inputs, 3 outputs; categories on the list'* ]]
+  [[ "$output" == *$'anfs/tailnet\tcontract\tok\tcontract: 5 inputs, 4 outputs; categories on the list'* ]]
   [[ "$output" == *$'anfs/tailnet/tailscale\timplementation\tok\tproviders tailscale; every input and output, 2 extras'* ]]
   # the group's: --strict makes a warn fail; every blueprint (the default subject), --json's fields
   run "$TOOL" validate --strict anfs/static-site
