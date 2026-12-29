@@ -108,6 +108,12 @@ fail, `--strict` on a warn too. Fix every `fail`; read every `warn`. Then `tofu 
 in a copy of each implementation folder proves the provider's schema accepts it (the source's
 bats suite does this for every shipped one).
 
+An implementation's contract suite is `tofu test` in its `tests/` folder (`<impl>/tests/*.tftest.hcl`;
+anfs-sq1fu): `mock_provider "<provider>" {}`, so nothing reaches the provider's service and no
+credential is read, with `run` blocks asserting the contract's outputs from its inputs and
+`expect_failures` for what a variable's `validation` refuses (`tailnet/tailscale/tests/`). It needs
+the provider's schema, so `tofu init` first; the bats suite runs it after `tofu validate`.
+
 ## Targets and deployments
 
 ```yaml

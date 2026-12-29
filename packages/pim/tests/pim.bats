@@ -166,11 +166,14 @@ PROVIDERS='terraform {
   [[ "$output" == *$'anfs/dns-record\tcloudflare\tdns\t'* ]]
   [[ "$output" == *$'anfs/dns-zone\tcloudflare\tdns\t'* ]]
   [[ "$output" == *$'anfs/static-site\tcloudflare digitalocean\tweb\t'* ]]
+  [[ "$output" == *$'anfs/tailnet\ttailscale\tnetwork\t'* ]]
   [[ "$output" == *$'lab/origin\tterraform\ttest\t'* ]]
   run "$TOOL" list --provider=digitalocean
   [ "$output" = $'anfs/static-site\tcloudflare digitalocean\tweb\tA static site: a directory of built files served at a hostname over HTTPS' ]
   run "$TOOL" list --category=dns --columns=blueprint
   [ "$output" = $'anfs/dns-record\nanfs/dns-zone' ]
+  run "$TOOL" list --category=network --columns=blueprint
+  [ "$output" = anfs/tailnet ]
   run "$TOOL" list --json
   [ "$(yq -p json -r '.[] | select(.blueprint == "anfs/static-site") | .provider | join(",")' <<< "$output")" = cloudflare,digitalocean ]
   [ "$(yq -p json -r '.[] | select(.blueprint == "anfs/static-site") | .source' <<< "$output")" = anfs/extensions ]
@@ -211,13 +214,15 @@ EOF
 
 @test "blueprint validate: the shipped blueprints pass (warnings for extras with no default), in the group's rows" {
   needs_tofu
-  run "$TOOL" validate anfs/dns-zone anfs/dns-record anfs/static-site
+  run "$TOOL" validate anfs/dns-zone anfs/dns-record anfs/static-site anfs/tailnet
   [ "$status" -eq 0 ]
   [[ "$output" != *$'\tfail\t'* ]]
   [[ "$output" == *$'anfs/static-site\tcontract\tok\tcontract: 2 inputs, 2 outputs; categories on the list'* ]]
   [[ "$output" == *$'anfs/static-site/cloudflare\textras\twarn\tproviders cloudflare; extras with no default: account_id'* ]]
   [[ "$output" == *$'anfs/static-site/digitalocean\textras\twarn\tproviders digitalocean; extras with no default: repository'* ]]
   [[ "$output" == *$'anfs/dns-record/cloudflare\timplementation\tok\tproviders cloudflare; every input and output, 1 extras'* ]]
+  [[ "$output" == *$'anfs/tailnet\tcontract\tok\tcontract: 4 inputs, 3 outputs; categories on the list'* ]]
+  [[ "$output" == *$'anfs/tailnet/tailscale\timplementation\tok\tproviders tailscale; every input and output, 2 extras'* ]]
   # the group's: --strict makes a warn fail; every blueprint (the default subject), --json's fields
   run "$TOOL" validate --strict anfs/static-site
   [ "$status" -eq 1 ]
@@ -327,6 +332,13 @@ EOF
   run "$TOOL" target show lgat/cloudflare --json
   [ "$(yq -p json -r '.input[0].name + "=" + .input[0].value' <<< "$output")" = account_id=0123456789abcdef0123456789abcdef ]
   [ "$(yq -p json -r '.credential | join(",")' <<< "$output")" = CLOUDFLARE_API_TOKEN ]
+  # the tailnet blueprint's target: the tailnet's id is config's, the OAuth client two references
+  run "$TOOL" target show lgat/tailscale --json
+  [ "$status" -eq 0 ]
+  [ "$(yq -p json -r '.provider' <<< "$output")" = tailscale ]
+  [ "$(yq -p json -r '.credential | join(",")' <<< "$output")" = TAILSCALE_OAUTH_CLIENT_ID,TAILSCALE_OAUTH_CLIENT_SECRET ]
+  [[ "$output" == *T1a2b3c4d5CNTRL* ]]
+  [[ "$output" != *"test://"* ]]
 }
 
 @test "deployment list and show: found through the spaces' repositories, addressed <space>/<name>" {
@@ -557,19 +569,27 @@ EOF
 
 # --- the implementations ---------------------------------------------------------------------------
 
-@test "every implementation: tofu init and tofu validate pass (the OpenTofu registry)" {
+@test "every implementation: tofu init and tofu validate pass, and its tofu test suite (the OpenTofu registry)" {
   needs_tofu
-  local d n=0
+  local d n=0 suites=0
   for d in "$SRC"/blueprints/*/*/; do
     compgen -G "$d*.tf" >/dev/null || continue
     rm -rf "$T/v" && mkdir -p "$T/v" && cp "$d"*.tf "$T/v/"
+    [[ ! -d "${d}tests" ]] || cp -R "${d}tests" "$T/v/"
     run "$_PIM_TOFU" -chdir="$T/v" init -backend=false -input=false -no-color
     [ "$status" -eq 0 ] || { echo "$d: $output"; return 1; }
     run "$_PIM_TOFU" -chdir="$T/v" validate -no-color
     [ "$status" -eq 0 ] || { echo "$d: $output"; return 1; }
+    # the contract's suite, on the mock provider: nothing reaches the provider's service
+    if [[ -d "$T/v/tests" ]]; then
+      run "$_PIM_TOFU" -chdir="$T/v" test -no-color
+      [ "$status" -eq 0 ] || { echo "$d: $output"; return 1; }
+      suites=$((suites + 1))
+    fi
     n=$((n + 1))
   done
-  [ "$n" -eq 4 ]
+  [ "$n" -eq 5 ]
+  [ "$suites" -eq 1 ]
 }
 
 @test "completion: <org>/<name> from sources/<org>/<source>/blueprints and targets, and the name; never the source's label" {

@@ -47,4 +47,5 @@ skill: `pim-blueprints`.
 ## Tests
 
 `ANFS_TEST_LIB=<kernel checkout>/distro/lib/anfs timeout 900 bats tests/pim.bats </dev/null`:
-a temp HOME, a fake wsm and a fake resolver; OpenTofu for real (the registry for init).
+a temp HOME, a fake wsm and a fake resolver; OpenTofu for real (the registry for init), and each
+implementation's `tests/` suite (`tofu test` on a mock provider: the `pim-blueprints` skill).

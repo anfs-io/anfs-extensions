@@ -1,0 +1,31 @@
+# The contract every implementation of tailnet keeps (pim validate): a tailnet's policy, its DNS
+# and its devices' tags (anfs-boxs0). fleet renders a tailnet deployment's values from the
+# fleet's facts (badger, anfs-gu7u9); pim plans and applies it; the person applies.
+#
+# The target names the tailnet and the API credential, by reference only: `provider: tailscale`,
+# `config: {tailnet: <the tailnet's id>}`, `credentials:` TAILSCALE_OAUTH_CLIENT_ID and
+# TAILSCALE_OAUTH_CLIENT_SECRET (an OAuth client with the policy file, DNS and devices scopes), or
+# TAILSCALE_API_KEY.
+#
+# Left out on purpose: auth keys (tailscale_tailnet_key: the key is a secret in the state; its own
+# later step, with encrypted state), device authorization (a join's step, fleet's) and the
+# tailnet's settings (tailscale_tailnet_settings: tailnet-wide, no fleet fact derives them yet).
+description: "A tailnet: its policy file, MagicDNS and nameservers, and its devices' tags"
+categories: [network]
+inputs:
+  policy:
+    description: "The tailnet policy file: HuJSON or JSON text (fleet renders it)"
+    required: true
+  magic_dns:
+    description: "MagicDNS on (true, the default) or off"
+  nameservers:
+    description: "The global nameservers, IPv4 or IPv6 addresses (none: the default)"
+  device_tags:
+    description: "Each device's tags, by device id (its node id, n...): {<id>: [tag:<name>...]}"
+outputs:
+  magic_dns:
+    description: "Whether MagicDNS is on, as applied"
+  nameservers:
+    description: "The global nameservers, as applied"
+  device_tags:
+    description: "Each device's tags, as applied: {<id>: [tag:<name>...]}"

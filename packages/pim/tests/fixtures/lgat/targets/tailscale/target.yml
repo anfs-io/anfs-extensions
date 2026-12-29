@@ -1,0 +1,11 @@
+# A test fixture: lgat's tailnet (the tailnet blueprint's target shape). The tailnet's id is the
+# provider block's (config:); the OAuth client is two references the tests' fake resolver answers;
+# nothing here is a secret.
+description: "lgat's tailnet (a fixture)"
+provider: tailscale
+account: "T1a2b3c4d5CNTRL"
+config:
+  tailnet: "T1a2b3c4d5CNTRL"
+credentials:
+  TAILSCALE_OAUTH_CLIENT_ID: "test://lgat/tailscale/oauth-client-id"
+  TAILSCALE_OAUTH_CLIENT_SECRET: "test://lgat/tailscale/oauth-client-secret"

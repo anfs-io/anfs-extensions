@@ -3,4 +3,5 @@
 # failure, with the nearest name), and `pim list --category=<name>` filters by it.
 categories:
   dns: "Names: DNS zones and the records in them"
+  network: "Private networks: tailnets, their policy, names and devices"
   web: "Sites, and what serves them"
