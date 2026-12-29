@@ -43,7 +43,7 @@ A package whose command reads secrets (API keys, tokens) declares the variables 
 
 Scaling up is core's `bus` and `ui` stacks; their resources are all core's.
 
-`stacks/cim-lab` is a lab host's software (anfs-j0v8 G9): `stacks: [anfs/system]`, anfs/pmm, anfs/qemu, anfs/pmm-network, anfs/pmm-installers, anfs/cloud-infrastructure-manager, anfs/fnox and the anfs/pmm-images skill.
+`stacks/cim-lab` is a lab host's software (anfs-j0v8 G9): `stacks: [anfs/system]`, anfs/pmm, anfs/qemu, anfs/pmm-network, anfs/pmm-installers, anfs/podman, anfs/pcm, anfs/cloud-infrastructure-manager, anfs/fnox and the anfs/pmm-images skill.
 
 ## Tools shipped by packages
 
