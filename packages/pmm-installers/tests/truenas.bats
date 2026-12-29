@@ -69,6 +69,20 @@ fake() {
   [ "$status" -ne 0 ]
 }
 
+@test "under a package root (a new machine's): the kind finds its client in the root (3b5848eb)" {
+  export ANFS_PACKAGE_ROOT="$HOME/.local/share/anfs/extensions"
+  local r="$ANFS_PACKAGE_ROOT"
+  mkdir -p "$r/.local/lib" "$r/.config/anfs/tools/pmm"
+  mv "$HOME/.local/lib/pmm.d" "$r/.local/lib/pmm.d"
+  mv "$HOME/.config/anfs/tools/pmm/installers" "$r/.config/anfs/tools/pmm/installers"
+  KIND="$r/.config/anfs/tools/pmm/installers/truenas"
+  run "$KIND" check
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ -z "$output" ]
+  run "$KIND" fingerprint
+  [ "${lines[1]}" = "$r/.local/lib/pmm.d/pmm-installers/truenas.py" ]
+}
+
 @test "run: adopt, authenticate, install on the system disk (BIOS: set_pmbr), DHCP, progress in the log, reboot" {
   fake
   run "$KIND" run

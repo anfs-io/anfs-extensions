@@ -4,14 +4,17 @@
 #   backend   backends' packages, for vsm's plugins: the question's answers (package.yml,
 #             installs: true; a multi) are installed by the walk before this runs; this only looks
 
-# The backend types whose plugins are installed (~/.local/lib/vsm.d/<package>/<type>.sh), one per line
+# The backend types whose plugins are installed (~/.local/lib/vsm.d/<package>/<type>.sh, or the
+# package root's: core's anfs_lib_ext), one per line
 _vsm_onboard_types() {
-  local f
-  for f in "$HOME"/.local/lib/vsm.d/*/*.sh; do
-    [[ -f "$f" ]] || continue
-    f="${f##*/}"
-    printf '%s\n' "${f%.sh}"
-  done
+  local d f
+  while IFS= read -r d; do
+    for f in "$d"/*.sh; do
+      [[ -f "$f" ]] || continue
+      f="${f##*/}"
+      printf '%s\n' "${f%.sh}"
+    done
+  done < <(anfs_lib_ext vsm)
 }
 
 onboard_backend_detect() {

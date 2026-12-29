@@ -41,7 +41,8 @@ unset _lib
 # settings (~/.config/anfs/tools/pim/pim.env, then pim.local.env, the environment over both)
 anfs_tool_paths pim
 anfs_gitsrc_env
-ANFS_PIM_LIB_HOME="${ANFS_PIM_LIB_HOME:-$HOME/.local/lib/anfs/tools/pim}"
+# its library: ~/.local/lib/anfs/tools/pim, or the package root's (core's anfs_lib_dir)
+ANFS_PIM_LIB_HOME="${ANFS_PIM_LIB_HOME:-$(anfs_lib_dir pim)}"
 [[ -f "$ANFS_PIM_LIB_HOME/pim.sh" ]] || { echo "pim: its library is missing ($ANFS_PIM_LIB_HOME): ppm install anfs/pim" >&2; exit 69; }
 # shellcheck source=/dev/null
 source "$ANFS_PIM_LIB_HOME/pim.sh"

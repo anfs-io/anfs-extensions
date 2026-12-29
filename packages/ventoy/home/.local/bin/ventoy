@@ -47,7 +47,8 @@ anfs_tool_paths ventoy
 anfs_gitsrc_env
 # Empty: the release pins.yml pins, fetched when a disk command needs it (ventoy_release)
 : "${ANFS_VENTOY_DIR:=}"
-VENTOY_PINS="$HOME/.local/lib/anfs/tools/ventoy/pins.yml"
+# the pins: ventoy's library's (~/.local/lib/anfs/tools/ventoy, or the package root's: anfs_lib_dir)
+VENTOY_PINS="$(anfs_lib_dir ventoy)/pins.yml"
 VENTOY_MOUNT="$ANFS_VENTOY_CACHE_HOME/mnt"
 # What disk install records on a disk's data partition: the Ventoy it installed, and when
 VENTOY_RECORD=ventoy/anfs.json

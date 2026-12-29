@@ -1,12 +1,13 @@
-version: 0.1.1
+version: 0.1.2
 author: rjayroach
 description: "pmm's installer kinds: truenas (TrueNAS installed through its installer's API)"
 categories: [pdt]
 # pmm calls the kinds (anfs/pmm 0.17: installer: <kind> in an image.yml); truenas's client is
 # python3's standard library only (anfs/python: python3 wherever pmm runs)
 depends: [pmm, python]
-# ~/.config/anfs/tools/pmm/installers/<kind> is where pmm looks for a kind (each kind a file, stowed);
-# ~/.local/lib/pmm.d/pmm-installers is one link: what the kinds run
+# ~/.config/anfs/tools/pmm/installers/<kind> is where pmm looks for a kind (each kind a file, stowed;
+# under a package root the root's, core's anfs_conf_dirs); ~/.local/lib/pmm.d/pmm-installers is one
+# link: what the kinds run (the root's too: anfs_lib_dir)
 links: [.local/lib/pmm.d/pmm-installers/]
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)

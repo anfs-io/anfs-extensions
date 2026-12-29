@@ -298,5 +298,7 @@ bitwarden_service_spec() {
     [by]=anfs/bitwarden
     [log]="${XDG_STATE_HOME:-$HOME/.local/state}/bitwarden/agent.log"
   )
-  BITWARDEN_SVC_ARGV=("$HOME/.local/bin/bitwarden" __agent)
+  # its link: ~/.local/bin's, or the package root's (core's anfs_tool_bin)
+  anfs_tool_bin bitwarden
+  BITWARDEN_SVC_ARGV=("$REPLY" __agent)
 }

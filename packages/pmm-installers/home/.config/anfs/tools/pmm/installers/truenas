@@ -28,8 +28,11 @@ fi
 # The bash floor: an installer kind is its own process, so it sources it (lib/anfs/bash.sh)
 # shellcheck source=/dev/null
 source "$_anfs_lib/bash.sh"
+# shellcheck source=/dev/null
+source "$_anfs_lib/paths.sh"
 
-lib="$HOME/.local/lib/pmm.d/pmm-installers"
+# the client: ~/.local/lib/pmm.d/pmm-installers, or the package root's (core's anfs_lib_dir)
+lib=$(anfs_lib_dir pmm.d/pmm-installers)
 
 case "${1:-}" in
   check)

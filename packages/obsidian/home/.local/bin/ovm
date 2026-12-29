@@ -652,8 +652,8 @@ _lock_release() {
 OVM_SHELLCMD_DATA=.obsidian/plugins/obsidian-shellcommands/data.json
 OVM_SHELLCMD="PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:\$PATH\" _ANFS_TABLE=aligned ovm validate"
 
-# The library, into OVM_LIB: ~/.local/lib/anfs/tools/ovm, else the package's own beside this script's real
-# path (a checkout). Returns 1 when neither has plugins.yml and vault/.
+# The library, into OVM_LIB: ~/.local/lib/anfs/tools/ovm (or the package root's: core's
+# anfs_lib_dir), else the package's own beside this script's real path (a checkout). Returns 1 when neither has plugins.yml and vault/.
 OVM_LIB=""
 _ovm_lib() {
   local self t here c
@@ -665,7 +665,7 @@ _ovm_lib() {
     self="$t"
   done
   here=$(cd -P -- "$(dirname -- "$self")" 2>/dev/null && pwd -P) || here=""
-  for c in "$HOME/.local/lib/anfs/tools/ovm" ${here:+"$here/../lib/ovm"}; do
+  for c in "$(anfs_lib_dir ovm)" ${here:+"$here/../lib/anfs/tools/ovm"}; do
     [[ -f "$c/plugins.yml" && -d "$c/vault" ]] || continue
     OVM_LIB=$(cd -P -- "$c" && pwd -P)
     return 0

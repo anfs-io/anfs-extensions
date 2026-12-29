@@ -19,8 +19,11 @@
 # No stamp (a collection shows nothing a person sees for it: vaults.yml alone says what it is).
 vsm_plugin bitwarden
 
+# anfs/bitwarden's library, beside this plugin in the package (<home>/.local/lib/anfs/tools/bitwarden:
+# vsm.d/bitwarden is a directory link into it, so the path resolves there in the home's layout and
+# under a package root alike)
 # shellcheck source=/dev/null
-source "${BASH_SOURCE[0]%/*}/../../bitwarden/session.sh"
+source "${BASH_SOURCE[0]%/*}/../../anfs/tools/bitwarden/session.sh"
 
 _vsm_bitwarden_need() {
   bitwarden_need_bw || return

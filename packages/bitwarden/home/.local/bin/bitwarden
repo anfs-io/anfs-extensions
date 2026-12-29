@@ -36,7 +36,8 @@ for _lib in log.sh cli.sh table.sh config.sh; do
 done
 unset _lib
 # shellcheck source=/dev/null
-source "$HOME/.local/lib/anfs/tools/bitwarden/session.sh"
+# its library: ~/.local/lib/anfs/tools/bitwarden, or the package root's (core's anfs_lib_dir)
+source "$(anfs_lib_dir bitwarden)/session.sh"
 
 # bitwarden's directories and its settings (~/.config/anfs/tools/bitwarden/bitwarden.env, then
 # bitwarden.local.env, the environment over both)
