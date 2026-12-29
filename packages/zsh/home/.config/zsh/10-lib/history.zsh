@@ -3,7 +3,7 @@
 # Assigned, not defaulted: macOS's /etc/zshrc sets HISTFILE=${ZDOTDIR:-$HOME}/.zsh_history
 # before this runs. zsh reads the file after the rc files, so this is the one it reads.
 _zsh_histfile_was=$HISTFILE
-HISTFILE=$XDG_STATE_HOME/zsh/history
+HISTFILE=${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history
 if [[ ! -e $HISTFILE ]]; then
   [[ -d ${HISTFILE:h} ]] || mkdir -p ${HISTFILE:h}
   # The first time: copy the file zsh wrote to before (macOS's default, $ZDOTDIR/.zsh_history;

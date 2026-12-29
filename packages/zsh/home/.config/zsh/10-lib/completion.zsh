@@ -21,7 +21,7 @@ zstyle ':completion:*:*:kill:*:processes' list-colors '=(#b) #([0-9]#) ([0-9a-z-
 zstyle ':completion:*:*:*:*:processes' command "ps -u $USERNAME -o pid,user,comm -w -w"
 zstyle ':completion:*:cd:*' tag-order local-directories directory-stack path-directories
 zstyle ':completion:*' use-cache yes
-zstyle ':completion:*' cache-path $XDG_CACHE_HOME/zsh/zcompcache
+zstyle ':completion:*' cache-path ${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompcache
 bindkey -M menuselect '^o' accept-and-infer-next-history
 
 # compdef is compinit's. A snippet that calls it before compinit has run gets this one, which
@@ -35,7 +35,7 @@ typeset -ga _zsh_compdef_queue
 # (oh-my-zsh does, after putting its plugins on fpath) is not followed by a second one.
 # -f runs it anyway: zsrc's reload, to pick up completion files written since.
 _zsh_compinit() {
-  local q dump=$XDG_CACHE_HOME/zsh/zcompdump-$ZSH_VERSION
+  local q dump=${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump-$ZSH_VERSION
   if [[ $1 == -f ]] || (( ! ${+_comps} )); then
     [[ -d ${dump:h} ]] || mkdir -p ${dump:h}
     autoload -Uz compinit

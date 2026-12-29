@@ -5,7 +5,7 @@
 # old file, so nothing is ever migrated into it. On fpath here, in 00-env, so that whoever runs
 # compinit (.zshrc's _zsh_compinit, or a framework's snippet in 10-lib) finds it whatever the
 # order of the files in a band.
-export _PPM_FPATH=$XDG_DATA_HOME/zsh/completions
+export _PPM_FPATH=${XDG_DATA_HOME:-$HOME/.local/share}/zsh/completions
 [[ -d $_PPM_FPATH ]] || mkdir -p $_PPM_FPATH
 (( ${fpath[(Ie)$_PPM_FPATH]} )) || fpath=($_PPM_FPATH $fpath)
 

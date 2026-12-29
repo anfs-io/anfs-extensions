@@ -239,6 +239,29 @@ login_home() {
   [ "$output" = "$HOME/.local/state" ]
 }
 
+@test "under a package root, with no XDG_* exported, the bands keep zsh's files in the home's XDG defaults; zsrc reloads the root's bands too (anfs-u2r9o)" {
+  # a new machine's layout: the package in the root, the home's rc the person's own, loading the
+  # root's bands through core's loader; nothing exports XDG_* (no .zshenv, no .base.zsh)
+  rm -rf "$HOME" && mkdir -p "$HOME" "$T/root"
+  (HOME="$T/root" link_pkg "$STACK/packages/zsh" 3>/dev/null)
+  mkdir -p "$T/root/.config/zsh/90-local"
+  printf 'print -r -- loaded >> "$HOME/root-band.log"\n' > "$T/root/.config/zsh/90-local/t.zsh"
+  printf '%s\n' ". '$TEST_ANFS_LIB/shell.sh' && anfs_shell_load '$T/root/.config:\${XDG_CONFIG_HOME:-\$HOME/.config}' zsh" > "$HOME/.zshrc"
+  local outf="$T/stdout" errf="$T/stderr"
+  env -i HOME="$HOME" USER="${USER:-test}" TERM=dumb LANG=C.UTF-8 PATH="$STUB:/usr/bin:/bin:/usr/sbin:/sbin" \
+    HOMEBREW_PREFIX="$T/no-homebrew" ANFS_LIB="$TEST_ANFS_LIB" ANFS_PACKAGE_ROOT="$T/root" \
+    timeout 30 "$ZSH_BIN" -i -c 'print -r -- "$HISTFILE"; print -r -- "$_PPM_FPATH"; print -r -- "${XDG_STATE_HOME-unset}"; zsrc >/dev/null' \
+    </dev/null >"$outf" 2>"$errf"
+  [ -z "$(cat "$errf")" ] || { cat "$errf"; false; }
+  [ "$(sed -n 1p "$outf")" = "$HOME/.local/state/zsh/history" ]
+  [ "$(sed -n 2p "$outf")" = "$HOME/.local/share/zsh/completions" ]
+  # the package exported none of them itself: it defaults each it uses
+  [ "$(sed -n 3p "$outf")" = unset ]
+  [ -d "$HOME/.local/state/zsh" ] && [ -d "$HOME/.local/share/zsh/completions" ]
+  # zsrc: the root's bands, again
+  [ "$(wc -l < "$HOME/root-band.log" | tr -d ' ')" = 2 ]
+}
+
 @test "anfs/zsh's code names no framework (comments may)" {
   run bash -c "grep -rniE 'omz|oh-my-zsh|p10k|powerlevel|ZSH_THEME|plugins=|\\\$ZSH\\b' \
     '$STACK/packages/zsh/home' '$STACK/packages/zsh/install.sh' | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#'"

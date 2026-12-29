@@ -10,11 +10,11 @@ export ZSH_CONFIG="$HOME/.config/zsh"
 # Portable snippets shared with bash (see the shell-integration tiers in ppm's AGENTS.md)
 export _SH_CONFIG="$HOME/.config/sh"
 
-# XDG directories
-export XDG_CACHE_HOME=$HOME/.cache
-export XDG_CONFIG_HOME=$HOME/.config
-export XDG_DATA_HOME=$HOME/.local/share
-export XDG_STATE_HOME=$HOME/.local/state
+# XDG directories: the spec's defaults, where the environment has none (a value set is kept)
+export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}
+export XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+export XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
+export XDG_STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
 
 # non XDG directories
 export _BIN_DIR=$HOME/.local/bin
@@ -90,7 +90,7 @@ setopt extended_glob   # for the snippets' patterns (zsh's #, ~ and ^)
 if (( $+commands[anfs] )) && _anfs_init=$(anfs shell init zsh) && [[ -n $_anfs_init ]]; then
   eval "$_anfs_init"
 elif _anfs_init=${ANFS_LIB:-${${commands[anfs]:-}:+${commands[anfs]:A:h:h}/lib/anfs}} && [[ -r $_anfs_init/shell.sh ]]; then
-  source "$_anfs_init/shell.sh" && anfs_shell_load "$XDG_CONFIG_HOME" zsh
+  source "$_anfs_init/shell.sh" && anfs_shell_load "${XDG_CONFIG_HOME:-$HOME/.config}" zsh
 else
   print -u2 "~/.config/zsh/.base.zsh: no shell loader (anfs's lib/anfs/shell.sh): no snippets loaded; install anfs (brew install anfs-io/tap/anfs-agents)"
 fi

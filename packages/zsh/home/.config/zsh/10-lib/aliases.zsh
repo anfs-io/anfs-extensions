@@ -22,8 +22,11 @@ zsrc() {
   done
   shift $((OPTIND - 1)) # Remove the parsed flag, leaving extra arguments in $@
 
-  # Re-source every snippet, in .zshrc's order: core's loader, which anfs's line in .base.zsh defined
-  (( $+functions[anfs_shell_load] )) && anfs_shell_load "$XDG_CONFIG_HOME" zsh
+  # Re-source every snippet, in .zshrc's order: core's loader, which anfs's line defined, over the
+  # roots that line loads (the package root's .config first, when the packages are there)
+  local roots=${XDG_CONFIG_HOME:-$HOME/.config}
+  [[ -z $ANFS_PACKAGE_ROOT || $ANFS_PACKAGE_ROOT == $HOME ]] || roots=$ANFS_PACKAGE_ROOT/.config:$roots
+  (( $+functions[anfs_shell_load] )) && anfs_shell_load "$roots" zsh
 
   # If -c was passed, regenerate the completion file: zsrc -c <cmd> [generator args...]
   if (( run_compinit && $# > 0 )); then
