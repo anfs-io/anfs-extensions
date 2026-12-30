@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+# The tests' S3 (a state backend, on loopback; nothing leaves the machine): objects kept in memory,
+# a line per request in <log>, the access key that signed it (never a secret: the fake resolver's
+# made-up values), its port written to <port file> once it listens.
+#   fake-s3 <port file> <log>
+import http.server, re, sys
+
+store = {}
+log = open(sys.argv[2], "a", buffering=1)
+LIST = (b'<?xml version="1.0" encoding="UTF-8"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
+        b'<KeyCount>0</KeyCount><MaxKeys>1000</MaxKeys><IsTruncated>false</IsTruncated></ListBucketResult>')
+
+
+class S3(http.server.BaseHTTPRequestHandler):
+    def _key(self):
+        m = re.search(r"Credential=([^/]+)/", self.headers.get("Authorization", ""))
+        log.write(f"{self.command} {self.path.split('?')[0]} {m.group(1) if m else '-'}\n")
+        return self.path.split("?")[0]
+
+    def _send(self, code, body=b"", ctype="application/xml"):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def do_GET(self):
+        k = self._key()
+        if k in store:
+            self._send(200, store[k], "application/octet-stream")
+        elif "list-type" in self.path:
+            self._send(200, LIST)
+        else:
+            self._send(404, b"<Error><Code>NoSuchKey</Code></Error>")
+
+    def do_HEAD(self):
+        self._send(200 if self._key() in store else 404)
+
+    def do_PUT(self):
+        k = self._key()
+        store[k] = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        self._send(200)
+
+    def do_DELETE(self):
+        store.pop(self._key(), None)
+        self._send(204)
+
+    def log_message(self, *args):
+        pass
+
+
+server = http.server.HTTPServer(("127.0.0.1", 0), S3)
+with open(sys.argv[1], "w") as f:
+    f.write(str(server.server_port))
+server.serve_forever()

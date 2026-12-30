@@ -22,6 +22,9 @@ setup_file() {
   fi
   [[ -n "$t" ]] || t=$(command -v tofu 2>/dev/null) || t=""
   export TEST_PIM_TOFU="$t"
+  # python3, for the fake S3 (found before HOME moves too)
+  TEST_PYTHON=$(python3 -c 'import sys; print(sys.executable)' 2>/dev/null </dev/null) || TEST_PYTHON=""
+  export TEST_PYTHON
   # the providers, fetched once for the file
   export TF_PLUGIN_CACHE_DIR="$BATS_FILE_TMPDIR/plugins"
   mkdir -p "$TF_PLUGIN_CACHE_DIR"
@@ -322,6 +325,29 @@ EOF
 
 # --- targets and deployments ---------------------------------------------------------------------
 
+@test "categories: a blueprint names its source's and those below it (anfs's), never another organisation's beside it (anfs-s1y2f)" {
+  needs_tofu
+  bad cats <<'YML'
+description: "Categories of other sources"
+categories: [network, web, test]
+outputs:
+  id: {}
+YML
+  impl cats terraform <<'TF'
+terraform {
+  required_providers {
+    terraform = { source = "terraform.io/builtin/terraform" }
+  }
+}
+output "id" { value = 1 }
+TF
+  run "$TOOL" validate bad/cats
+  [ "$status" -eq 1 ]
+  # network: anfs's (below every organisation); web: bad's own; test: lab's, beside it
+  [[ "$output" == *$'bad/cats\tcategory\tfail\tcategory \'test\' is not on the list'* ]]
+  [[ "$output" != *"'network'"* && "$output" != *"'web'"* ]]
+}
+
 @test "target list and show: provider, account, the credentials' names; never a reference's value" {
   run "$TOOL" target list
   [ "$status" -eq 0 ]
@@ -620,13 +646,16 @@ YML
   export PIM_TEST_SPY="$T/spy" _PIM_TOFU="$FX/spy-tofu"
   run "$TOOL" deployment apply -n lab/test/kept
   [ "$status" -eq 1 ]
-  [[ "$output" == *"lab/test/kept  create  refused  terraform: "*"stopped before planning: LAB_TOKEN AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY did not resolve"* ]]
+  [[ "$output" == *"lab/test/kept  create  refused  terraform: "*"stopped before planning: LAB_TOKEN PIM_STATE_AWS_ACCESS_KEY_ID PIM_STATE_AWS_SECRET_ACCESS_KEY did not resolve"* ]]
   local st="$STATE/lab/test/kept"
   grep -qx '  backend "s3" {' "$st/main.tf"
   grep -qx '    bucket = "lab-state"' "$st/main.tf"
   grep -qx '    endpoints = {"s3":"http://127.0.0.1:9"}' "$st/main.tf"
   grep -qx '    use_path_style = true' "$st/main.tf"
   grep -qx '    key = "lab/test/kept/terraform.tfstate"' "$st/main.tf"
+  grep -qx '    profile = "pim-state"' "$st/main.tf"
+  grep -qxF '    shared_config_files = ["aws-state.config"]' "$st/main.tf"
+  grep -qxF "credential_process = '$ANFS_PIM_LIB_HOME/state-credentials'" "$st/aws-state.config"
   [ "$(yq -r '.backend' "$st/record.yml")" = "s3 lab-state/lab/test/kept/terraform.tfstate" ]
   grep -qx 'init -no-color -input=false -backend=false' "$T/spy"
   run grep -c '^init' "$T/spy"
@@ -644,14 +673,15 @@ YML
   [ "$status" -eq 1 ]
   [[ "$output" == *"lab/test/kept  create  failed   tofu init with the s3 backend failed"* ]]
   grep -qx 'init -no-color -input=false -backend=false' "$T/spy"
-  grep -qx 'init -no-color -input=false +AWS_ACCESS_KEY_ID +AWS_SECRET_ACCESS_KEY' "$T/spy"
+  # under names of their own, read by the backend's profile alone (never the provider's AWS_*)
+  grep -qx 'init -no-color -input=false +PIM_STATE_AWS_ACCESS_KEY_ID +PIM_STATE_AWS_SECRET_ACCESS_KEY' "$T/spy"
   ! grep -q '^plan' "$T/spy"
   [ ! -e "$st/plan.tfplan" ]
   run grep -rl -e 'fake-testlab' "$STATE" "$T/lab-repo" "$T/lab"
   [ "$status" -eq 1 ]
 }
 
-@test "state in s3: a local state under it is refused, never moved; a key, another backend, a clash refused" {
+@test "state in s3: a local state under it is refused, never moved; a key, another backend, its credentials' names refused" {
   needs_tofu
   stored
   mkdir -p "$STATE/lab/test/kept"
@@ -672,7 +702,56 @@ YML
   yq -i '.state.backend = "s3" | .state.credentials.LAB_TOKEN = "test://x"' "$f"
   run "$TOOL" target show lab/stored
   [ "$status" -eq 1 ]
-  [[ "$output" == *"state's credential 'LAB_TOKEN' is the provider's too"* ]]
+  [[ "$output" == *"state's credential 'LAB_TOKEN' is not one the s3 backend takes (AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN)"* ]]
+  yq -i 'del(.state.credentials.LAB_TOKEN) | del(.state.credentials.AWS_SECRET_ACCESS_KEY)' "$f"
+  run "$TOOL" target show lab/stored
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"state's credentials: AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, both, or neither"* ]]
+  yq -i '.state.credentials.AWS_SECRET_ACCESS_KEY = "test://y" | .state.config.secret_key = "plain"' "$f"
+  run "$TOOL" target show lab/stored
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"state's config: secret_key: its credentials are state's credentials"* ]]
+  # none: the backend reads the provider's environment (one account), no profile written
+  yq -i 'del(.state.config.secret_key) | del(.state.credentials)' "$f"
+  run "$TOOL" target show lab/stored
+  [ "$status" -eq 0 ]
+  rm -f "$STATE/lab/test/kept/terraform.tfstate"
+  run "$TOOL" deployment apply -n lab/test/kept
+  ! grep -q 'profile' "$STATE/lab/test/kept/main.tf"
+  [ ! -e "$STATE/lab/test/kept/aws-state.config" ]
+}
+
+@test "state in s3, an AWS provider's keys beside it (anfs-s1y2f): the backend signs with the state's own, never the provider's" {
+  needs_tofu
+  [[ -n "${TEST_PYTHON:-}" ]] || skip "no python3 (the fake S3)"
+  stored
+  local f="$T/lab/targets/stored/target.yml"
+  # the provider's AWS keys and the state's (another account: R2) under the same names
+  yq -i '.credentials = {"AWS_ACCESS_KEY_ID": "test://lab/provider/key-id", "AWS_SECRET_ACCESS_KEY": "test://lab/provider/secret"}' "$f"
+  run "$TOOL" target show lab/stored --json
+  [ "$status" -eq 0 ]
+  "$TEST_PYTHON" -I "$FX/fake-s3" "$T/s3.port" "$T/s3.log" </dev/null >/dev/null 2>&1 &
+  echo $! > "$T/s3.pid"
+  local i
+  for i in $(seq 50); do [[ -s "$T/s3.port" ]] && break; sleep 0.1; done
+  P="http://127.0.0.1:$(cat "$T/s3.port")" yq -i '.state.config.endpoints.s3 = strenv(P)' "$f"
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
+  run "$TOOL" deployment apply -n lab/test/kept
+  kill "$(cat "$T/s3.pid")" 2>/dev/null || true
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lab/test/kept  create  plan     terraform: saved plan (0 to import, 1 to add, 0 to change, 0 to destroy)"* ]]
+  # every request the backend made: signed with the state's key, never the provider's
+  grep -q ' fake-testlabstatekeyid-0123456789$' "$T/s3.log"
+  ! grep -v ' fake-testlabstatekeyid-0123456789$' "$T/s3.log"
+  # no value in a file: the profile names a program, the keys reach it as the environment
+  run grep -rl -e 'fake-testlab' "$STATE" "$T/lab-repo" "$T/lab"
+  [ "$status" -eq 1 ]
+  # the program: the keys from its own names; without them, 1 and no value
+  run env PIM_STATE_AWS_ACCESS_KEY_ID=AK PIM_STATE_AWS_SECRET_ACCESS_KEY='s"k' "$ANFS_PIM_LIB_HOME/state-credentials"
+  [ "$status" -eq 0 ]
+  [ "$output" = '{"Version":1,"AccessKeyId":"AK","SecretAccessKey":"s\"k"}' ]
+  run env -u PIM_STATE_AWS_ACCESS_KEY_ID "$ANFS_PIM_LIB_HOME/state-credentials"
+  [ "$status" -eq 1 ]
 }
 
 # --- apply -----------------------------------------------------------------------------------------
@@ -932,9 +1011,9 @@ state_sums() { (cd "$STATE" && find . -path '*/logs' -prune -o -type f ! -name r
   "$TOOL" deployment apply -y lab/test/origin >/dev/null
   run --separate-stderr "$TOOL" deployment destroy -n lab/test/origin
   [ "$status" -eq 0 ]
-  [[ "${lines[1]}" == "lab/test/origin        remove  plan     terraform on lab/here: 0 to destroy, 1 kept (they hold data)"* ]]
+  [[ "${lines[1]}" == "lab/test/origin        remove  plan     terraform on lab/here: 0 to destroy, 1 kept: 1 holds data"* ]]
   [ "${lines[2]}" = "  terraform_data.this  keep    plan     holds data: --include-data destroys it" ]
-  [[ "$stderr" == *"1 kept: they hold data, and may go on costing money"* ]]
+  [[ "$stderr" == *"1 kept: 1 holds data, and may go on costing money"* ]]
   run --separate-stderr "$TOOL" deployment destroy -y --confirm lab/test/origin lab/test/origin
   [ "$status" -eq 0 ]
   [[ "$output" == *"  terraform_data.this  keep    done     holds data: pim deployment destroy --include-data lab/test/origin"* ]]
@@ -957,6 +1036,100 @@ state_sums() { (cd "$STATE" && find . -path '*/logs' -prune -o -type f ! -name r
   [ "$status" -eq 0 ]
   [[ "$output" == *"1 to destroy (tofu apply destroy.tfplan)"* ]]
   [[ "$output" != *keep* ]]
+}
+
+# A blueprint lab/server: a network, a server on it that holds data (data:; replaced when its name
+# changes, gone when on is false) and an address that refers to the server; a deployment
+# lab/test/srv of it, planned and applied
+server() {
+  local b="$T/lab/blueprints/server"
+  mkdir -p "$b/terraform"
+  cat > "$b/blueprint.yml" <<'YML'
+description: "A server that holds data, its network and its address (a test)"
+categories: [test]
+inputs:
+  name: {description: "Its name: a new one replaces it", required: true}
+  on: {description: "Whether it stands"}
+outputs:
+  id: {description: "Its id"}
+data:
+  terraform:
+    terraform_data.server: {description: "The server's disk"}
+YML
+  cat > "$b/terraform/main.tf" <<'TF'
+terraform {
+  required_providers {
+    terraform = { source = "terraform.io/builtin/terraform" }
+  }
+}
+variable "name" { type = string }
+variable "on" {
+  type    = bool
+  default = true
+}
+resource "terraform_data" "network" { input = "net" }
+resource "terraform_data" "server" {
+  count            = var.on ? 1 : 0
+  triggers_replace = var.name
+  input            = terraform_data.network.output
+}
+resource "terraform_data" "address" {
+  count = var.on ? 1 : 0
+  input = terraform_data.server[0].output
+}
+output "id" { value = var.on ? terraform_data.server[0].id : "" }
+TF
+  printf 'blueprint: lab/server\ntarget: lab/here\ninputs: {name: a}\n' > "$T/lab-repo/deployments/srv.yml"
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
+  "$TOOL" deployment apply -n lab/test/srv >/dev/null
+  "$TOOL" deployment apply -y lab/test/srv >/dev/null
+}
+
+@test "data: a plan that would replace or destroy what holds data is refused, no plan saved; disposable, it is planned (anfs-s1y2f)" {
+  needs_tofu
+  server
+  [ "$(yq -r '.status' "$STATE/lab/test/srv/record.yml")" = applied ]
+  # a new name replaces the server: refused, as destroy would keep it
+  yq -i '.inputs.name = "b"' "$T/lab-repo/deployments/srv.yml"
+  run "$TOOL" deployment apply -n lab/test/srv
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lab/test/srv  update  failed   it would replace terraform_data.server[0], which holds data (lab/server's data:): no plan saved"* ]]
+  [[ "$output" == *"pim deployment destroy --include-data lab/test/srv"* ]]
+  [ ! -e "$STATE/lab/test/srv/plan.tfplan" ]
+  [ "$(yq -r '.status' "$STATE/lab/test/srv/record.yml")" = failed ]
+  # gone from the plan (count 0): refused too
+  yq -i '.inputs.name = "a" | .inputs.on = false' "$T/lab-repo/deployments/srv.yml"
+  run "$TOOL" deployment apply -n lab/test/srv
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"it would destroy terraform_data.server[0], which holds data"* ]]
+  # what does not touch it is planned
+  yq -i 'del(.inputs.on)' "$T/lab-repo/deployments/srv.yml"
+  run "$TOOL" deployment apply -n lab/test/srv
+  [ "$status" -eq 0 ]
+  # marked disposable: it goes with the rest, so a plan may replace it
+  yq -i '.inputs.name = "b"' "$T/lab-repo/deployments/srv.yml"
+  yq -i '.data.terraform["terraform_data.server"].disposable = true' "$T/lab/blueprints/server/blueprint.yml"
+  run "$TOOL" deployment apply -n lab/test/srv
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lab/test/srv  update  plan     terraform: saved plan (0 to import, 1 to add, 1 to change, 1 to destroy)"* ]]
+}
+
+@test "destroy keeps what holds data and what it depends on, each said for what it is; what refers to it goes (anfs-s1y2f)" {
+  needs_tofu
+  server
+  run --separate-stderr "$TOOL" deployment destroy -n lab/test/srv
+  [ "$status" -eq 0 ]
+  [[ "${lines[1]}" == "lab/test/srv"*"terraform on lab/here: 1 to destroy, 2 kept: 1 holds data, 1 it depends on"* ]]
+  printf '%s\n' "${lines[@]}" | grep -Eq '^  terraform_data\.server\[0\] +keep +plan +holds data: --include-data destroys it$'
+  printf '%s\n' "${lines[@]}" | grep -Eq '^  terraform_data\.network +keep +plan +kept: what holds data depends on it$'
+  printf '%s\n' "${lines[@]}" | grep -Eq '^  terraform_data\.address\[0\] +remove +plan'
+  [[ "$stderr" == *"2 kept: 1 holds data, 1 what holds data depends on, and may go on costing money"* ]]
+  run --separate-stderr "$TOOL" deployment destroy -y --confirm lab/test/srv lab/test/srv
+  [ "$status" -eq 0 ]
+  printf '%s\n' "${lines[@]}" | grep -Eq '^  terraform_data\.server\[0\] +keep +done +holds data: pim deployment destroy --include-data lab/test/srv$'
+  printf '%s\n' "${lines[@]}" | grep -Eq '^  terraform_data\.network +keep +done +what holds data depends on: pim deployment destroy --include-data lab/test/srv$'
+  [[ "$stderr" == *"kept 2, holding data or what it depends on (they may go on costing money)"* ]]
+  [ "$(yq -p json -r '[.resources[].name] | sort | join(",")' "$STATE/lab/test/srv/terraform.tfstate")" = network,server ]
 }
 
 @test "blueprint validate: data: an implementation it has, a resource of it, only description and disposable" {

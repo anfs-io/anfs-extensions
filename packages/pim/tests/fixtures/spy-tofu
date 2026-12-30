@@ -6,7 +6,7 @@ args=("$@")
 [[ "${args[0]:-}" != -chdir=* ]] || args=("${args[@]:1}")
 {
   printf '%s' "${args[*]}"
-  for n in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do [[ -z "${!n:-}" ]] || printf ' +%s' "$n"; done
+  for n in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY PIM_STATE_AWS_ACCESS_KEY_ID PIM_STATE_AWS_SECRET_ACCESS_KEY; do [[ -z "${!n:-}" ]] || printf ' +%s' "$n"; done
   echo
 } >> "$PIM_TEST_SPY"
 exec "$TEST_PIM_TOFU" "$@"

@@ -28,10 +28,13 @@
 #   pim_destroy_has_state <address>   whether it has made anything
 #   pim_destroy_plan_one <address>    its destroy planned: PIM_RESULT (planned; none: nothing to
 #                                 destroy; refused: credentials; failed), PIM_DETAIL, PIM_GOES and
-#                                 PIM_KEPT (resource addresses in the implementation, arrays)
+#                                 PIM_KEPT (resource addresses in the implementation, arrays), and
+#                                 PIM_KEPT_DATA (assoc: those of PIM_KEPT that hold data; the others
+#                                 are kept with them, what they depend on: tofu keeps it)
 #   pim_destroy_one <address>     its saved destroy plan applied, then its state cleaned (or kept,
 #                                 with the data it keeps); PIM_RESULT (destroyed, kept, refused,
-#                                 failed), PIM_DETAIL, PIM_KEPT; deployment.destroyed logged
+#                                 failed), PIM_DETAIL, PIM_KEPT, PIM_KEPT_DATA; deployment.destroyed
+#                                 logged
 
 PIM_DESTROY_DEPENDENTS=cascade
 PIM_DESTROY_CONFIRM=name
@@ -104,6 +107,22 @@ _pim_strip() {
   done
 }
 
+# Which of PIM_KEPT hold data (the addresses after the first, its blueprint's data: for the
+# implementation; an address names each instance of it) into PIM_KEPT_DATA; the words for them into
+# REPLY ("2 kept: 1 holds data, 1 it depends on")
+_pim_kept_data() {
+  local r d
+  declare -gA PIM_KEPT_DATA=()
+  for r in "${PIM_KEPT[@]}"; do
+    for d in "$@"; do [[ "$r" != "$d" && "$r" != "${d}["* ]] || { PIM_KEPT_DATA[$r]=1; break; }; done
+  done
+  REPLY=""
+  [[ ${#PIM_KEPT[@]} -gt 0 ]] || return 0
+  local n=${#PIM_KEPT_DATA[@]} m=$(( ${#PIM_KEPT[@]} - ${#PIM_KEPT_DATA[@]} ))
+  REPLY="${#PIM_KEPT[@]} kept: $n $( (( n == 1 )) && echo holds || echo hold) data"
+  (( m == 0 )) || REPLY+=", $m $( (( n == 1 )) && echo it || echo they) $( (( n == 1 )) && echo depends || echo depend) on"
+}
+
 # tofu <args>... in <dir>, PIM_ENV exported to it alone, its stderr to <log>; its stdout
 _pim_tofu_read() {
   local dir="$1" log="$2"
@@ -144,12 +163,14 @@ pim_destroy_plan_one() {
   _PIM_B_NAME="${bp##*/}"
   pim_target "$(yq -r '.target' "$rec")" || _pim_fail "$PIM_ERR" || return 1
   # what holds data and is not disposable: its blueprint's data: for the implementation, kept
-  local -a excl=()
+  local -a excl=() data=()
   if [[ "$PIM_DESTROY_DATA" == keep ]] && ! ${CLI_OPT[include-data]:-false}; then
     pim_find blueprints "$bp" || _pim_fail "$PIM_ERR" || return 1
     pim_contract "$PIM_DIR" || _pim_fail "$bp: $PIM_ERR" || return 1
-    for r in ${PIM_C_DATA[$impl]:-}; do excl+=("-exclude=module.$_PIM_B_NAME.$r"); done
+    read -r -a data <<< "${PIM_C_DATA[$impl]:-}"
+    for r in "${data[@]}"; do excl+=("-exclude=module.$_PIM_B_NAME.$r"); done
   fi
+  _PIM_KEEP_DATA[$addr]="${data[*]}"
   if ! _pim_destroy_env "$rec"; then
     PIM_ENV=()
     PIM_RESULT=refused PIM_DETAIL="stopped before planning: ${PIM_UNRESOLVED[*]} did not resolve ($PIM_WHY)"
@@ -179,13 +200,19 @@ pim_destroy_plan_one() {
   local -A going=()
   for r in "${PIM_GOES[@]}"; do going[$r]=1; done
   for r in "${every[@]}"; do [[ -n "${going[$r]:-}" ]] || PIM_KEPT+=("$r"); done
+  _pim_kept_data "${data[@]}"
   PIM_RESULT=planned
-  PIM_DETAIL="$impl on $PIM_T_ID: ${#PIM_GOES[@]} to destroy${PIM_KEPT[0]:+, ${#PIM_KEPT[@]} kept (they hold data)} (tofu apply destroy.tfplan)"
+  PIM_DETAIL="$impl on $PIM_T_ID: ${#PIM_GOES[@]} to destroy${REPLY:+, $REPLY} (tofu apply destroy.tfplan)"
 }
+
+# The data: addresses each deployment's destroy plan kept, space-separated (pim_destroy_one
+# classifies what is left by them)
+declare -gA _PIM_KEEP_DATA=()
 
 pim_destroy_one() {
   local addr="$1" st rec log impl target bp
   PIM_RESULT="" PIM_DETAIL="" PIM_KEPT=()
+  declare -gA PIM_KEPT_DATA=()
   pim_deployment "$addr" || _pim_fail "$PIM_ERR" || return 1
   st="$PIM_D_STATE" rec="$PIM_D_STATE/record.yml"
   [[ -f "$st/destroy.tfplan" ]] || _pim_fail "its destroy plan is gone: pim deployment destroy $addr" || return 1
@@ -208,12 +235,15 @@ pim_destroy_one() {
   left=$(_pim_tofu_read "$st" "$log" state list) || left=""
   PIM_ENV=()
   _pim_strip PIM_KEPT <<< "$left"
+  local -a data=()
+  read -r -a data <<< "${_PIM_KEEP_DATA[$addr]:-}"
+  _pim_kept_data "${data[@]}"
   rm -f "$st/destroy.tfplan" "$st/plan.tfplan" "$st/outputs.json"
   if [[ ${#PIM_KEPT[@]} -gt 0 ]]; then
     # its state stays, with the kept resources in it
     K="${PIM_KEPT[*]}" yq -i '.status = "kept" | .kept = (strenv(K) | split(" "))' "$rec"
     PIM_RESULT=kept
-    PIM_DETAIL="$impl; kept, holding data: ${PIM_KEPT[*]}"
+    PIM_DETAIL="$impl; $REPLY: ${PIM_KEPT[*]}"
   else
     # cleaned: the run folder, all but its logs
     find "$st" -mindepth 1 -maxdepth 1 ! -name logs -exec rm -rf {} +

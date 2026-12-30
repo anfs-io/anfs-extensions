@@ -97,8 +97,12 @@ pim_categories() {
 #     backend: s3                   OpenTofu's s3 backend (R2 too): the only remote one pim writes
 #     config: {<argument>: <value>} the backend's arguments (never a secret; key is pim's: one per
 #                                   deployment, <org>/<space path>/<name>/terraform.tfstate)
-#     credentials: {<NAME>: <ref>}  the environment the backend reads (AWS_ACCESS_KEY_ID...), as
-#                                   the provider's: references, resolved with them
+#     credentials: {<NAME>: <ref>}  the backend's keys, AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY
+#                                   (AWS_SESSION_TOKEN too): references, resolved with the
+#                                   provider's, but under names of their own (PIM_STATE_<NAME>), read
+#                                   by the backend's profile (plan.sh): never the provider's, so an
+#                                   AWS target keeps its state under another account's keys (R2).
+#                                   None: the backend reads the environment, the provider's
 #
 #   pim_target <spec>   into PIM_T_ID, PIM_T_DIR, PIM_T_FILE, PIM_T_SRC, PIM_T_PROVIDER, PIM_T_ACCOUNT,
 #                       PIM_T_DESC, PIM_T_CONFIG and PIM_T_INPUTS (JSON), PIM_T_CREDS (names, array)
@@ -111,6 +115,11 @@ PIM_T_KEYS="description provider account config inputs credentials state"
 PIM_T_STATE_KEYS="backend config credentials"
 # the backends pim writes (local is none: the default)
 PIM_BACKENDS="s3"
+# the s3 backend's credentials a target's state: may give (its credential_process's), and the
+# arguments pim writes for them (a key or a profile given in its config is refused: a secret in git,
+# or pim's)
+PIM_STATE_CRED_NAMES="AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN"
+PIM_STATE_CRED_ARGS="access_key secret_key token profile shared_config_files shared_credentials_files"
 
 pim_target() {
   pim_find targets "$1" || return 1
@@ -158,10 +167,15 @@ _pim_target_state() {
   [[ -n "$PIM_T_BACKEND" || "$PIM_T_STATE_CONFIG" == "{}" ]] || { PIM_ERR="$(anfs_display "$f"): state's config without a backend"; return 1; }
   [[ "$(yq -p json -r 'has("key")' <<< "$PIM_T_STATE_CONFIG")" == false ]] ||
     { PIM_ERR="$(anfs_display "$f"): state's key is pim's (one per deployment, <org>/<space path>/<name>/terraform.tfstate): leave it out"; return 1; }
+  extra=$(K="$PIM_STATE_CRED_ARGS" yq -p json -r 'keys - (keys - (strenv(K) | split(" "))) | join(", ")' <<< "$PIM_T_STATE_CONFIG")
+  [[ -z "$extra" ]] ||
+    { PIM_ERR="$(anfs_display "$f"): state's config: $extra: its credentials are state's credentials ($PIM_STATE_CRED_NAMES), references; never in its config"; return 1; }
   while IFS=$'\t' read -r name ref; do
     [[ -n "$name" ]] || continue
-    [[ "$name" =~ ^[A-Z_][A-Z0-9_]*$ ]] || { PIM_ERR="$(anfs_display "$f"): state's credential '$name' is no environment variable's name"; return 1; }
-    [[ -z "${PIM_T_REFS[$name]+x}" ]] || { PIM_ERR="$(anfs_display "$f"): state's credential '$name' is the provider's too: one name, one reference"; return 1; }
+    [[ " $PIM_STATE_CRED_NAMES " == *" $name "* ]] ||
+      { PIM_ERR="$(anfs_display "$f"): state's credential '$name' is not one the s3 backend takes ($PIM_STATE_CRED_NAMES)"; return 1; }
     PIM_T_STATE_CREDS+=("$name") PIM_T_STATE_REFS[$name]="$ref"
   done < <(yq -p json -r '.credentials // {} | to_entries[] | .key + "	" + (.value | tostring)' <<< "$st")
+  [[ ${#PIM_T_STATE_CREDS[@]} -eq 0 || ( -n "${PIM_T_STATE_REFS[AWS_ACCESS_KEY_ID]:-}" && -n "${PIM_T_STATE_REFS[AWS_SECRET_ACCESS_KEY]:-}" ) ]] ||
+    { PIM_ERR="$(anfs_display "$f"): state's credentials: AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, both, or neither (the provider's environment)"; return 1; }
 }

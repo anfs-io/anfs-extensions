@@ -28,8 +28,11 @@ Writing a blueprint: the `pim-blueprints` skill (anfs/extensions' skills/).
 **What holds data** is the blueprint's to say: blueprint.yml's `data:`, per implementation, the
 addresses of the resources that hold data. Destroy keeps them (`-exclude`d from the destroy plan;
 the deployment's state stays with them in it, STATUS `kept`), lists them in the plan and again
-after the run (they may go on costing money), and takes them with `--include-data`. One marked
-`disposable: true` goes with the rest; one not named is not data:
+after the run (they may go on costing money), and takes them with `--include-data`; what they
+depend on is kept with them (tofu's `-exclude`), listed as that, and what depends on them goes. A
+plan keeps them too: `pim deployment apply -n` refuses one that would replace or destroy them, no
+plan saved (anfs-s1y2f). One marked `disposable: true` goes with the rest; one not named is not
+data:
 
 ```yaml
 data:
@@ -48,7 +51,7 @@ kept) are the person's answers to anfs-3eotf's Q1-Q3, each a switch at the top o
 
 | What | Where |
 | --- | --- |
-| A deployment's state and runs | `~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/`: `main.tf`, `terraform.tfvars.json`, `record.yml` (its sensitive inputs' references too, never a value), `plan.tfplan`, `destroy.tfplan` (during a destroy), `terraform.tfstate` (local state), `outputs.json` (0600), `logs/` (folder 0700) |
+| A deployment's state and runs | `~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/`: `main.tf`, `terraform.tfvars.json`, `aws-state.config` (its state's credentials' profile, no value), `record.yml` (its sensitive inputs' references too, never a value), `plan.tfplan`, `destroy.tfplan` (during a destroy), `terraform.tfstate` (local state), `outputs.json` (0600), `logs/` (folder 0700) |
 | A deployment's state, its target's `state:` given | the backend (`s3`, R2 too), key `<org>/<space path>/<name>/terraform.tfstate`: no `terraform.tfstate` in the run folder |
 | The run lock (the machine's) | `~/.local/state/anfs/tools/pim/run.lock` |
 | Providers | `~/.cache/anfs/tools/pim/plugins` (`TF_PLUGIN_CACHE_DIR`) |
@@ -65,7 +68,12 @@ apply -n` writes and validates, and says it stopped before planning, and why.
 
 **State** is local unless the target says where (its `state:`): `backend: s3` (OpenTofu's s3
 backend, R2 too), `config:` its arguments (never a secret; `key` is pim's, one per deployment),
-`credentials:` the backend's environment by reference, resolved with the provider's. The plan
+`credentials:` its keys by reference (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+`AWS_SESSION_TOKEN`), resolved with the provider's but under names of their own
+(`PIM_STATE_<NAME>`), so an AWS provider's keys and its state's (another account, R2) never meet:
+the backend reads them through the profile `pim-state` in the run folder's `aws-state.config`, a
+`credential_process` (`lib/anfs/tools/pim/state-credentials`) that prints them from those names,
+never a value in a file (anfs-s1y2f). No `credentials:`: the backend reads the provider's. The plan
 inits without the backend (`-backend=false`) to validate, and with it once its credentials
 resolve; a backend changed since is tofu's refusal (never `-reconfigure`). A local state under a
 target that keeps state elsewhere is refused: pim never moves state (`tofu init -migrate-state`
@@ -88,5 +96,5 @@ skill: `pim-blueprints`.
 ## Tests
 
 `ANFS_TEST_LIB=<kernel checkout>/distro/lib/anfs timeout 900 bats tests/pim.bats </dev/null`:
-a temp HOME, a fake wsm, a fake resolver and a fake fnox (first on PATH: the real one is never run); OpenTofu for real (the registry for init), and each
+a temp HOME, a fake wsm, a fake resolver and a fake fnox (first on PATH: the real one is never run), a fake S3 on loopback (python3; skipped without it); OpenTofu for real (the registry for init), and each
 implementation's `tests/` suite (`tofu test` on a mock provider: the `pim-blueprints` skill).

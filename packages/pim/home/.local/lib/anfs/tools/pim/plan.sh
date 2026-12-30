@@ -18,6 +18,9 @@
 #   terraform.tfstate        its state, when its target keeps none elsewhere (local); a target's
 #                            state: (s3) is the backend written into main.tf, key
 #                            <org>/<space path>/<name>/terraform.tfstate, and no state here
+#   aws-state.config         a target whose state: has credentials: the backend's profile
+#                            (pim-state), a credential_process (state-credentials, beside this
+#                            file) that prints them from PIM_STATE_<NAME>; no secret in it
 #   outputs.json             after apply: tofu output -json, which a dependent's references read
 #   logs/<stamp>-<action>.log  every tofu run's output (masked)
 #
@@ -30,8 +33,11 @@
 #   pim_apply_one <address>      apply its saved plan: PIM_RESULT (applied, refused, failed), PIM_DETAIL
 #   pim_root_module              the root module, on stdout (pim_plan_one's variables): its
 #                                imports: an import block each (anfs-cifms)
-#   pim_plan_changes <dir> <log> what the saved plan does: "<import> <add> <change> <destroy>" into
-#                                PIM_CHANGES; 1 when it would replace what it imports (PIM_REPLACED)
+#   pim_plan_changes <dir> <log> [<data address>...]  what the saved plan does: "<import> <add>
+#                                <change> <destroy>" into PIM_CHANGES; 1 when it would replace what
+#                                it imports (PIM_REPLACED), or replace or destroy what holds data (a
+#                                data: address, not disposable: PIM_DATA_LOST, "<address> <replace|
+#                                destroy>" each): what destroy keeps, a plan never takes (anfs-s1y2f)
 
 # A reference: <deployment>.<output>, <deployment> a name of the same space or an address
 PIM_REF_RE='^(([a-z0-9][a-z0-9_-]*/)*[a-z0-9][a-z0-9_-]*)\.([A-Za-z_][A-Za-z0-9_-]*)$'
@@ -102,12 +108,32 @@ pim_backend_word() {
   REPLY="$PIM_T_BACKEND $(yq -p json -r '.bucket // ""' <<< "$PIM_T_STATE_CONFIG")/$(pim_state_key "$1")"
 }
 
-# The target's credentials and its state's, "<NAME> <ref>" pairs appended to the array named $1
+# The target's credentials and its state's, "<NAME> <ref>" pairs appended to the array named $1:
+# the state's under names of their own (PIM_STATE_<NAME>, read by the backend's profile alone), so
+# an AWS provider's AWS_ACCESS_KEY_ID and its state's (another account, R2) never meet
 _pim_cred_pairs() {
   local -n _pairs="$1"
   local f
   for f in "${PIM_T_CREDS[@]}"; do _pairs+=("$f" "${PIM_T_REFS[$f]}"); done
-  for f in "${PIM_T_STATE_CREDS[@]}"; do _pairs+=("$f" "${PIM_T_STATE_REFS[$f]}"); done
+  for f in "${PIM_T_STATE_CREDS[@]}"; do _pairs+=("PIM_STATE_$f" "${PIM_T_STATE_REFS[$f]}"); done
+}
+
+# The backend's profile for its credentials (pim_root_module's), and the program it runs
+PIM_STATE_PROFILE=pim-state PIM_STATE_CONFIG_FILE=aws-state.config
+_PIM_STATE_HELPER="$(cd -- "${BASH_SOURCE[0]%/*}" && pwd)/state-credentials"
+
+# The run folder's aws-state.config, when the target's state has credentials (else none): the
+# profile, its credential_process; never a value
+_pim_state_config() {
+  local st="$1"
+  if [[ ${#PIM_T_STATE_CREDS[@]} -eq 0 ]]; then rm -f "$st/$PIM_STATE_CONFIG_FILE"; return 0; fi
+  {
+    printf '# Written by pim for %s: the state backend'"'"'s credentials, printed by pim from its own run (never a value here)
+' "$PIM_D_ADDR"
+    printf '[profile %s]
+credential_process = '"'"'%s'"'"'
+' "$PIM_STATE_PROFILE" "$_PIM_STATE_HELPER"
+  } > "$st/$PIM_STATE_CONFIG_FILE"
 }
 
 pim_root_module() {
@@ -130,6 +156,10 @@ pim_root_module() {
       [[ -n "$k" ]] || continue
       printf '    %s = %s\n' "$k" "$(_pim_hcl_value "$v")"
     done < <(yq -p json -r 'to_entries[] | .key + "	" + (.value | to_json(0))' <<< "$PIM_T_STATE_CONFIG")
+    if [[ ${#PIM_T_STATE_CREDS[@]} -gt 0 ]]; then
+      printf '    # its credentials: the profile in %s (in the run folder), never the provider'"'"'s\n' "$PIM_STATE_CONFIG_FILE"
+      printf '    profile = "%s"\n    shared_config_files = ["%s"]\n' "$PIM_STATE_PROFILE" "$PIM_STATE_CONFIG_FILE"
+    fi
     printf '    key = "%s"\n  }\n' "$(pim_state_key "$PIM_D_ADDR")"
   fi
   printf '}\n\n'
@@ -161,8 +191,9 @@ pim_root_module() {
 }
 
 pim_plan_changes() {
-  local st="$1" log="$2" out e
-  PIM_CHANGES="" PIM_REPLACED=()
+  local st="$1" log="$2" out e kind addr bare r
+  shift 2
+  PIM_CHANGES="" PIM_REPLACED=() PIM_DATA_LOST=()
   pim_tofu_words
   printf '\n$ tofu show -json plan.tfplan  # %s (read in a pipe, never written)\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$log"
   # the plan's JSON holds the variables' values: read in this pipe alone, never kept
@@ -173,12 +204,23 @@ pim_plan_changes() {
        ([$r[] | select(.change.actions | any_c(. == "create"))] | length | tostring) + " " +
        ([$r[] | select((.change.actions | join(",")) == "update")] | length | tostring) + " " +
        ([$r[] | select(.change.actions | any_c(. == "delete"))] | length | tostring)),
-      ($r[] | select(.change.importing != null and (.change.actions | any_c(. == "delete"))) | .address))') || return 2
+      ($r[] | select(.change.actions | any_c(. == "delete")) |
+        (if .change.importing != null then "import" elif (.change.actions | any_c(. == "create")) then "replace" else "destroy" end) + " " + .address))') || return 2
   PIM_CHANGES="${out%%$'\n'*}"
   [[ "$PIM_CHANGES" =~ ^[0-9]+\ [0-9]+\ [0-9]+\ [0-9]+$ ]] || { PIM_CHANGES=""; return 2; }
   [[ "$out" == *$'\n'* ]] || return 0
-  mapfile -t PIM_REPLACED <<< "${out#*$'\n'}"
-  return 1
+  while read -r kind addr; do
+    [[ -n "$addr" ]] || continue
+    if [[ "$kind" == import ]]; then PIM_REPLACED+=("$addr"); continue; fi
+    # a data: address names every instance of it (aws_instance.this, aws_instance.this[0])
+    bare="${addr#module."$_PIM_B_NAME".}"
+    for r in "$@"; do
+      [[ "$bare" == "$r" || "$bare" == "${r}["* ]] || continue
+      PIM_DATA_LOST+=("$bare $kind")
+      break
+    done
+  done <<< "${out#*$'\n'}"
+  [[ ${#PIM_REPLACED[@]} -eq 0 && ${#PIM_DATA_LOST[@]} -eq 0 ]]
 }
 
 # PIM_CHANGES in words, into REPLY
@@ -307,6 +349,7 @@ pim_plan_one() {
   _PIM_B_REL=$(anfs_relpath "$rel" "$(cd -- "$d" && pwd)")
   [[ "$_PIM_B_REL" == ../* || "$_PIM_B_REL" == ./* ]] || _PIM_B_REL="./$_PIM_B_REL"
   pim_root_module > "$st/main.tf.new" && mv "$st/main.tf.new" "$st/main.tf"
+  _pim_state_config "$st"
   yq -p json -o json '.' <<< "$tfvars" > "$st/terraform.tfvars.json.new" && mv "$st/terraform.tfvars.json.new" "$st/terraform.tfvars.json"
   rm -f "$st/plan.tfplan"
   _PIM_SECRETS_REC=("${secret_refs[@]}")
@@ -362,14 +405,25 @@ pim_plan_one() {
     PIM_ENV=()
     _pim_status "$st" failed; _pim_fail "tofu plan failed (log: $(anfs_display "$log")): ${PIM_TAIL##*$'\n'}"; return 1
   fi
-  # what it does: a resource it imports is never replaced (a live one destroyed, made again)
+  # what it does: a resource it imports is never replaced (a live one destroyed, made again), nor
+  # one that holds data (its blueprint's data:, not disposable: what destroy keeps) replaced or
+  # destroyed
   local rc=0
-  pim_plan_changes "$st" "$log" || rc=$?
+  # shellcheck disable=SC2086
+  pim_plan_changes "$st" "$log" ${PIM_C_DATA[$impl]:-} || rc=$?
   PIM_ENV=()
-  if (( rc == 1 )); then
+  if (( rc == 1 )) && [[ ${#PIM_REPLACED[@]} -gt 0 ]]; then
     rm -f "$st/plan.tfplan"
     _pim_status "$st" failed
     _pim_fail "it would replace ${PIM_REPLACED[*]#module.$_PIM_B_NAME.}, which it imports (a live resource destroyed and made again): no plan saved; its inputs differ from what exists"
+    return 1
+  fi
+  if (( rc == 1 )); then
+    rm -f "$st/plan.tfplan"
+    _pim_status "$st" failed
+    local lost="" w
+    for w in "${PIM_DATA_LOST[@]}"; do lost+="${lost:+, }${w##* } ${w% *}"; done
+    _pim_fail "it would $lost, which holds data ($_PIM_B_ID's data:): no plan saved; its data would be lost. Change what forces it (ignore_changes), mark it disposable, or take it down first (pim deployment destroy --include-data $addr)"
     return 1
   fi
   if (( rc != 0 )); then
