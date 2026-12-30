@@ -32,7 +32,7 @@ typeset +x ANFS_CLI_SHELL
 # .bashrc does the same.
 
 # Put $target first on PATH, removing any existing occurrence so repeats can't duplicate it.
-# Packages call this from their snippets (anfs/ruby, anfs/go, anfs/solana), and anfs/bash's
+# Packages call this from their snippets (anfs/ruby, anfs/go), and anfs/bash's
 # .bashrc defines the same helper, so a portable ~/.config/sh/ snippet can call it in either
 # shell. Defined before the Homebrew block because that block calls it too.
 ensure_path() {

@@ -30,7 +30,7 @@ export -n ANFS_CLI_SHELL
 
 # Put $target first on PATH, removing any existing occurrence so repeated sourcing can't
 # duplicate it. anfs/zsh's .zshrc defines the same helper, so a portable ~/.config/sh/
-# snippet can call it in either shell (anfs/ruby, anfs/go and anfs/solana do).
+# snippet can call it in either shell (anfs/ruby and anfs/go do).
 ensure_path() {
   local target="$1"
   # Strip target from start, middle, and end of PATH

@@ -22,7 +22,7 @@ updates the README, and core's `docs/` when a guide or page there describes it, 
 packages/<name>/     package.yml (required), optional install.sh and home/ (stowed to $HOME)
 containers/<name>/   pcm
 machines/sizes.yml   pmm: the standard machine sizes (small, medium, large, xlarge)
-images/<name>/       pmm: VM images (app-host, rails-dev, router, solana-dev), a kind of its own
+images/<name>/       pmm: VM images (app-host, rails-dev, router), a kind of its own
 skills/<name>/       psm
 isos/isos.yml        ISO entries (not a kind: inputs for anfs iso, ventoy cp, pmm media)
 stacks/<name>/       anfs: stack.yml (cim-lab: a lab host)
