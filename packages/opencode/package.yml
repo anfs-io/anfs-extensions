@@ -1,4 +1,4 @@
-version: 0.5.2
+version: 0.5.3
 author: rjayroach
 description: opencode, the coding agent, installed by mise
 categories: [ai]
@@ -30,7 +30,7 @@ meta:
   # agm-guard.ts into opencode's plugins; agm runs no agent on it yet
   harness:
     name: opencode
-    title: opencode
+    title: OpenCode
     command: opencode
     # the lifecycle events its adapter runs through agm hook run (agm help hooks): agm-guard.ts
     hooks: {events: [before-edit]}
