@@ -105,7 +105,7 @@ pi ANTHROPIC_API_KEY NVIDIA_API_KEY OPENAI_API_KEY" ]
 
 @test "rebuild: a package in another source of its organisation (anfs/extensions) is found there" {
   mkdir -p "$T/config/anfs/organizations" "$TRACK/anfs" "$SRC/anfs/extensions/packages/git"
-  printf 'name: anfs\nsources:\n  anfs: {origin: .anfs}\n  extensions: {origin: stack}\n' > "$T/config/anfs/organizations/anfs.yml"
+  printf 'name: anfs\nsources:\n  anfs: {origin: .anfs}\n  extensions: {origin: anfs-extensions}\n' > "$T/config/anfs/organizations/anfs.yml"
   echo 'version: 0.1.0' > "$TRACK/anfs/git.yml"
   printf 'meta: {fnox: {wrap: {gh: [GH_TOKEN]}}}\n' > "$SRC/anfs/extensions/packages/git/package.yml"
   run in_install fnox_wraps_build
