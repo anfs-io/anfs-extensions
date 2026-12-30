@@ -26,7 +26,6 @@ tailnet-specific config over anything here without forking it.
 | [nfs](../packages/nfs) | macOS, Linux | Serves NFS exports on Linux (`nfs-kernel-server`) and mounts them on macOS through its built-in autofs. Driven by config in `~/.config/nfs/`. |
 | [network-tools](../packages/network-tools) | macOS, Linux | `iperf3`, `nmap`, `bandwhich`, and a `netperf` helper for comparing a tailnet path against the underlying LAN. |
 | [mosh](../packages/mosh) | macOS, Linux | Mosh, for shells that survive a roaming or flaky connection. |
-| [gam](../packages/gam/README.md) | macOS, Linux | GAM, the Google Workspace admin CLI. |
 | [hammerspoon](../packages/hammerspoon) | macOS | Hammerspoon plus its Spoons, for macOS window and input automation. |
 
 Packages without a README are small enough to read directly: `package.yml` declares the
