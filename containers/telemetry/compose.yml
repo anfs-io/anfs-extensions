@@ -160,6 +160,8 @@ services:
       - ./grafana-datasource-victorialogs.yaml:/etc/grafana/provisioning/datasources/victorialogs.yaml:ro
       - ./grafana-dashboards.yaml:/etc/grafana/provisioning/dashboards/dashboards.yaml:ro
       - ${GRAFANA_DASHBOARDS_DIR}:/var/lib/grafana/dashboards:ro
+      # Each dependent's, a folder each: bind's dashboards= (grafana-dashboards.yaml, bound)
+      - ${ANFS_PCM_VOLUMES_DIR}/telemetry/bound-dashboards:/var/lib/grafana/bound-dashboards:ro
       # The shipped dashboards (provider site), a folder each: dashboards/sources.json, README.md
       - ./dashboards/site/site-overview.json:/var/lib/grafana/anfs-dashboards/Site/site-overview.json:ro
       - ./dashboards/site/proxmox-ve.json:/var/lib/grafana/anfs-dashboards/Site/proxmox-ve.json:ro

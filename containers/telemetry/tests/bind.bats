@@ -116,6 +116,45 @@ key() { printf '%s\n' "$output" | sed -n "s/^$1=//p"; }
   [ "$status" -eq 0 ]
 }
 
+@test "dashboards= copies the directory's JSON into the dependent's folder, replaced whole; unbind removes it" {
+  mkdir -p "$T/dash"
+  echo '{"uid":"a"}' > "$T/dash/a.json"; echo '{"uid":"b"}' > "$T/dash/b.json"; echo x > "$T/dash/notes.txt"
+  D="$T/vol/telemetry/bound-dashboards/shop"
+  run --separate-stderr "$DEF/bind" host=localhost dashboards="$T/dash"
+  [ "$status" -eq 0 ]
+  [ "$(ls "$D")" = "$(printf 'a.json\nb.json')" ]
+  [[ "$stderr" == *"2 dashboards of shop"* ]]
+  rm "$T/dash/b.json"
+  run --separate-stderr "$DEF/bind" host=localhost dashboards="$T/dash"
+  [ "$(ls "$D")" = a.json ]
+  [ -z "$(find "$T/vol/telemetry/bound-dashboards" -name '.*')" ]
+  # without dashboards=, the folder is left alone
+  run --separate-stderr "$DEF/bind" host=localhost
+  [ -f "$D/a.json" ]
+  run --separate-stderr "$DEF/unbind" dashboards="$T/dash"
+  [ "$status" -eq 0 ]
+  [ ! -e "$D" ]
+  run "$DEF/bind" dashboards=relative/dir
+  [ "$status" -eq 1 ]
+  run "$DEF/bind" dashboards="$T/none"
+  [ "$status" -eq 1 ]
+}
+
+@test "any name pcm bind --as takes: a / is %2F in the files' names" {
+  mkdir -p "$T/dash"; echo '{}' > "$T/dash/a.json"
+  export ANFS_PCM_DEPENDENT=cnfs/app
+  run --separate-stderr "$DEF/bind" host=localhost scrape=web:9394 dashboards="$T/dash"
+  [ "$status" -eq 0 ]
+  grep -qx -- '- job_name: pcm-cnfs/app' "$T/vol/telemetry/scrape.d/pcm-cnfs%2Fapp.yml"
+  [ -f "$T/vol/telemetry/bound-dashboards/cnfs%2Fapp/a.json" ]
+  run --separate-stderr "$DEF/unbind"
+  [ "$status" -eq 0 ]
+  [ ! -e "$T/vol/telemetry/scrape.d/pcm-cnfs%2Fapp.yml" ]
+  [ ! -e "$T/vol/telemetry/bound-dashboards/cnfs%2Fapp" ]
+  ANFS_PCM_DEPENDENT='-x' run "$DEF/bind" host=localhost
+  [ "$status" -eq 1 ]
+}
+
 @test "the job file parses as a list of scrape configs" {
   command -v yq >/dev/null || skip "no yq"
   "$DEF/bind" host=localhost scrape=a:1 >/dev/null 2>&1

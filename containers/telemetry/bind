@@ -5,7 +5,10 @@
 # it in x-pcm.depends_on, and by `pcm bind telemetry --as <app>` for an app outside pcm:
 #
 #   bind [host=<host>] [scrape=<host:port>[,<host:port>...]] [metrics_path=<path>]
-#        [interval=<duration>]
+#        [interval=<duration>] [token=read] [dashboards=<dir>]
+#
+# The settings are declared in container.yml's bind: (pcm show telemetry --json), which pcm
+# checks before it runs this.
 #
 #   host          where the dependent reaches telemetry. Default: the containers' names on the
 #                 shared network, with their own ports (a pcm dependent; pcm puts a dependency
@@ -27,6 +30,13 @@
 #                 $ANFS_PCM_STATE_HOME/containers/telemetry/grafana-<dependent>.token (0600) and given
 #                 again while Grafana still takes it, else a new one is made. Not with
 #                 GRAFANA_SOCKET=true (no port to give)
+#   dashboards    a directory of the dependent's Grafana dashboards (JSON files), an absolute
+#                 path: copied into ${ANFS_PCM_VOLUMES_DIR}/telemetry/bound-dashboards/<dependent>/,
+#                 a Grafana folder of its own (provider bound), replaced whole on each bind; unbind
+#                 removes it. Without dashboards=, an existing folder is left alone. Any number of
+#                 dependents have theirs (GRAFANA_DASHBOARDS_DIR is the one project's slot)
+#
+# The dependent is any name pcm bind --as takes; a / in it is %2F in the files' names.
 #
 # Prints KEY=VALUE; pcm exports each to the dependent as ANFS_PCM_TELEMETRY_<KEY>:
 #   OTLP_HTTP                 http://<host>:<port>   the OTLP/HTTP base (OTEL_EXPORTER_OTLP_ENDPOINT)
@@ -52,10 +62,11 @@ set -euo pipefail
 volumes="${ANFS_PCM_VOLUMES_DIR:?not set; run via pcm}"
 dependent="${ANFS_PCM_DEPENDENT:-external}"
 
-host="" scrape="" metrics_path="" interval="" token=""
+host="" scrape="" metrics_path="" interval="" token="" dashboards=""
 for arg in "$@"; do
   case "$arg" in
     token=*) token="${arg#*=}" ;;
+    dashboards=*) dashboards="${arg#*=}" ;;
     host=*) host="${arg#*=}" ;;
     scrape=*) scrape="${arg#*=}" ;;
     metrics_path=*) metrics_path="${arg#*=}" ;;
@@ -95,10 +106,16 @@ if [[ -n "$token" && "$token" != read ]]; then
   echo "bind: token= is read (a Viewer's token); nothing else is given" >&2
   exit 1
 fi
-if [[ ! "$dependent" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+if [[ -n "$dashboards" && ( "$dashboards" != /* || ! -d "$dashboards" ) ]]; then
+  echo "bind: dashboards= is a directory, an absolute path: '$dashboards' is not one" >&2
+  exit 1
+fi
+# Any name pcm bind --as takes (cnfs/app too); in a file's name its / is %2F, which no name holds
+if [[ ! "$dependent" =~ ^[A-Za-z0-9][A-Za-z0-9._/:@-]*$ ]]; then
   echo "bind: invalid dependent name '$dependent'" >&2
   exit 1
 fi
+named="${dependent//\//%2F}"
 
 # The container of compose service $1
 container_of() {
@@ -126,7 +143,7 @@ fi
 
 if (( ${#targets[@]} > 0 )); then
   dir="${volumes}/telemetry/scrape.d"
-  file="pcm-${dependent}.yml"
+  file="pcm-${named}.yml"
   mkdir -p "$dir"
   tmp=$(mktemp "${dir}/.${file}.XXXXXX")
   trap 'rm -f "$tmp"' EXIT
@@ -155,9 +172,9 @@ grafana_token() {
   local g file kept="" out
   [[ "${GRAFANA_SOCKET:-false}" != true ]] || { echo "bind: token=read: Grafana is on a socket (GRAFANA_SOCKET=true), no port to give" >&2; return 1; }
   g=$(container_of grafana) || return 1
-  file="${ANFS_PCM_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/anfs/tools/pcm}/containers/telemetry/grafana-${dependent}.token"
+  file="${ANFS_PCM_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/anfs/tools/pcm}/containers/telemetry/grafana-${named}.token"
   [[ -f "$file" ]] && kept=$(<"$file")
-  out=$(KEPT="$kept" SA="pcm-${dependent}-read" podman exec -i -e KEPT -e SA "$g" sh -s < "${BASH_SOURCE[0]%/*}/grafana-token") || return 1
+  out=$(KEPT="$kept" SA="pcm-${named}-read" podman exec -i -e KEPT -e SA "$g" sh -s < "${BASH_SOURCE[0]%/*}/grafana-token") || return 1
   GT_SUB=$(sed -n 's/^SUB=//p' <<< "$out")
   GT_TOKEN=$(sed -n 's/^TOKEN=//p' <<< "$out")
   [[ -n "$GT_TOKEN" ]] || return 1
@@ -166,6 +183,26 @@ grafana_token() {
     (umask 077; printf '%s' "$GT_TOKEN" > "$file.tmp") && mv -f "$file.tmp" "$file"
   fi
 }
+# The dependent's dashboards: its directory's JSON files copied into a folder of its own of
+# Grafana's provider "bound" (${ANFS_PCM_VOLUMES_DIR}/telemetry/bound-dashboards/<dependent>/,
+# grafana-dashboards.yaml), replaced whole on each bind (Grafana reads it within 30 s, a file
+# gone its dashboard gone); unbind removes it. Without dashboards=, a folder is left alone.
+if [[ -n "$dashboards" ]]; then
+  base="${volumes}/telemetry/bound-dashboards"
+  mkdir -p "$base"
+  new=$(mktemp -d "${base}/.${named}.XXXXXX")
+  trap 'rm -rf "$new" "${tmp:-}"' EXIT
+  n=0
+  for f in "$dashboards"/*.json; do
+    [[ -f "$f" ]] || continue
+    cp "$f" "$new/" && n=$((n + 1))
+  done
+  chmod 755 "$new"
+  rm -rf "${base:?}/${named}"
+  mv "$new" "${base}/${named}"
+  echo "bind: ${n} dashboards of ${dependent} in Grafana's folder ${named}; Grafana reads them within 30 s" >&2
+fi
+
 if [[ -n "$token" ]]; then
   : "${GRAFANA_PORT:?not set; run via pcm}"
   grafana_token || { echo "bind: token=read: no Grafana token" >&2; exit 1; }

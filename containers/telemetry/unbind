@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # unbind — pcm dependency hook for telemetry: undoes bind for a dependent being removed.
 #
-#   unbind [host=...] [scrape=...] [metrics_path=...] [interval=...]   (bind's settings; ignored)
+#   unbind [host=...] [scrape=...] [dashboards=...] ...   (bind's settings; ignored)
 #
 # Removes the dependent's scrape job, ${ANFS_PCM_VOLUMES_DIR}/telemetry/scrape.d/pcm-<dependent>.yml,
-# if bind wrote one (VictoriaMetrics stops scraping it within 30 s). The endpoints bind printed
-# are shared and stay. Idempotent; output to stderr only.
+# if bind wrote one (VictoriaMetrics stops scraping it within 30 s), and its dashboards' folder,
+# ${ANFS_PCM_VOLUMES_DIR}/telemetry/bound-dashboards/<dependent>/ (Grafana drops them within
+# 30 s). A / in the dependent's name is %2F in these. The endpoints bind printed are shared and
+# stay. Idempotent; output to stderr only.
 set -euo pipefail
 
 volumes="${ANFS_PCM_VOLUMES_DIR:?not set; run via pcm}"
@@ -13,19 +15,25 @@ dependent="${ANFS_PCM_DEPENDENT:-external}"
 
 for arg in "$@"; do
   case "$arg" in
-    host=*|scrape=*|metrics_path=*|interval=*|token=*) ;;
+    host=*|scrape=*|metrics_path=*|interval=*|token=*|dashboards=*) ;;
     *) echo "unbind: unknown setting '${arg%%=*}'" >&2; exit 1 ;;
   esac
 done
-if [[ ! "$dependent" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+if [[ ! "$dependent" =~ ^[A-Za-z0-9][A-Za-z0-9._/:@-]*$ ]]; then
   echo "unbind: invalid dependent name '$dependent'" >&2
   exit 1
 fi
+named="${dependent//\//%2F}"
 
-file="${volumes}/telemetry/scrape.d/pcm-${dependent}.yml"
+file="${volumes}/telemetry/scrape.d/pcm-${named}.yml"
 if [[ -e "$file" ]]; then
   rm -f "$file"
   echo "unbind: removed scrape job pcm-${dependent}" >&2
 else
   echo "unbind: no scrape job for ${dependent}; nothing to remove" >&2
+fi
+folder="${volumes}/telemetry/bound-dashboards/${named}"
+if [[ -d "$folder" ]]; then
+  rm -rf "$folder"
+  echo "unbind: removed the dashboards of ${dependent}" >&2
 fi

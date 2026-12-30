@@ -7,6 +7,9 @@
 #
 # dashboards: the coupling seam for a project's own dashboards, any JSON in the mounted
 # GRAFANA_DASHBOARDS_DIR (.env.schema; by default an empty dir under the pcm volumes).
+#
+# bound: each dependent's, a folder each (bind's dashboards=<dir>, copied into
+# ${ANFS_PCM_VOLUMES_DIR}/telemetry/bound-dashboards/<dependent>/; unbind removes it).
 apiVersion: 1
 
 providers:
@@ -25,4 +28,12 @@ providers:
     allowUiUpdates: true
     options:
       path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: true
+  - name: bound
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/bound-dashboards
       foldersFromFilesStructure: true
