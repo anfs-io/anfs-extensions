@@ -18,12 +18,17 @@ OpenTofu. Three nouns:
 
 ```
 blueprints/
-  categories.yml           # the source's categories: name -> what it holds
+  categories.yml           # the source's own categories: name -> what it holds
   static-site/
     blueprint.yml          # the contract
     cloudflare/main.tf     # an implementation: ordinary OpenTofu, one folder per provider
     digitalocean/main.tf
 ```
+
+A blueprint names the categories of its source's `categories.yml` and of every source below it
+(anfs's `dns`, `network`, `web` for any organisation on anfs), never those of another
+organisation beside it. So a source writes a `categories.yml` only for the names none below it
+has (`compute`), and uses the lower name where one fits, never a second word for it.
 
 Name the blueprint for the kind of thing (`static-site`, `dns-record`), never for a provider: the
 provider is the folder. Keep blueprints small and composable (a zone, a record, a site), our own
@@ -79,6 +84,30 @@ data:
 `pim validate` checks that each implementation is one of the blueprint's, each address a resource
 of it, and only `description` and `disposable` under one.
 
+`data:` names resources, never what is inside one: a server's own disk goes with the server. Put
+the data on a resource of its own (a volume: `aws_ebs_volume`, `digitalocean_volume`, attached by
+another resource) and name that, so the server can be replaced and destroyed; name the server
+itself only when its own disk is the data.
+
+Around what is kept, OpenTofu decides (`-exclude`): **what it depends on is kept** with it (its
+network, its subnet), and pim lists those as `kept: what holds data depends on it`; **what depends
+on it, or stands beside it, goes** (its address, its firewall rules, the volume's attachment). What
+must outlive it is named under `data:` too, or made something it depends on (`depends_on`).
+
+A plan keeps it as destroy does: `pim deployment apply -n` refuses a plan that would replace or
+destroy a resource under `data:` (not disposable), and saves no plan. Change what forces it (below),
+mark it disposable, or take the deployment down with `--include-data` first.
+
+### What must not be replaced
+
+A change OpenTofu can only make by destroying a resource and making it again replaces it, and for
+one that holds data the plan is refused. Write implementations so that ordinary changes never do:
+
+- A lookup that moves on its own (`data "aws_ami"` with `most_recent = true`) replaces the server
+  on the next image: take the image as an input, or `lifecycle { ignore_changes = [ami] }`.
+- An argument the provider cannot change in place (a name, a zone, a size on some providers) is an
+  input a deployment sets once; where it may drift, `ignore_changes` it.
+
 Input tiers: **required** (in every implementation, no default needed), **optional** (in every
 implementation, with a default: portable), and an implementation's **extras** (its own variables,
 not in the contract; a deployment that sets one is tied to that provider). Give every extra a
@@ -128,14 +157,50 @@ the list (with "did you mean"), a contract with no implementation or no outputs,
 not read. Each finding is a row, THING RULE STATUS DETAIL (the blueprint for its contract,
 `<blueprint>/<impl>` for an implementation; `--json` adds the file and field); exit 1 on a
 fail, `--strict` on a warn too. Fix every `fail`; read every `warn`. Then `tofu init -backend=false && tofu validate`
-in a copy of each implementation folder proves the provider's schema accepts it (the source's
-bats suite does this for every shipped one).
+in a copy of each implementation folder proves the provider's schema accepts it (anfs's own pim
+suite does this for every blueprint it ships; another source has no runner from pim yet, so it
+carries its own: a bats file copied from that test).
+
+`tofu` is not on PATH: pim runs its pin through mise, and so do you, the same version (pim's
+`PIM_PIN_TOFU`, in `lib/anfs/tools/pim/tofu.sh`):
+
+```
+mise x opentofu@1.13.9 -- tofu init -backend=false
+mise x opentofu@1.13.9 -- tofu test
+```
 
 An implementation's contract suite is `tofu test` in its `tests/` folder (`<impl>/tests/*.tftest.hcl`;
 anfs-sq1fu): `mock_provider "<provider>" {}`, so nothing reaches the provider's service and no
 credential is read, with `run` blocks asserting the contract's outputs from its inputs and
 `expect_failures` for what a variable's `validation` refuses (`tailnet/tailscale/tests/`). It needs
 the provider's schema, so `tofu init` first; the bats suite runs it after `tofu validate`.
+
+It is OpenTofu's `tofu test`, not Terraform's: a `run` block has no `state_key`. A mock provider
+gives every computed value a made-up one, so a lookup the implementation reads (an image, a zone)
+is given its values: `mock_data` and `mock_resource` in the `mock_provider`, or `override_data` and
+`override_resource` (in the file, or in one `run`):
+
+```hcl
+mock_provider "aws" {
+  mock_data "aws_ami" {
+    defaults = { id = "ami-0123456789abcdef0" }
+  }
+}
+
+override_data {
+  target = data.aws_vpc.default
+  values = { id = "vpc-0123" }
+}
+
+run "server" {
+  command = plan
+  variables { name = "web" }
+  assert {
+    condition     = aws_instance.this.ami == "ami-0123456789abcdef0"
+    error_message = "the image the lookup found"
+  }
+}
+```
 
 ## Targets
 
@@ -151,7 +216,7 @@ wherever the target is read.
 | `config` | the provider block's arguments; never a secret |
 | `inputs` | values for every deployment on it whose implementation has the variable (Cloudflare's `account_id`) |
 | `credentials` | `<ENV_NAME>: <reference>`: the provider's environment, each a secrets manager's reference (`op://...`), safe in git |
-| `state` | none: local, in each deployment's run folder; else `backend: s3` (R2 too: the only remote one), its `config` (no `key`: pim's, one per deployment) and `credentials` (references; no name the provider's too) |
+| `state` | none: local, in each deployment's run folder; else `backend: s3` (R2 too: the only remote one), its `config` (no `key`: pim's, one per deployment; no keys or profile: they are its credentials) and `credentials` (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` too: references; none, and the backend reads the provider's environment) |
 
 ```yaml
 # targets/cloudflare/target.yml (an organisation's source)
@@ -167,6 +232,29 @@ state:
   credentials:
     AWS_ACCESS_KEY_ID: "op://lgat/cloudflare/r2_access_key_id"
     AWS_SECRET_ACCESS_KEY: "op://lgat/cloudflare/r2_secret_access_key"
+```
+
+An AWS target: the region in `config:`, the two keys under `credentials:`. Its state may be kept
+under other keys, another account's or R2's, by the same names under `state:`: pim keeps them
+apart. The provider reads its keys from the environment; the backend reads the state's through a
+profile pim writes in the run folder (`aws-state.config`: a `credential_process`, never a value),
+which prints them from names of their own (`PIM_STATE_AWS_ACCESS_KEY_ID`).
+
+```yaml
+# targets/aws/target.yml
+description: "lgat's AWS account"
+provider: aws
+account: "<account id>"
+config: {region: ap-southeast-1}
+credentials:
+  AWS_ACCESS_KEY_ID: "op://lgat/aws/access_key_id"
+  AWS_SECRET_ACCESS_KEY: "op://lgat/aws/secret_access_key"
+state:
+  backend: s3
+  config: {bucket: lgat-tofu-state, region: auto, endpoints: {s3: "https://<account id>.r2.cloudflarestorage.com"}, use_path_style: true, skip_credentials_validation: true, skip_region_validation: true, skip_requesting_account_id: true, skip_s3_checksum: true}
+  credentials:
+    AWS_ACCESS_KEY_ID: "op://lgat/r2/access_key_id"
+    AWS_SECRET_ACCESS_KEY: "op://lgat/r2/secret_access_key"
 ```
 
 `pim target list` (provider and account), `pim target show <target>` (its inputs and its
@@ -224,7 +312,7 @@ target's credentials resolve, `tofu plan -out`. Nothing is applied. Each deploym
 | `validated` | written and validated; the credentials did not resolve (no fnox, a reference no manager takes), so no plan: exit 1, saying why |
 | `waiting` | a reference's deployment has no outputs yet: it is applied first |
 | `planned` | a saved plan; its row says `N to import, N to add, N to change, N to destroy` |
-| `failed` | init, validate or plan failed (its log in `logs/`), or the plan would replace an import |
+| `failed` | init, validate or plan failed (its log in `logs/`), or the plan would replace an import or what holds data |
 
 An agent may plan: it is how a blueprint, a target or a deployment is proved. Resolving the
 credentials is the person's (fnox, one Touch ID for the run), so a plan an agent runs alone
@@ -238,7 +326,7 @@ deployments, what each plan does (imports, adds, changes, destroys), what is los
 back. The person runs the apply.
 
 Taking it down: `pim deployment destroy -n <deployment>` shows what goes (each resource, under its
-deployment), what is kept (data, above), and its dependents (deployments whose inputs are its
+deployment), what is kept (what holds data, and what that depends on: above), and its dependents (deployments whose inputs are its
 outputs, with state), which go first, the last first. The run asks the person every time: at a
 terminal they type its address; without one it is 77, unless `-y --confirm <its exact address>`
 (an agent, only after the person's go; a bare `-y` is refused). pim's state is cleaned only after
