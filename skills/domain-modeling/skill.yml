@@ -1,0 +1,4 @@
+kind: derived
+version: 0.1.0
+upstream: {repo: mattpocock/skills}
+requires: [anfs, dsm]
