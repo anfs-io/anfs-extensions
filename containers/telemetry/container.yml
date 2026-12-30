@@ -1,4 +1,4 @@
-version: 0.9.1
+version: 0.10.0
 description: Traces, metrics and logs (otel-collector, tempo, victoriametrics, victorialogs, grafana)
 upstream: docker.io/grafana/tempo, docker.io/otel/opentelemetry-collector-contrib, docker.io/victoriametrics/victoria-metrics, docker.io/victoriametrics/victoria-logs, docker.io/grafana/grafana
 # Each image's own: Tempo and Grafana AGPL-3.0 (run unmodified); VictoriaMetrics, VictoriaLogs,
@@ -10,3 +10,24 @@ url: https://docs.victoriametrics.com
 # victorialogs ~200m (caches capped by VM_/VL_MEMORY_ALLOWED), otel-collector ~150m, grafana
 # ~250m, plus headroom. pcm makes it each compose service's limit too; none needs more alone.
 memory: 1536m
+# Its bind and unbind hooks' settings and what bind prints (pcm show --json's bind; pcm bind,
+# unbind and up refuse a setting it does not declare)
+bind:
+  settings:
+    host: {type: string, description: "Where the dependent reaches telemetry (localhost for an app on this host); default the containers on the shared network", pattern: '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'}
+    scrape: {type: string, description: "Prometheus targets VictoriaMetrics scrapes for the dependent, <host>:<port> comma-separated", pattern: '^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?:[0-9]{1,5}(,[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?:[0-9]{1,5})*$'}
+    metrics_path: {type: string, description: "The targets' path (only with scrape=)", default: /metrics, pattern: '^/[A-Za-z0-9/._-]*$'}
+    interval: {type: string, description: "The scrape interval, <n>s or <n>m (only with scrape=)", default: 30s, pattern: '^[1-9][0-9]*[sm]$'}
+    token: {type: string, description: "read: also a Grafana Viewer's token, printed as GRAFANA_TOKEN", enum: [read]}
+    dashboards: {type: string, description: "A directory of the dependent's Grafana dashboards (JSON), an absolute path: copied into a folder of its own, removed by unbind", pattern: '^/'}
+  outputs:
+    OTLP_HTTP: {description: "http://<host>:<port>, the OTLP/HTTP base"}
+    OTLP_GRPC: {description: "<host>:<port>, OTLP/gRPC"}
+    OTLP_TRACES: {description: "<OTLP_HTTP>/v1/traces"}
+    OTLP_METRICS: {description: "<OTLP_HTTP>/v1/metrics"}
+    OTLP_LOGS: {description: "<OTLP_HTTP>/v1/logs"}
+    PROMETHEUS_REMOTE_WRITE: {description: "VictoriaMetrics' remote write URL"}
+    SYSLOG: {description: "<host>:<port>, syslog over TCP and UDP (VictoriaLogs)"}
+    JOURNALD: {description: "systemd-journal-upload's URL="}
+    GRAFANA_URL: {description: "With token=read: Grafana on this host's published port"}
+    GRAFANA_TOKEN: {description: "With token=read: the Viewer's token", sensitive: true}

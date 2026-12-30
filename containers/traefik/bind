@@ -11,7 +11,12 @@ set -euo pipefail
 port="${PROXY_HTTP_PORT:?not set; run via pcm (varlock resolves it from .env.schema)}"
 hosts=""
 for arg in "$@"; do
-  [[ "$arg" == hosts=* ]] && hosts="${arg#*=}"
+  case "$arg" in
+    hosts=*) hosts="${arg#*=}" ;;
+    # labels' settings, which pcm gives both hooks (container.yml's bind:): not this one's
+    name=*|service=*|port=*|healthcheck=*|network=*) ;;
+    *) echo "bind: unknown setting '${arg%%=*}'" >&2; exit 1 ;;
+  esac
 done
 : "${hosts:?no hosts= argument}"
 

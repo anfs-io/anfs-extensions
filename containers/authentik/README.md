@@ -188,6 +188,19 @@ An app running in a container on the shared network (`dev-net`) can't use
 `localhost`; the issuer in tokens is whatever host the browser used, so keep the
 browser and the app agreeing on one URL.
 
+## For consumers
+
+What another tool (cnfs, a product) may do with authentik; nothing else may be done in it:
+
+- **`pcm bind authentik --as <consumer> slug=<slug> ...`** and `pcm unbind` with the same
+  settings: a client, its users and groups. The settings, their types and what bind prints are
+  `container.yml`'s `bind:` (`pcm show authentik --json`, the toolkit API's
+  `pcm.container.show`); pcm refuses one it does not declare. `password=` is a secret: give it
+  only through the toolkit API, never on a command line that is logged.
+- **No `pcm exec` command**: a consumer runs nothing in authentik's containers. `ak`
+  (`changepassword`, `apply_blueprint`, `shell`) is for a person at a terminal and for
+  authentik's own hooks; what a consumer needs that bind does not give is a setting bind gains.
+
 ## Configuration
 
 The defaults in [`.env.schema`](./.env.schema) need nothing beyond pcm's postgres

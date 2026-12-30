@@ -3,3 +3,22 @@ description: The shared pcm postgres; dependents get their own database and logi
 upstream: docker.io/library/postgres:18-alpine
 # Its release line's end of life: endoflife.date's product (pcm upgrade -n's SUPPORT, pcm validate)
 lifecycle: {product: postgresql}
+# Its bind and unbind hooks' settings and what bind prints (pcm show --json's bind; pcm bind,
+# unbind and up refuse a setting it does not declare)
+bind:
+  settings:
+    database:
+      type: string
+      description: The dependent's own database, owned by a role named for it; none, the admin database and a schema of the dependent's
+      pattern: '^[A-Za-z_][A-Za-z0-9_]{0,62}$'
+    extensions:
+      type: string
+      description: Extensions to create in the database as the superuser first, comma-separated (amcheck)
+      pattern: '^[a-z_][a-z0-9_]*(,[a-z_][a-z0-9_]*)*$'
+  outputs:
+    URL: {description: "postgres://<role>:<password>@postgres:5432/<database>", sensitive: true}
+    HOST: {description: "postgres, the service's name on the shared network"}
+    PORT: {description: The port on the shared network}
+    USER: {description: The dependent's login role}
+    PASSWORD: {description: The role's password, sensitive: true}
+    DATABASE: {description: The database}

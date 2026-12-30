@@ -2,3 +2,11 @@ version: 0.2.1
 description: The shared pcm key-value store (Redis-compatible)
 upstream: docker.io/valkey/valkey
 url: https://valkey.io
+# Its bind hook's settings (none) and what it prints (pcm show --json's bind)
+bind:
+  settings: {}
+  outputs:
+    URL: {description: "redis://valkey:6379/<database>"}
+    HOST: {description: "valkey, the service's name on the shared network"}
+    PORT: {description: The port on the shared network}
+    DATABASE: {description: "The dependent's logical database, the same on every bind"}

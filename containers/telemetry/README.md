@@ -295,8 +295,11 @@ with that token, for an agent harness (a space's `mcp:`, wsm).
 
 Settings: `host=<host>`; `token=read`; `scrape=<host:port>[,...]` (VictoriaMetrics scrapes the dependent:
 the job `pcm-<dependent>` in `scrape.d`, removed by unbind), `metrics_path=` (default
-`/metrics`), `interval=` (default `30s`). The hook's header has the detail; its tests:
-`bats containers/telemetry/tests </dev/null`.
+`/metrics`), `interval=` (default `30s`); `dashboards=<dir>` (the dependent's Grafana dashboards,
+"Dashboards" below). They are declared in `container.yml`'s `bind:` (`pcm show telemetry --json`),
+which pcm checks before the hook runs. `--as` is any name pcm takes (`cnfs/app`: `%2F` in the
+files' names). The hook's header has the detail; its tests: `bats containers/telemetry/tests
+</dev/null`.
 
 A dependent reaches the containers by name on the shared network, which pcm puts telemetry on
 as the dependency of a resource (anfs-38x8q). An app outside pcm uses `host=localhost`.
@@ -377,7 +380,11 @@ Two Grafana file providers (`grafana-dashboards.yaml`):
   to that project's store as an absolute path in `local.env`, e.g.
   `GRAFANA_DASHBOARDS_DIR=/Users/you/telemetry/dashboards`. The directory
   must exist before `pcm up` (pcm only creates dirs under its own volumes); it is in
-  `x-pcm.allow_mounts`.
+  `x-pcm.allow_mounts`. One project's slot: a consumer's go through bind (bound, next).
+- **bound**: each dependent's, a folder each: `pcm bind telemetry --as <app> dashboards=<dir>`
+  copies the directory's `*.json` into `$ANFS_PCM_VOLUMES_DIR/telemetry/bound-dashboards/<app>/`
+  (replaced whole on each bind, read within 30 s); `pcm unbind` removes it. The only way a
+  consumer puts dashboards into telemetry (anfs-lhj86 Q3).
 
 Every dashboard names its datasource by the provisioned uid (`victoriametrics`,
 `victorialogs`): no `__inputs`, no datasource variable, no prompt on load.
@@ -472,7 +479,7 @@ and the syslog listener.
 | `vm-scrape.yml` | VictoriaMetrics' scrape config: its own jobs, `scrape.d/*.yml` added. |
 | `scrape-host.{true,false}.yml`, `host-label`, `tests/scrape-host.bats` | This machine's node_exporter, or nothing (`TELEMETRY_SCRAPE_HOST`); its `host` label's default ("This machine"). |
 | `grafana-datasource-{tempo,victoriametrics,victorialogs}.yaml` | The datasources, wired on boot. |
-| `grafana-dashboards.yaml` | The providers: site (`dashboards/`) and a project's (`GRAFANA_DASHBOARDS_DIR`). |
+| `grafana-dashboards.yaml` | The providers: site (`dashboards/`), a project's (`GRAFANA_DASHBOARDS_DIR`) and each dependent's (bound, bind's `dashboards=`). |
 | `dashboards/` | The shipped dashboards (`site/`, `telemetry/`), `sources.json` (the pins), `vendor`, `check`; `tests/dashboards.bats`. |
 | `bind`, `unbind`, `tests/bind.bats` | The endpoints for a dependent; its scrape job. |
 | `grafana-start`, `tests/grafana-start.bats` | Grafana's entrypoint: with `GRAFANA_AUTH_PROXY=true`, password login off, CSRF, the whitelist's `self`, the operators ("On the tailnet"); with the socket, its dir 0700 and the sync over it. |

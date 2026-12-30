@@ -1,4 +1,16 @@
-version: 0.2.1
+version: 0.2.2
 description: Reverse proxy for pcm ingress
 upstream: docker.io/library/traefik
 url: https://traefik.io
+# Its bind hook's settings, which pcm gives it from a service's x-pcm.ingress (as labels'), and
+# what it prints (pcm show --json's bind)
+bind:
+  settings:
+    name: {type: string, description: The service}
+    service: {type: string, description: Its compose service with the ingress}
+    port: {type: string, description: Its container port}
+    healthcheck: {type: string, description: Its health check path}
+    hosts: {type: string, description: "Its host names, comma-separated", required: true}
+    network: {type: string, description: The shared network}
+  outputs:
+    URL: {description: "http://<first host>[:<port>]: pcm gives it as ANFS_PCM_INGRESS_URL"}

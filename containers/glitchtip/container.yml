@@ -5,3 +5,20 @@ url: https://glitchtip.com
 # The shared services' versions it supports (pcm upgrade refuses a target outside them); the
 # evidence is README.md, "Shared services"
 requires: {postgres: "14-", valkey: "7-"}
+# Its bind and unbind hooks' settings and what bind prints (pcm show --json's bind; pcm bind,
+# unbind and up refuse a setting it does not declare)
+bind:
+  settings:
+    project: {type: string, description: The GlitchTip project the dependent reports to, required: true, pattern: '^[a-z0-9][a-z0-9-]*$'}
+    org: {type: string, description: The organization holding it, default: dev, pattern: '^[a-z0-9][a-z0-9-]*$'}
+    platform: {type: string, description: The project's platform as GlitchTip names it, default: ruby-rails, pattern: '^[a-z0-9][a-z0-9-]*$'}
+    token: {type: string, description: "read: also a read-only API token, printed as API_TOKEN", enum: [read]}
+    webhook: {type: string, description: "An http(s) URL, or anfsd (this machine's receiver): the project's new-issue alert posts to it", pattern: '^(anfsd|https?://[^[:space:]]+)$'}
+  outputs:
+    DSN: {description: "http://<key>@localhost:<port>/<project id>, for an app on the host", sensitive: true}
+    INTERNAL_DSN: {description: "The same at the web container, for a pcm dependent on the shared network", sensitive: true}
+    CONTAINER_DSN: {description: "The same at host.containers.internal, for a container not on the shared network", sensitive: true}
+    ORG: {description: The organization's slug}
+    PROJECT: {description: The project's slug}
+    URL: {description: The project's issues page}
+    API_TOKEN: {description: "With token=read: the read-only API token", sensitive: true}

@@ -7,3 +7,22 @@ url: https://goauthentik.io
 requires: {postgres: "14-18"}
 # Its release line's end of life: endoflife.date's product (pcm upgrade -n's SUPPORT, pcm validate)
 lifecycle: {product: authentik}
+# Its bind and unbind hooks' settings and what bind prints (pcm show --json's bind; pcm bind,
+# unbind and up refuse a setting it does not declare). A setting of type array is given once or
+# more (redirect=a redirect=b)
+bind:
+  settings:
+    slug: {type: string, description: "The application's slug and OIDC client_id (a DNS label)", required: true, pattern: '^[a-z0-9][a-z0-9-]*$'}
+    redirect: {type: array, items: {type: string}, description: "A strict redirect URI, or several comma-separated"}
+    redirect_regex: {type: array, items: {type: string, pattern: '^\^?https?://'}, description: "A regex redirect URI (never split on commas)"}
+    name: {type: string, description: "The application's display name (default: slug)"}
+    client_type: {type: string, description: "public, or confidential (a client secret)", enum: [public, confidential], default: public}
+    host: {type: string, description: The host the browser and the app both reach authentik on (only ISSUER uses it), pattern: '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$'}
+    user: {type: array, items: {type: string}, description: "Users to seed: an email, or several comma-separated"}
+    password: {type: string, description: "The seeded users' password (default: authentik's bootstrap password)", sensitive: true}
+    group: {type: array, items: {type: string}, description: "A group the user= users join, created if missing"}
+  outputs:
+    ISSUER: {description: "<base URL>/application/o/<slug>/"}
+    CLIENT_ID: {description: The slug}
+    CLIENT_TYPE: {description: public or confidential}
+    CLIENT_SECRET: {description: "The client's secret (confidential only)", sensitive: true}
