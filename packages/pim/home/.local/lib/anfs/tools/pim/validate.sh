@@ -12,6 +12,10 @@
 #                                    lower sources'), else a failure with the nearest name
 #   inputs:  {<name>: {description, required: true|false, sensitive: true, path: true}}
 #   outputs: {<name>: {description}}
+#   data:    {<implementation>: {<resource address>: {description, disposable: true}}}
+#                                    the resources that hold data (a database, a bucket, a volume):
+#                                    pim deployment destroy keeps them, unless one is disposable
+#                                    (true: it goes with the rest) or --include-data is given
 # Each implementation (a folder with .tf) must have a variable for every input, one with a default
 # for every optional input, sensitive for a sensitive one, and every output. Its other variables
 # are its extras: one with no default is a warning (a deployment must give it, and is tied to the
@@ -19,9 +23,9 @@
 #
 # THE ROWS: the blueprint (<org>/<name>, or its directory for one outside the catalog) for its
 # contract: blueprint.yml (fail: none, it does not parse, a key pim does not read), description,
-# category, outputs, implementations (fail each), else one contract ok; <blueprint>/<impl> for each
+# category, outputs, implementations, data (fail each), else one contract ok; <blueprint>/<impl> for each
 # implementation: hcl (fail: tofu could not read it; skip: no OpenTofu here), input,
-# input.optional, input.sensitive, output, providers (fail each), extras (warn), else one
+# input.optional, input.sensitive, output, data, providers (fail each), extras (warn), else one
 # implementation ok.
 #
 # WHICH: those named (a name, <org>/<name>; one the catalog does not have fails), a directory (a
@@ -30,7 +34,8 @@
 #
 #   pim_contract <blueprint dir>     blueprint.yml read into PIM_C_* (1 with PIM_ERR):
 #       PIM_C_DESC, PIM_C_CATS (array), PIM_C_IN (array of names), PIM_C_OUT (array), and
-#       PIM_C_REQ, PIM_C_SENS, PIM_C_PATH (assoc: name -> true)
+#       PIM_C_REQ, PIM_C_SENS, PIM_C_PATH (assoc: name -> true), PIM_C_DATA (assoc: implementation ->
+#       the addresses destroy keeps, space-separated) and PIM_C_DATA_ALL (-> every address under it)
 #   cli_validate_blueprint [blueprint...]     the rows (anfs_finding)
 #   pim_validate_blueprint <thing> <dir> <index>   one blueprint's rows (index: its source's entry,
 #       pim_categories'; -1: a directory outside the catalog)
@@ -40,11 +45,11 @@ PIM_C_KEYS="description required sensitive path"
 pim_contract() {
   local f="$1/blueprint.yml" out line k
   PIM_C_DESC="" PIM_C_CATS=() PIM_C_IN=() PIM_C_OUT=() PIM_ERR=""
-  declare -gA PIM_C_REQ=() PIM_C_SENS=() PIM_C_PATH=()
+  declare -gA PIM_C_REQ=() PIM_C_SENS=() PIM_C_PATH=() PIM_C_DATA=() PIM_C_DATA_ALL=()
   [[ -f "$f" ]] || { PIM_ERR="no blueprint.yml"; return 1; }
   out=$(yq -o json -I0 '.' "$f" 2>&1) || { PIM_ERR="blueprint.yml: ${out%%$'\n'*}"; return 1; }
   [[ "$out" == "{"* ]] || { PIM_ERR="blueprint.yml is not a map"; return 1; }
-  line=$(yq -p json -r '(keys - ["description","categories","inputs","outputs"]) | join(", ")' <<< "$out")
+  line=$(yq -p json -r '(keys - ["description","categories","inputs","outputs","data"]) | join(", ")' <<< "$out")
   [[ -z "$line" ]] || { PIM_ERR="blueprint.yml: not a key pim reads: $line"; return 1; }
   PIM_C_DESC=$(yq -p json -r '.description // ""' <<< "$out")
   mapfile -t PIM_C_CATS < <(yq -p json -r '.categories // [] | .[]' <<< "$out")
@@ -59,6 +64,21 @@ pim_contract() {
     ((.value.required // false) | tostring) + "	" + ((.value.sensitive // false) | tostring) + "	" +
     ((.value.path // false) | tostring) + "	" + ((.value // {}) | keys - (strenv(K) | split(" ")) | join(","))' <<< "$out")
   mapfile -t PIM_C_OUT < <(yq -p json -r '.outputs // {} | keys | .[]' <<< "$out")
+  # data: the resources that hold data, per implementation; the disposable ones go with the rest
+  local impl addr disp extra
+  [[ "$(yq -p json -r '.data // {} | type' <<< "$out")" == '!!map' ]] ||
+    { PIM_ERR="blueprint.yml: data is a map ({<implementation>: {<resource address>: {disposable: true}}})"; return 1; }
+  while IFS=$'\t' read -r impl addr disp extra; do
+    [[ -n "$impl" ]] || continue
+    [[ "$addr" != "!" ]] || { PIM_ERR="blueprint.yml: data: $impl is a map of resource addresses"; return 1; }
+    [[ -z "$extra" ]] || { PIM_ERR="blueprint.yml: data: $impl: $addr: not a key pim reads: $extra (description, disposable)"; return 1; }
+    [[ "$addr" =~ $PIM_IMPORT_RE ]] || { PIM_ERR="blueprint.yml: data: $impl: '$addr' is not a resource's address (digitalocean_database_cluster.this)"; return 1; }
+    PIM_C_DATA_ALL[$impl]+="${PIM_C_DATA_ALL[$impl]:+ }$addr"
+    [[ "$disp" == true ]] || PIM_C_DATA[$impl]+="${PIM_C_DATA[$impl]:+ }$addr"
+  done < <(yq -p json -r '.data // {} | to_entries[] | .key as $i | (if (.value | type) == "!!map" then
+      (.value | to_entries[] | $i + "	" + .key + "	" + ((.value.disposable // false) | tostring) + "	" +
+        ((.value // {}) | keys - ["description","disposable"] | join(",")))
+    else $i + "	!	false	" end)' <<< "$out")
 }
 
 # The category nearest <word> on the list, into REPLY (empty: none near): cli.sh's edit distance
@@ -146,6 +166,10 @@ pim_validate_blueprint() {
   [[ ${#PIM_C_OUT[@]} -gt 0 ]] || { bad=true; anfs_finding "$id" outputs fail "no outputs: a contract guarantees at least one" file="$f" field=outputs; }
   mapfile -t impls < <(pim_impls "$dir")
   [[ ${#impls[@]} -gt 0 ]] || { bad=true; anfs_finding "$id" implementations fail "no implementation: a folder per provider beside blueprint.yml" file="$f"; }
+  for c in "${!PIM_C_DATA_ALL[@]}"; do
+    [[ " $(pim_impls "$dir" | tr '\n' ' ') " == *" $c "* ]] ||
+      { bad=true; anfs_finding "$id" data fail "data: '$c' is not one of its implementations" file="$f" field=data; }
+  done
   $bad || anfs_finding "$id" contract ok "contract: ${#PIM_C_IN[@]} inputs, ${#PIM_C_OUT[@]} outputs; categories on the list" file="$f"
   # each implementation against it
   for impl in "${impls[@]}"; do
@@ -175,6 +199,12 @@ pim_validate_blueprint() {
     done
     for name in "${PIM_C_OUT[@]}"; do
       [[ -n "${outs[$name]:-}" ]] || { bad=true; anfs_finding "$t" output fail "no output '$name'" file="$d" field="$name"; }
+    done
+    # data: each address a resource of the implementation (its root module's, or a module's)
+    for name in ${PIM_C_DATA_ALL[$impl]:-}; do
+      [[ "$name" == module.* ]] && continue
+      N="${name%%\[*}" yq -p json -e '[.root_module.resources // [] | .[] | .address] | any_c(. == strenv(N))' <<< "$PIM_HCL" >/dev/null 2>&1 ||
+        { bad=true; anfs_finding "$t" data fail "data: '$name' is not a resource of the implementation" file="$f" field=data; }
     done
     for name in "${!vreq[@]}"; do
       [[ " ${PIM_C_IN[*]} " != *" $name "* ]] || continue

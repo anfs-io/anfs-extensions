@@ -12,7 +12,8 @@
 #                            (TF_VAR_<name>, to the tofu process alone), nor one whose reference
 #                            has no output yet (the deployment waits; no placeholder)
 #   record.yml               what was planned: status, blueprint, its commit and fingerprint, the
-#                            implementation, the target, the references and what they were
+#                            implementation, the target, the references and what they were, the
+#                            sensitive inputs' references (secrets:, never a value: destroy's)
 #   plan.tfplan              the saved plan, applied as it is, once
 #   terraform.tfstate        its state, when its target keeps none elsewhere (local); a target's
 #                            state: (s3) is the backend written into main.tf, key
@@ -308,6 +309,7 @@ pim_plan_one() {
   pim_root_module > "$st/main.tf.new" && mv "$st/main.tf.new" "$st/main.tf"
   yq -p json -o json '.' <<< "$tfvars" > "$st/terraform.tfvars.json.new" && mv "$st/terraform.tfvars.json.new" "$st/terraform.tfvars.json"
   rm -f "$st/plan.tfplan"
+  _PIM_SECRETS_REC=("${secret_refs[@]}")
   _pim_record "$st" planning "$fprint" "${pending[*]:-}" "${refs_rec[@]}"
 
   # init and validate: no credentials needed (a remote backend is not reached: -backend=false)
@@ -411,10 +413,16 @@ _pim_record() {
       IFS=$'\t' read -r a b c <<< "$r"
       printf '  - {input: %s, from: %s, outputs: %s}\n' "$a" "$b" "${c:-null}"
     done
+    # the sensitive inputs' references (never a value): what destroy resolves again
+    if [[ ${#_PIM_SECRETS_REC[@]} -eq 0 ]]; then printf 'secrets: []\n'; else printf 'secrets:\n'; fi
+    for (( a = 0; a < ${#_PIM_SECRETS_REC[@]}; a += 2 )); do
+      printf '  - {input: %s, from: "%s"}\n' "${_PIM_SECRETS_REC[$a]}" "${_PIM_SECRETS_REC[$((a + 1))]}"
+    done
   } > "$st/record.yml.new"
   mv "$st/record.yml.new" "$st/record.yml"
 }
 
+_PIM_SECRETS_REC=()
 _pim_status() { S="$2" yq -i '.status = strenv(S)' "$1/record.yml"; }
 
 # Whether <address>'s saved plan may be applied, nothing changed: its plan there, its blueprint

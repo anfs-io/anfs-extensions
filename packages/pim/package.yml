@@ -1,4 +1,4 @@
-version: 0.1.5
+version: 0.2.0
 author: rjayroach
 description: "Infrastructure from blueprints: targets, deployments, plan and apply (OpenTofu)"
 categories: [pdt]

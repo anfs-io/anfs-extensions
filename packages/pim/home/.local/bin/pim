@@ -5,7 +5,7 @@
 # (targets/<name>/, a catalog kind) is a place and how to reach it; a deployment
 # (deployments/<name>.yml in a space's repository) is a blueprint applied to a target with values.
 # `pim deployment apply -n` writes each deployment's root module and tfvars and saves a plan;
-# `pim deployment apply` applies that plan as it is. The library is ~/.local/lib/anfs/tools/pim (pim.sh's header lists its files).
+# `pim deployment apply` applies that plan as it is; `pim deployment destroy` takes down what it made. The library is ~/.local/lib/anfs/tools/pim (pim.sh's header lists its files).
 set -euo pipefail
 # lib/anfs: ANFS_LIB when set, else the installed anfs's: <prefix>/lib/anfs beside the anfs on PATH,
 # <prefix>/bin/anfs, its links followed until one has it (core AGENTS.md, "Where the library is")
@@ -30,7 +30,7 @@ source "$_anfs_lib/bash.sh"
 source "$_anfs_lib/paths.sh"
 # Messages and the log, the command line, lists, detail views, the config group; the catalog
 # (sources, resolve, resource: blueprints/ and targets/), record.sh's run lock, mask.sh, link.sh's
-# anfs_relpath, pins.sh's anfs_sha256
+# anfs_relpath, pins.sh's anfs_sha256 (events.sh: destroy's, when it logs)
 for _lib in log.sh cli.sh table.sh detail.sh config.sh sources.sh resolve.sh resource.sh record.sh mask.sh link.sh pins.sh; do
   # shellcheck source=/dev/null
   source "$_ANFS_LIB_DIR/$_lib"
@@ -93,7 +93,8 @@ cli_cmd "deployment list" "The deployments in the spaces' repositories, and thei
 
 A deployment is deployments/<name>.yml in a repository of a space (wsm
 repo list), addressed <space>/<name>. STATUS is its last plan's:
-validated (stopped before planning), waiting, planned, applied, failed." \
+validated (stopped before planning), waiting, planned, applied, failed;
+kept: destroyed but for what holds data (pim deployment destroy)." \
   --example "pim deployment ls --status=planned" \
   --table "DEPLOYMENT:deployment STATUS:status BLUEPRINT:blueprint TARGET:target :implementation :description :path :space"
 cli_cmd "deployment show" "One deployment: its blueprint, target, inputs and last plan" --arg "deployment" \
@@ -122,6 +123,28 @@ the question. Exit 1 when one was refused or failed." \
   --opt "-y --yes: Do not ask" \
   --example "pim deployment apply -n lgat/next/site lgat/next/www" \
   --example "pim deployment apply -y lgat/next/site" --changes
+cli_cmd "deployment destroy" "Take down what a deployment made; -n shows what goes
+
+The deployment's file stays (apply makes it again). Its dependents (a
+deployment whose input is its output) that stand go first, the last
+first. Each: tofu plan -destroy, shown (every resource that goes, every
+one kept), then applied as planned once confirmed. pim's state is
+cleaned only after tofu's destroy succeeds; a failure leaves it as it
+was, and the ones after it are not destroyed.
+
+Kept: what its blueprint says holds data (blueprint.yml's data:), but
+what it marks disposable; --include-data takes them too. Kept ones are
+listed by the plan and after the run: they may still cost money.
+
+Confirmed every time: at a terminal, type its address. Without one: 77,
+unless -y comes with --confirm <its exact address> (an agent, after
+the person's go). Exit 1 when one was refused or failed." \
+  --arg "deployment" --opt "-n --dry-run: The plan: what goes and in what order, nothing destroyed" \
+  --opt "-y --yes: Do not ask: only with --confirm <address>" \
+  --opt "--confirm ADDRESS: The deployment's exact address, with -y" \
+  --opt "--include-data: Destroy what holds data too" \
+  --example "pim deployment destroy -n lgat/next/site" \
+  --example "pim deployment destroy -y --confirm lgat/next/site lgat/next/site" --changes
 # blueprint validate's help (the validate group's, cli_standard; the rules are lib/anfs/tools/pim/validate.sh's)
 CLI_VALIDATE_HELP[blueprint]="Each implementation against its blueprint's contract
 
@@ -402,6 +425,132 @@ cmd_deployment_apply() {
   _pim_lock
   _pim_apply_rows done "${todo[@]}"
   anfs_changes_end "Applied ${_PIM_N[applied]}, refused ${_PIM_N[refused]}, failed ${_PIM_N[failed]}"
+}
+
+# --- destroy ---------------------------------------------------------------------------------------
+
+# The destroy plans a run made, removed on exit (after a run they are gone already)
+_PIM_DESTROY_PLANS=()
+_pim_destroy_cleanup() {
+  local a
+  for a in "${_PIM_DESTROY_PLANS[@]}"; do rm -f "$ANFS_PIM_STATE_HOME/$a/destroy.tfplan"; done
+  anfs_record_unlock "$ANFS_PIM_STATE_HOME/run.lock"
+}
+
+# -y and --confirm, before anything is planned (PIM_DESTROY_CONFIRM): usage errors, 64
+_pim_destroy_flags() {
+  local addr="$1" yes="${CLI_OPT[yes]:-false}" confirm="${CLI_OPT[confirm]:-}"
+  ! ${CLI_OPT[dry-run]:-false} || return 0
+  if [[ "$PIM_DESTROY_CONFIRM" == terminal ]]; then
+    ! $yes && [[ -z "$confirm" ]] ||
+      anfs_fail 64 "destroying $addr is confirmed by a person at a terminal: -y and --confirm are not taken"
+    return 0
+  fi
+  [[ -z "$confirm" || "$confirm" == "$addr" ]] ||
+    anfs_fail 64 "--confirm '$confirm' is not $addr: --confirm takes the deployment's exact address"
+  [[ -z "$confirm" ]] || $yes || anfs_fail 64 "--confirm goes with -y (at a terminal, the question asks for the address)"
+  ! $yes || [[ -n "$confirm" ]] ||
+    anfs_fail 64 "-y destroys only with --confirm $addr, its exact address (never a bare -y)"
+}
+
+# The person's yes: -y with --confirm (checked), or the address typed at a terminal; 77 without one
+_pim_destroy_ask() {
+  local addr="$1" what="$2"
+  ! ${CLI_OPT[yes]:-false} || return 0
+  if ! _cli_terminal || _cli_json_on; then
+    local how="run it at a terminal"
+    [[ "$PIM_DESTROY_CONFIRM" == terminal ]] || how+=", or (after the person's go) -y --confirm $addr"
+    anfs_fail 77 "destroying $what needs the person's confirmation: $how"
+  fi
+  anfs_prompt input "Type $addr to destroy $what"$'\n'"This cannot be undone: pim deployment apply makes it again, its data gone." ""
+  [[ "$REPLY" == "$addr" ]] || anfs_fail 1 "'$REPLY' is not $addr: nothing done"
+}
+
+cmd_deployment_destroy() {
+  local addr a d key via r
+  pim_deployment_spec "$1" || anfs_fail_next 64 "pim deployment list" "$PIM_ERR"
+  addr="$REPLY"
+  _pim_destroy_flags "$addr"
+  pim_destroy_order "$addr" || anfs_die_next "pim deployment list" "$PIM_ERR"
+  mkdir -p "$ANFS_PIM_STATE_HOME"
+  local rc=0
+  anfs_record_lock "$ANFS_PIM_STATE_HOME/run.lock" 3 || rc=$?
+  (( rc == 0 )) || anfs_fail 75 "another pim run holds the lock (${_ANFS_LOCK_WHY:-$ANFS_PIM_STATE_HOME/run.lock}): wait for it"
+  anfs_on_exit "_pim_destroy_cleanup"
+  # the plan: each deployment's destroy planned, then its rows
+  local -a rows=() names=() todo=()
+  local bad=0 goes=0 kept=0
+  if [[ "$PIM_DESTROY_DEPENDENTS" == refuse ]]; then
+    while IFS=$'\t' read -r d key via; do
+      [[ -n "$d" ]] || continue
+      rows+=("$d"$'\x1f'remove$'\x1f'refused$'\x1f'"its input $key is $via's output: pim deployment destroy $d first"$'\x1f')
+      names+=("$d") bad=$((bad + 1))
+    done <<< "$PIM_DESTROY_BLOCKS"
+  fi
+  for a in "${PIM_DESTROY_ORDER[@]}"; do
+    names+=("$a")
+    pim_destroy_plan_one "$a" || true
+    _PIM_DESTROY_PLANS+=("$a")
+    case "$PIM_RESULT" in
+      planned)
+        todo+=("$a") goes=$((goes + ${#PIM_GOES[@]})) kept=$((kept + ${#PIM_KEPT[@]}))
+        local why=""
+        [[ "$a" == "$addr" ]] || why="; it refers to $addr's outputs"
+        rows+=("$a"$'\x1f'remove$'\x1f'plan$'\x1f'"$PIM_DETAIL$why"$'\x1f')
+        for r in "${PIM_GOES[@]}"; do rows+=("$r"$'\x1f'remove$'\x1f'plan$'\x1f'$'\x1f'"$a"); names+=("  $r"); done
+        for r in "${PIM_KEPT[@]}"; do rows+=("$r"$'\x1f'keep$'\x1f'plan$'\x1f'"holds data: --include-data destroys it"$'\x1f'"$a"); names+=("  $r"); done
+        ;;
+      none) rows+=("$a"$'\x1f'skip$'\x1f'plan$'\x1f'"$PIM_DETAIL"$'\x1f') ;;
+      refused) bad=$((bad + 1)); rows+=("$a"$'\x1f'remove$'\x1f'refused$'\x1f'"$PIM_DETAIL"$'\x1f') ;;
+      *) bad=$((bad + 1)); rows+=("$a"$'\x1f'remove$'\x1f'failed$'\x1f'"$PIM_DETAIL"$'\x1f') ;;
+    esac
+  done
+  anfs_item_width "${names[@]}"
+  local thing change status detail parent
+  for r in "${rows[@]}"; do
+    IFS=$'\x1f' read -r thing change status detail parent <<< "$r"
+    anfs_change "$thing" "$change" "$status" "$detail" ${parent:+parent="$parent"}
+  done
+  local summary="To destroy ${#todo[@]} deployments ($goes resources), kept $kept"
+  (( kept == 0 )) || anfs_warn "$kept kept: they hold data, and may go on costing money (--include-data destroys them)"
+  if (( bad > 0 )) || [[ ${#todo[@]} -eq 0 ]]; then
+    local end="Nothing to destroy"
+    (( bad == 0 )) || end="Refused $bad: nothing is destroyed"
+    anfs_changes_plan "$end"
+    anfs_changes_end "$end"
+    return
+  fi
+  if ! anfs_dry_run; then
+    local what="$addr"
+    [[ ${#todo[@]} -eq 1 ]] || what="$(_pim_join ", " "${todo[@]}") (its dependents first)"
+    what+=": $goes resources"
+    (( kept == 0 )) || what+=", $kept kept (they hold data)"
+    _pim_destroy_ask "$addr" "$what"
+  fi
+  anfs_changes_plan "$summary"
+  # the run: each in order; after a failure, the rest are not destroyed
+  local done_n=0 failed="" left=0
+  local -a still=()
+  for a in "${todo[@]}"; do
+    if [[ -n "$failed" ]]; then
+      anfs_change "$a" remove refused "not destroyed: $failed failed first"
+      continue
+    fi
+    if pim_destroy_one "$a"; then
+      done_n=$((done_n + 1))
+      anfs_change "$a" remove done "$PIM_DETAIL"
+      for r in "${PIM_KEPT[@]}"; do anfs_change "$r" keep done "holds data: pim deployment destroy --include-data $a" parent="$a"; still+=("$a: $r"); done
+    else
+      failed="$a"
+      anfs_change "$a" remove "$([[ "$PIM_RESULT" == refused ]] && echo refused || echo failed)" "$PIM_DETAIL"
+    fi
+  done
+  left=${#still[@]}
+  (( left == 0 )) || anfs_warn "kept $left, holding data (they may go on costing money): $(_pim_join "; " "${still[@]}")"
+  local next="pim deployment apply -n $addr"
+  [[ -z "$failed" ]] || next="pim deployment destroy $failed"
+  (( left == 0 )) || [[ -n "$failed" ]] || next="pim deployment destroy --include-data $addr"
+  anfs_changes_end "Destroyed $done_n, kept $left, failed $([[ -n "$failed" ]] && echo 1 || echo 0)" "$next"
 }
 
 cli_dispatch "$@"

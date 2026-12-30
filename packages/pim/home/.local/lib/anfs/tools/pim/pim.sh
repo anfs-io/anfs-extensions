@@ -9,10 +9,11 @@
 #   credentials.sh  a target's credentials, resolved for the one tofu process (the seam)
 #   tofu.sh         OpenTofu, pinned, through mise; a deployment's run folder and its log
 #   plan.sh         pim deployment apply (-n: the plan): the order, the root module, the tfvars, the record
+#   destroy.sh      pim deployment destroy: dependents first, a saved destroy plan each, data kept
 #
 # Functions only, prefixed pim_ (public) and _pim_ (internal); the bash floor (5.2).
 
-for _pim_f in catalog hcl validate deployments credentials tofu plan; do
+for _pim_f in catalog hcl validate deployments credentials tofu plan destroy; do
   # shellcheck source=/dev/null
   source "${BASH_SOURCE[0]%/*}/$_pim_f.sh"
 done

@@ -53,8 +53,31 @@ outputs:
   origin: {description: "What the hostname's CNAME points at"}
 ```
 
-No other keys. Providers, variables and outputs are **read from the HCL**, never written twice:
-do not list them in blueprint.yml beyond the contract.
+No other keys but `data:` (below). Providers, variables and outputs are **read from the HCL**,
+never written twice: do not list them in blueprint.yml beyond the contract.
+
+### What holds data: `data:`, and disposable
+
+A resource that holds data (a database, a bucket, a volume) is named under `data:`, per
+implementation, by its address in that implementation's HCL. `pim deployment destroy` keeps it
+(left out of the destroy plan, the deployment's state kept with it in it, status `kept`), lists it
+in the plan and again after the run (it may go on costing money), and takes it only with
+`--include-data`. A resource that holds data nobody needs back (a cache, a scratch bucket, a test
+database) is marked `disposable: true`: it goes with the rest. A resource not named is not data:
+it goes.
+
+```yaml
+data:
+  digitalocean:
+    digitalocean_database_cluster.this:
+      description: "The app's database"           # kept by destroy
+    digitalocean_spaces_bucket.cache:
+      description: "Rendered pages, made again on demand"
+      disposable: true                            # holds data, but goes with the rest
+```
+
+`pim validate` checks that each implementation is one of the blueprint's, each address a resource
+of it, and only `description` and `disposable` under one.
 
 Input tiers: **required** (in every implementation, no default needed), **optional** (in every
 implementation, with a default: portable), and an implementation's **extras** (its own variables,
@@ -159,3 +182,11 @@ Then: `pim deployment apply -n <deployment>...`, the plan (root module and
 `terraform.tfvars.json` in `~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/`, init,
 validate, `plan -out` once the target's credentials resolve; nothing applied), and `pim
 deployment apply <deployment>...` (the saved plan, as it is).
+
+Taking it down: `pim deployment destroy -n <deployment>` shows what goes (each resource, under its
+deployment), what is kept (data, above), and its dependents (deployments whose inputs are its
+outputs, with state), which go first, the last first. The run asks the person every time: at a
+terminal they type its address; without one it is 77, unless `-y --confirm <its exact address>`
+(an agent, only after the person's go; a bare `-y` is refused). pim's state is cleaned only after
+tofu's destroy succeeds; a failure leaves it as it was and names the retry. The deployment's file
+stays: `pim deployment apply -n` makes it again.

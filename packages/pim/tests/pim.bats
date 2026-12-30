@@ -795,6 +795,222 @@ YML
   [ "$(snap)" = "$before" ]
 }
 
+# --- destroy ---------------------------------------------------------------------------------------
+
+# lab/test's origin and pointer (pointer refers to origin.host), both applied (the fake resolver)
+applied_pair() {
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
+  "$TOOL" deployment apply -n lab/test/origin >/dev/null
+  "$TOOL" deployment apply -y lab/test/origin >/dev/null
+  "$TOOL" deployment apply -n lab/test/pointer >/dev/null
+  "$TOOL" deployment apply -y lab/test/pointer >/dev/null
+  [ -f "$STATE/lab/test/pointer/outputs.json" ]
+}
+# pim's library, a copy, with destroy.sh's switch <name> set to <value> (the person's other answer)
+switch() {
+  cp -R "$ANFS_PIM_LIB_HOME" "$T/pimlib"
+  sed -i.bak "s/^$1=.*/$1=$2/" "$T/pimlib/destroy.sh"
+  grep -q "^$1=$2\$" "$T/pimlib/destroy.sh"
+  export ANFS_PIM_LIB_HOME="$T/pimlib"
+}
+# every file's sum under the state (the logs aside)
+state_sums() { (cd "$STATE" && find . -path '*/logs' -prune -o -type f ! -name run.lock -print0 | LC_ALL=C sort -z | xargs -0 shasum); }
+
+@test "destroy -n: what goes, each resource, dependents first; nothing destroyed; never applied: nothing to destroy" {
+  needs_tofu
+  run "$TOOL" deployment destroy -n lab/test/origin
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lab/test/origin  skip    plan     nothing to destroy: it was never applied"* ]]
+  [[ "$output" == *"Nothing to destroy; nothing is changed (-n)"* ]]
+  applied_pair
+  local before
+  before=$(state_sums)
+  run --separate-stderr "$TOOL" deployment destroy -n lab/test/origin
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "THING                  CHANGE  STATUS   DETAIL" ]
+  [[ "${lines[1]}" == "lab/test/pointer       remove  plan     terraform on lab/here: 1 to destroy (tofu apply destroy.tfplan); it refers to lab/test/origin's outputs" ]]
+  [ "${lines[2]}" = "  terraform_data.this  remove  plan" ]
+  [[ "${lines[3]}" == "lab/test/origin        remove  plan     terraform on lab/here: 1 to destroy (tofu apply destroy.tfplan)" ]]
+  [ "${lines[4]}" = "  terraform_data.this  remove  plan" ]
+  [[ "${lines[5]}" == "To destroy 2 deployments (2 resources), kept 0; nothing is changed (-n)"* ]]
+  [ "${lines[6]}" = "next: pim deployment destroy lab/test/origin" ]
+  [ "$(state_sums)" = "$before" ]
+  # --json: a row each, the resources under their deployment
+  run --separate-stderr "$TOOL" deployment destroy -n --json lab/test/pointer
+  [ "$status" -eq 0 ]
+  [ "$(head -1 <<< "$output" | yq -p json -r '.item + " " + .change + " " + .status')" = "lab/test/pointer remove plan" ]
+  [ "$(sed -n 2p <<< "$output" | yq -p json -r '.item + " " + .parent')" = "terraform_data.this lab/test/pointer" ]
+  [ "$(state_sums)" = "$before" ]
+}
+
+@test "destroy: the person's confirmation every time: 77 without a terminal, -y only with --confirm <its exact address>, the address typed" {
+  needs_tofu
+  applied_pair
+  local before
+  before=$(state_sums)
+  run --separate-stderr "$TOOL" deployment destroy lab/test/pointer
+  [ "$status" -eq 77 ]
+  [[ "${lines[1]}" == "lab/test/pointer       remove  plan "* ]]
+  [[ "$stderr" == *"destroying lab/test/pointer: 1 resources needs the person's confirmation: run it at a terminal, or (after the person's go) -y --confirm lab/test/pointer"* ]]
+  run "$TOOL" deployment destroy --json lab/test/pointer
+  [ "$status" -eq 77 ]
+  [ "$(state_sums)" = "$before" ]
+  # usage errors, before anything is planned
+  run "$TOOL" deployment destroy -y lab/test/pointer
+  [ "$status" -eq 64 ]
+  [[ "$output" == *"-y destroys only with --confirm lab/test/pointer, its exact address (never a bare -y)"* ]]
+  run "$TOOL" deployment destroy -y --confirm pointer lab/test/pointer
+  [ "$status" -eq 64 ]
+  [[ "$output" == *"--confirm 'pointer' is not lab/test/pointer"* ]]
+  run "$TOOL" deployment destroy -y --confirm lab/test/origin lab/test/pointer
+  [ "$status" -eq 64 ]
+  run "$TOOL" deployment destroy --confirm lab/test/pointer lab/test/pointer
+  [ "$status" -eq 64 ]
+  [[ "$output" == *"--confirm goes with -y"* ]]
+  [ "$(state_sums)" = "$before" ]
+  # at a terminal: the address typed; anything else is nothing done
+  run bash -c 'printf "y\n" | _ANFS_TEST_TERMINAL=1 "$0" deployment destroy lab/test/pointer' "$TOOL"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Type lab/test/pointer to destroy lab/test/pointer: 1 resources"* ]]
+  [[ "$output" == *"'y' is not lab/test/pointer: nothing done"* ]]
+  [ "$(state_sums)" = "$before" ]
+  [ ! -e "$STATE/lab/test/pointer/destroy.tfplan" ]
+  run bash -c 'printf "lab/test/pointer\n" | _ANFS_TEST_TERMINAL=1 "$0" deployment destroy lab/test/pointer' "$TOOL"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lab/test/pointer       remove  done     terraform; its state cleaned (its logs kept)"* ]]
+  [ "$(cd "$STATE/lab/test/pointer" && ls -A)" = logs ]
+  [ -f "$STATE/lab/test/origin/outputs.json" ]
+}
+
+@test "destroy: dependents first, the last first; the state cleaned after; deployment.destroyed each; apply makes it again" {
+  needs_tofu
+  applied_pair
+  export ANFS_EVENT_LOG=on
+  run --separate-stderr "$TOOL" deployment destroy -y --confirm lab/test/origin lab/test/origin
+  [ "$status" -eq 0 ]
+  local run_rows
+  run_rows=$(sed -n '/^$/,$p' <<< "$output")
+  [[ "$run_rows" == *"lab/test/pointer"*"remove  done"*"lab/test/origin"*"remove  done"* ]]
+  [[ "$output" == *"Destroyed 2, kept 0, failed 0"* ]]
+  [[ "$output" == *"next: pim deployment apply -n lab/test/origin"* ]]
+  [ "$(cd "$STATE/lab/test/origin" && ls -A)" = logs ]
+  [ "$(cd "$STATE/lab/test/pointer" && ls -A)" = logs ]
+  run "$TOOL" deployment list --columns=deployment,status
+  [[ "$output" == $'lab/test/origin\t-\nlab/test/pointer\t-\n'* ]]
+  # the events, in the order they were destroyed
+  run bash -c 'cat "$0"/anfs/events/*/*.jsonl | yq -p json -N -r "select(.type == \"io.anfs.deployment.destroyed\") | .subject"' "$XDG_STATE_HOME"
+  [ "$output" = $'lab/test/pointer\nlab/test/origin' ]
+  # its file stays: apply makes it again
+  run "$TOOL" deployment apply -n lab/test/origin
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lab/test/origin  create  plan "* ]]
+}
+
+@test "destroy: a failure leaves pim's state as it was, says how to retry; the ones after it are not destroyed" {
+  needs_tofu
+  applied_pair
+  local real="$_PIM_TOFU" before
+  printf '#!/usr/bin/env bash\ncase " $* " in *" apply "*destroy.tfplan*) echo "Error: the provider said no" >&2; exit 1 ;; esac\nexec %q "$@"\n' "$real" > "$T/tofu"
+  chmod +x "$T/tofu"
+  export _PIM_TOFU="$T/tofu"
+  before=$(state_sums)
+  run --separate-stderr "$TOOL" deployment destroy -y --confirm lab/test/origin lab/test/origin
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lab/test/pointer       remove  failed   tofu destroy failed (log: "*"Error: the provider said no; pim's record and outputs are as they were: pim deployment destroy lab/test/pointer to retry"* ]]
+  [[ "$output" == *"lab/test/origin        remove  refused  not destroyed: lab/test/pointer failed first"* ]]
+  [[ "$output" == *"next: pim deployment destroy lab/test/pointer"* ]]
+  [ "$(state_sums)" = "$before" ]
+}
+
+@test "destroy: what holds data is kept (data:, not disposable), listed by the plan and after; --include-data takes it" {
+  needs_tofu
+  yq -i '.data = {"terraform": {"terraform_data.this": {"description": "The name, kept"}}}' "$T/lab/blueprints/origin/blueprint.yml"
+  run "$TOOL" validate lab/origin
+  [ "$status" -eq 0 ]
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
+  "$TOOL" deployment apply -n lab/test/origin >/dev/null
+  "$TOOL" deployment apply -y lab/test/origin >/dev/null
+  run --separate-stderr "$TOOL" deployment destroy -n lab/test/origin
+  [ "$status" -eq 0 ]
+  [[ "${lines[1]}" == "lab/test/origin        remove  plan     terraform on lab/here: 0 to destroy, 1 kept (they hold data)"* ]]
+  [ "${lines[2]}" = "  terraform_data.this  keep    plan     holds data: --include-data destroys it" ]
+  [[ "$stderr" == *"1 kept: they hold data, and may go on costing money"* ]]
+  run --separate-stderr "$TOOL" deployment destroy -y --confirm lab/test/origin lab/test/origin
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"  terraform_data.this  keep    done     holds data: pim deployment destroy --include-data lab/test/origin"* ]]
+  [[ "$stderr" == *"kept 1, holding data (they may go on costing money): lab/test/origin: terraform_data.this"* ]]
+  [[ "$output" == *"next: pim deployment destroy --include-data lab/test/origin"* ]]
+  [ "$(yq -r '.status' "$STATE/lab/test/origin/record.yml")" = kept ]
+  [ ! -e "$STATE/lab/test/origin/outputs.json" ]
+  [ "$(yq -p json -r '.resources | length' "$STATE/lab/test/origin/terraform.tfstate")" = 1 ]
+  run "$TOOL" deployment list --columns=deployment,status --status=kept
+  [ "$output" = $'lab/test/origin\tkept' ]
+  run "$TOOL" deployment destroy -y --confirm lab/test/origin --include-data lab/test/origin
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Destroyed 1, kept 0, failed 0"* ]]
+  [ "$(cd "$STATE/lab/test/origin" && ls -A)" = logs ]
+  # marked disposable: it goes with the rest
+  yq -i '.data.terraform["terraform_data.this"].disposable = true' "$T/lab/blueprints/origin/blueprint.yml"
+  "$TOOL" deployment apply -n lab/test/origin >/dev/null
+  "$TOOL" deployment apply -y lab/test/origin >/dev/null
+  run "$TOOL" deployment destroy -n lab/test/origin
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"1 to destroy (tofu apply destroy.tfplan)"* ]]
+  [[ "$output" != *keep* ]]
+}
+
+@test "blueprint validate: data: an implementation it has, a resource of it, only description and disposable" {
+  needs_tofu
+  local f="$T/lab/blueprints/origin/blueprint.yml"
+  cp "$f" "$T/origin.yml"
+  yq -i '.data = {"aws": {"terraform_data.this": {}}}' "$f"
+  run "$TOOL" validate lab/origin
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"data: 'aws' is not one of its implementations"* ]]
+  cp "$T/origin.yml" "$f"
+  yq -i '.data = {"terraform": {"terraform_data.other": {}}}' "$f"
+  run "$TOOL" validate lab/origin
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"data: 'terraform_data.other' is not a resource of the implementation"* ]]
+  cp "$T/origin.yml" "$f"
+  yq -i '.data = {"terraform": {"terraform_data.this": {"keep": true}}}' "$f"
+  run "$TOOL" validate lab/origin
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"not a key pim reads: keep (description, disposable)"* ]]
+}
+
+@test "destroy, the switches' other answers: dependents refused, naming them (Q1 b); a terminal only (Q2 a)" {
+  needs_tofu
+  applied_pair
+  switch PIM_DESTROY_DEPENDENTS refuse
+  run --separate-stderr "$TOOL" deployment destroy -n lab/test/origin
+  [ "$status" -eq 1 ]
+  [[ "${lines[1]}" == "lab/test/pointer       remove  refused  its input to is lab/test/origin's output: pim deployment destroy lab/test/pointer first" ]]
+  [[ "${lines[2]}" == "lab/test/origin        remove  plan     "* ]]
+  [[ "$output" == *"Refused 1: nothing is destroyed"* ]]
+  run "$TOOL" deployment destroy -y --confirm lab/test/origin lab/test/origin
+  [ "$status" -eq 1 ]
+  [ -f "$STATE/lab/test/origin/outputs.json" ]
+  rm -rf "$T/pimlib"
+  export ANFS_PIM_LIB_HOME="$PKG/home/.local/lib/anfs/tools/pim"
+  switch PIM_DESTROY_CONFIRM terminal
+  run "$TOOL" deployment destroy -y --confirm lab/test/pointer lab/test/pointer
+  [ "$status" -eq 64 ]
+  [[ "$output" == *"confirmed by a person at a terminal: -y and --confirm are not taken"* ]]
+  run --separate-stderr "$TOOL" deployment destroy lab/test/pointer
+  [ "$status" -eq 77 ]
+  [[ "$stderr" == *"needs the person's confirmation: run it at a terminal" ]]
+  # what holds data destroyed like the rest (Q3 a)
+  rm -rf "$T/pimlib"
+  export ANFS_PIM_LIB_HOME="$PKG/home/.local/lib/anfs/tools/pim"
+  switch PIM_DESTROY_DATA destroy
+  yq -i '.data = {"terraform": {"terraform_data.this": {}}}' "$T/lab/blueprints/origin/blueprint.yml"
+  run "$TOOL" deployment destroy -n lab/test/origin
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lab/test/origin        remove  plan     terraform on lab/here: 1 to destroy (tofu apply destroy.tfplan)"* ]]
+  [[ "$output" != *keep* ]]
+}
+
 # --- the implementations ---------------------------------------------------------------------------
 
 @test "every implementation: tofu init and tofu validate pass, and its tofu test suite (the OpenTofu registry)" {
