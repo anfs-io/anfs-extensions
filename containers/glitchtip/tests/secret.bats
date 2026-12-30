@@ -30,7 +30,7 @@ setup() {
 }
 
 @test "secret: an unknown name is refused" {
-  run "$DEF/secret" _PCM_POSTGRES_URL
+  run "$DEF/secret" ANFS_PCM_POSTGRES_URL
   [ "$status" -eq 1 ]; [ ! -e "$STATE" ]
 }
 

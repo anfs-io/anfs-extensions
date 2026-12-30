@@ -14,7 +14,7 @@
 #
 # The web is routed by the pcm proxy (x-pcm.ingress, stack's traefik) at
 # http://gitlab.localhost:8088 by default: no host port for HTTP. The proxy injects that URL as
-# PCM_INGRESS_URL, which GITLAB_EXTERNAL_URL defaults to. Git over SSH is not HTTP: it stays a
+# ANFS_PCM_INGRESS_URL, which GITLAB_EXTERNAL_URL defaults to. Git over SSH is not HTTP: it stays a
 # host port (GITLAB_SSH_PORT, 2222).
 
 x-pcm:
@@ -55,9 +55,9 @@ services:
       ANFS_PCM_POSTGRES_USER: ${ANFS_PCM_POSTGRES_USER}
       ANFS_PCM_POSTGRES_PASSWORD: ${ANFS_PCM_POSTGRES_PASSWORD}
       ANFS_PCM_POSTGRES_DATABASE: ${ANFS_PCM_POSTGRES_DATABASE}
-      _PCM_VALKEY_HOST: ${_PCM_VALKEY_HOST}
-      _PCM_VALKEY_PORT: ${_PCM_VALKEY_PORT}
-      _PCM_VALKEY_DATABASE: ${_PCM_VALKEY_DATABASE}
+      ANFS_PCM_VALKEY_HOST: ${ANFS_PCM_VALKEY_HOST}
+      ANFS_PCM_VALKEY_PORT: ${ANFS_PCM_VALKEY_PORT}
+      ANFS_PCM_VALKEY_DATABASE: ${ANFS_PCM_VALKEY_DATABASE}
       GITLAB_OMNIBUS_CONFIG: |
         external_url '${GITLAB_EXTERNAL_URL}'
         # external_url's host and port are the proxy's; nginx keeps listening on 80 in the
@@ -94,9 +94,9 @@ services:
         # The shared pcm valkey, GitLab's own logical db (docs.gitlab.com/administration/redis/standalone;
         # Valkey is GA as GitLab's Redis since 19.0).
         redis['enable'] = false
-        gitlab_rails['redis_host'] = ENV.fetch('_PCM_VALKEY_HOST')
-        gitlab_rails['redis_port'] = ENV.fetch('_PCM_VALKEY_PORT').to_i
-        gitlab_rails['redis_database'] = ENV.fetch('_PCM_VALKEY_DATABASE').to_i
+        gitlab_rails['redis_host'] = ENV.fetch('ANFS_PCM_VALKEY_HOST')
+        gitlab_rails['redis_port'] = ENV.fetch('ANFS_PCM_VALKEY_PORT').to_i
+        gitlab_rails['redis_database'] = ENV.fetch('ANFS_PCM_VALKEY_DATABASE').to_i
 
         # Memory-constrained profile (GitLab's docs, linked above).
         puma['worker_processes'] = ${GITLAB_PUMA_WORKERS}

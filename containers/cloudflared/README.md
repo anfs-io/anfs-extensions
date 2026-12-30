@@ -41,5 +41,5 @@ below `local.env`; `pcm show cloudflared` names it), and adds a proxied CNAME `c
 replaces an existing record for the name. `pcm remove twenty` deletes the CNAME
 (only if it points at this tunnel); the tunnel stays.
 
-The service gets `PCM_INGRESS_URL=https://crm.roteoh.com`. Cloudflare terminates
+The service gets `ANFS_PCM_INGRESS_URL=https://crm.roteoh.com`. Cloudflare terminates
 TLS; the proxy behind the tunnel serves plain HTTP.

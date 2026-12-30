@@ -9,7 +9,7 @@
 # Gives each dependent its own logical database, allocated once and recorded in
 # the pcm:databases hash in db 0, so the number is stable across restarts. Prints
 # connection details as KEY=VALUE. pcm exports each to the dependent service's
-# compose as PCM_VALKEY_<KEY>: URL, HOST, PORT, DATABASE. HOST is `valkey`, the
+# compose as ANFS_PCM_VALKEY_<KEY>: URL, HOST, PORT, DATABASE. HOST is `valkey`, the
 # service name on the shared network, never the container name (it has underscores).
 #
 # Logical databases separate keyspaces; they are not a security boundary.

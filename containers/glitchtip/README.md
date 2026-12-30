@@ -28,7 +28,7 @@ podman compose --pcm logs -f glitchtip
 
 `pcm up` starts postgres if it isn't running, waits for it to be healthy, creates
 the `glitchtip` database and passes the connection string in as
-`_PCM_POSTGRES_URL`. Plain `podman compose up` in this directory has neither the
+`ANFS_PCM_POSTGRES_URL`. Plain `podman compose up` in this directory has neither the
 database URL nor the defaults from `.env.schema`, so use pcm (or `--pcm`).
 
 Web UI: <http://localhost:8000> (`GLITCHTIP_PORT`), published on 127.0.0.1 only
@@ -53,7 +53,7 @@ x-pcm:
       # platform: ruby-rails # default ruby-rails (GlitchTip's platform name)
 ```
 
-and gets `PCM_GLITCHTIP_DSN` and the other keys below. A host-run app, such as a
+and gets `ANFS_PCM_GLITCHTIP_DSN` and the other keys below. A host-run app, such as a
 Rails app using sentry-rails, asks pcm directly:
 
 ```sh

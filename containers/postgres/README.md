@@ -27,7 +27,7 @@ x-pcm:
 - creates each extension in `extensions=` as the superuser and grants its functions to the
   role (an untrusted one, e.g. `amcheck`; trusted ones such as `pg_trgm` the owner creates
   itself);
-- prints the role's connection, which pcm injects as `_PCM_POSTGRES_URL`, `_HOST`, `_PORT`,
+- prints the role's connection, which pcm injects as `ANFS_PCM_POSTGRES_URL`, `_HOST`, `_PORT`,
   `_USER`, `_PASSWORD`, `_DATABASE`; the host is `postgres`, its name on the shared network (not the
   container name, whose underscores strict URL parsers, the JVM's among them, reject). A dependent
   uses only these, never the superuser's.

@@ -64,7 +64,7 @@
 # blueprint: a blueprint replaces a user's groups and re-hashes the password on every apply,
 # and neither is a no-op nor additive. Re-running changes nothing.
 #
-# Prints KEY=VALUE; pcm exports each to the dependent as PCM_AUTHENTIK_<KEY>:
+# Prints KEY=VALUE; pcm exports each to the dependent as ANFS_PCM_AUTHENTIK_<KEY>:
 #   ISSUER       <AUTHENTIK_WEB__BASE_URL>/application/o/<slug>/, or with host=
 #                http://<host>:<AUTHENTIK_HTTP_PORT>/application/o/<slug>/
 #   CLIENT_ID    <slug>

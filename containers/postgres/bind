@@ -28,7 +28,7 @@
 # A ROLE_PASSWORD_<role> in the environment (local.env) wins over the recorded one.
 #
 # Prints connection details as KEY=VALUE; pcm exports each to the dependent service's compose
-# as PCM_POSTGRES_<KEY>: URL, HOST, PORT, USER, PASSWORD, DATABASE (USER and PASSWORD the
+# as ANFS_PCM_POSTGRES_<KEY>: URL, HOST, PORT, USER, PASSWORD, DATABASE (USER and PASSWORD the
 # role's). HOST is `postgres`, the service name on the shared network, never the container
 # name (it has underscores, which are not legal in a host name).
 #

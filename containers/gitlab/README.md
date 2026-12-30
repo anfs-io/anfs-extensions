@@ -32,7 +32,7 @@ Checked against GitLab's docs for 19.x (2026-12-17; the pinned tag is 19.6.4):
   standalone (no Cluster). The shared valkey is 9 (9.1 when checked): above the version GitLab
   names and tests, a Redis-compatible server; the risk is a 9.x behaviour change GitLab has not
   met, which the Sapphire run is the first test of. GitLab uses its own logical db
-  (`gitlab_rails['redis_database']` from `_PCM_VALKEY_DATABASE`; omnibus puts it in every
+  (`gitlab_rails['redis_database']` from `ANFS_PCM_VALKEY_DATABASE`; omnibus puts it in every
   component's Redis URL, Workhorse's too), which GitLab's docs do not discuss either way. The
   shared valkey's `noeviction` is what Sidekiq needs.
 - **Monitoring**: GitLab's bundled Prometheus, Alertmanager and exporters are off (the memory

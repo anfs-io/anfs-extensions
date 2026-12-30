@@ -28,7 +28,7 @@ services:
 ```
 
 Add `ANFS_PCM_VALKEY_URL` to the dependent's `.env.schema` as `@optional @type=url`,
-under "Injected by pcm". `_PCM_VALKEY_HOST`, `_PORT` and `_DATABASE` are also
+under "Injected by pcm". `ANFS_PCM_VALKEY_HOST`, `_PORT` and `_DATABASE` are also
 available. The host is `valkey`, its name on the shared network (not the container name,
 which has underscores that strict URL parsers, the JVM's among them, reject).
 

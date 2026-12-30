@@ -28,7 +28,7 @@
 #                 again while Grafana still takes it, else a new one is made. Not with
 #                 GRAFANA_SOCKET=true (no port to give)
 #
-# Prints KEY=VALUE; pcm exports each to the dependent as PCM_TELEMETRY_<KEY>:
+# Prints KEY=VALUE; pcm exports each to the dependent as ANFS_PCM_TELEMETRY_<KEY>:
 #   OTLP_HTTP                 http://<host>:<port>   the OTLP/HTTP base (OTEL_EXPORTER_OTLP_ENDPOINT)
 #   OTLP_GRPC                 <host>:<port>          OTLP/gRPC
 #   OTLP_TRACES               <OTLP_HTTP>/v1/traces  per-signal URLs (OTEL_EXPORTER_OTLP_<SIGNAL>_ENDPOINT)

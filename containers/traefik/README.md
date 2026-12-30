@@ -25,7 +25,7 @@ service to the shared network. pcm runs this resource's hooks:
   reads them over the podman socket, so a route appears when the container
   starts and disappears when it stops. pcm keeps no routing state.
 - `bind`: prints the URL of the service's first host, which the service
-  gets as `PCM_INGRESS_URL`.
+  gets as `ANFS_PCM_INGRESS_URL`.
 
 Only containers carrying `io.pcm.ingress=true` (set by pcm) are routed.
 

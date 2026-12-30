@@ -2,7 +2,7 @@
 #
 # pcm service: uses the shared pcm postgres. Start with `pcm up authentik`, which
 # starts postgres if needed, creates the `authentik` database and injects
-# PCM_POSTGRES_*. Every variable, with its default, lives in .env.schema.
+# ANFS_PCM_POSTGRES_*. Every variable, with its default, lives in .env.schema.
 # Secrets come from the host (a site's cim) or are generated on a dev host (./secret, README).
 
 x-pcm:

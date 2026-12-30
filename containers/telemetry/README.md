@@ -273,7 +273,7 @@ pcm bind telemetry --as myapp host=localhost    # an app on this host
 ```
 
 A pcm resource depends on it (`x-pcm.depends_on: {telemetry: {}}`) and gets
-`PCM_TELEMETRY_<KEY>`:
+`ANFS_PCM_TELEMETRY_<KEY>`:
 
 | Key | Value (default: the containers' names; `host=`: that host and the published ports) |
 |---|---|

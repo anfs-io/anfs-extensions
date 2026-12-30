@@ -2,7 +2,7 @@
 #
 # pcm service: uses the shared pcm postgres and valkey. Start with `pcm up glitchtip`,
 # which starts them if needed, creates the `glitchtip` database, allocates a valkey
-# db and injects _PCM_POSTGRES_URL and ANFS_PCM_VALKEY_URL.
+# db and injects ANFS_PCM_POSTGRES_URL and ANFS_PCM_VALKEY_URL.
 # Every variable, with its default, lives in .env.schema.
 # Its secrets are generated once per machine (./secret, .env.schema), unless set.
 #
@@ -21,7 +21,7 @@ services:
     ports:
       - "${GLITCHTIP_LISTEN}:${GLITCHTIP_PORT}:8000"
     environment:
-      DATABASE_URL: ${_PCM_POSTGRES_URL}
+      DATABASE_URL: ${ANFS_PCM_POSTGRES_URL}
       VALKEY_URL: ${ANFS_PCM_VALKEY_URL}
       SECRET_KEY: ${GLITCHTIP_SECRET_KEY}
       EMAIL_URL: ${GLITCHTIP_EMAIL_URL}

@@ -3,7 +3,7 @@
 #
 # Run by pcm once traefik is healthy, for each service with x-pcm.ingress, with
 # the same key=value args as `labels`. Prints the URL of the service's first
-# host; pcm exports it to the service as PCM_INGRESS_URL.
+# host; pcm exports it to the service as ANFS_PCM_INGRESS_URL.
 #
 # pcm runs it under varlock, which sets PROXY_HTTP_PORT from .env.schema.
 set -euo pipefail

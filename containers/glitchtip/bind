@@ -33,7 +33,7 @@
 # Re-running changes nothing and prints the same DSN. A different platform= on an
 # existing project updates its platform.
 #
-# Prints KEY=VALUE; pcm exports each to the dependent as PCM_GLITCHTIP_<KEY>:
+# Prints KEY=VALUE; pcm exports each to the dependent as ANFS_PCM_GLITCHTIP_<KEY>:
 #   DSN      http://<public key>@localhost:${GLITCHTIP_PORT}/<project id> — what the
 #            UI shows (it builds DSNs from GLITCHTIP_DOMAIN, which defaults to the
 #            same URL), for an app on the host. A credential: never logged.

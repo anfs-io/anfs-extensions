@@ -30,7 +30,7 @@ pcm logs authentik -f
 
 `pcm up` starts postgres if it isn't running, waits for it to be healthy, creates
 the `authentik` database and passes the connection details in as
-`PCM_POSTGRES_*`. Plain `podman compose up` in this directory has neither those
+`ANFS_PCM_POSTGRES_*`. Plain `podman compose up` in this directory has neither those
 nor the defaults from `.env.schema`, so use pcm (or `--pcm`).
 
 Web UI: <http://localhost:9000> (HTTPS on <https://localhost:9443>). The first
@@ -94,7 +94,7 @@ It seeds the users and groups and leaves the client as it is (its redirects stay
 when that client is bound; with none bound yet it says so and seeds the users only. It prints
 no keys.
 
-It prints, and pcm injects as `PCM_AUTHENTIK_<KEY>` (a client bind only):
+It prints, and pcm injects as `ANFS_PCM_AUTHENTIK_<KEY>` (a client bind only):
 
 | Key | Value |
 |---|---|
