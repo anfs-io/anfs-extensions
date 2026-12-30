@@ -50,6 +50,14 @@ resolve; a backend changed since is tofu's refusal (never `-reconfigure`). A loc
 target that keeps state elsewhere is refused: pim never moves state (`tofu init -migrate-state`
 in the run folder, by hand). Encryption of state: anfs-f1fr3.
 
+**Imports** adopt what exists, never make it again (anfs-cifms): a deployment's `imports:`,
+`{<resource address in its implementation>: <provider id>}` (`cloudflare_zone.this: <zone id>`;
+each implementation's main.tf says its ids), is an `import` block each in the root module. The
+plan's row says what the saved plan does (`N to import, N to add, N to change, N to destroy`);
+one that would replace what it imports (a live resource destroyed and made again) is refused, no
+plan saved. Once applied an import is a no-op (the resource is in the state): dropping it from
+the file is tidy, not needed.
+
 ## The resource standard
 
 1 one folder per resource (blueprints, targets); 2 source priority (core's catalog); 3 `from:`

@@ -10,18 +10,25 @@
 #   description: one line
 #   inputs: {<name>: <value>}     its tfvars: a value <deployment>.<output> is that deployment's
 #                                 output (a deployment of the same space, or <space>/<name>.<output>)
+#   imports: {<address>: <id>}    what exists, adopted, never created (anfs-cifms): a resource of its
+#                                 implementation (cloudflare_zone.this) and its provider id, an
+#                                 import block in the root module (a no-op once in the state)
 #
 #   pim_deployments_load         read them (once per process; call it in the shell that uses them)
 #   pim_deployments              every deployment, "<address>\t<space>\t<file>" lines, sorted
 #   pim_deployment <address>     one deployment's file read into PIM_D_* (1 with PIM_ERR):
 #       PIM_D_ADDR, PIM_D_SPACE, PIM_D_NAME, PIM_D_FILE, PIM_D_BLUEPRINT, PIM_D_TARGET,
-#       PIM_D_IMPL, PIM_D_DESC, PIM_D_INPUTS (JSON), PIM_D_STATE (its state folder)
+#       PIM_D_IMPL, PIM_D_DESC, PIM_D_INPUTS and PIM_D_IMPORTS (JSON), PIM_D_STATE (its state
+#       folder)
 #   pim_deployment_spec <spec>   an address or a bare name into REPLY (one deployment has it); 1
 #       with PIM_ERR
 #   pim_status <state dir>       the deployment's status from its record, into REPLY: planned,
 #       validated, applied, failed; empty: never planned
 
-PIM_D_KEYS="blueprint target implementation description inputs"
+PIM_D_KEYS="blueprint target implementation description inputs imports"
+# An import's address: a resource of the implementation, in a module of its own or not, one
+# instance's key or index at most (tailscale_device_tags.this["n1"])
+PIM_IMPORT_RE='^(module\.[A-Za-z_][A-Za-z0-9_-]*\.)*[A-Za-z_][A-Za-z0-9_-]*\.[A-Za-z_][A-Za-z0-9_-]*(\[("[^"]*"|[0-9]+)\])?$'
 _PIM_DEPLOYMENTS=""
 _PIM_DEPLOYMENTS_READ=false
 
@@ -87,7 +94,7 @@ pim_deployment_spec() {
 pim_deployment() {
   local want="$1" addr space f out extra
   PIM_D_ADDR="" PIM_D_SPACE="" PIM_D_NAME="" PIM_D_FILE="" PIM_D_BLUEPRINT="" PIM_D_TARGET=""
-  PIM_D_IMPL="" PIM_D_DESC="" PIM_D_INPUTS="{}" PIM_D_STATE="" PIM_ERR=""
+  PIM_D_IMPL="" PIM_D_DESC="" PIM_D_INPUTS="{}" PIM_D_IMPORTS="{}" PIM_D_STATE="" PIM_ERR=""
   pim_deployments_load
   while IFS=$'\t' read -r addr space f; do
     [[ "$addr" == "$want" ]] || continue
@@ -106,6 +113,16 @@ pim_deployment() {
   PIM_D_DESC=$(yq -p json -r '.description // ""' <<< "$out")
   PIM_D_INPUTS=$(yq -p json -o json -I0 '.inputs // {}' <<< "$out")
   [[ "$PIM_D_INPUTS" == "{"* ]] || { PIM_ERR="$(anfs_display "$PIM_D_FILE"): inputs is not a map"; return 1; }
+  PIM_D_IMPORTS=$(yq -p json -o json -I0 '.imports // {}' <<< "$out")
+  [[ "$PIM_D_IMPORTS" == "{"* ]] || { PIM_ERR="$(anfs_display "$PIM_D_FILE"): imports is not a map (<address>: <id>)"; return 1; }
+  local addr id
+  while IFS=$'\t' read -r addr id; do
+    [[ -n "$addr" ]] || continue
+    [[ "$addr" =~ $PIM_IMPORT_RE ]] ||
+      { PIM_ERR="$(anfs_display "$PIM_D_FILE"): imports: '$addr' is not a resource's address in its implementation (cloudflare_zone.this)"; return 1; }
+    [[ "$id" == str && -n "$(A="$addr" yq -p json -r '.[strenv(A)]' <<< "$PIM_D_IMPORTS")" ]] ||
+      { PIM_ERR="$(anfs_display "$PIM_D_FILE"): imports: $addr's id is no string (its provider id)"; return 1; }
+  done < <(yq -p json -r 'to_entries[] | .key + "	" + (.value | type | sub("^!!"; ""))' <<< "$PIM_D_IMPORTS")
   [[ -n "$PIM_D_BLUEPRINT" ]] || { PIM_ERR="$(anfs_display "$PIM_D_FILE"): no blueprint"; return 1; }
   [[ -n "$PIM_D_TARGET" ]] || { PIM_ERR="$(anfs_display "$PIM_D_FILE"): no target"; return 1; }
 }

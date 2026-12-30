@@ -98,7 +98,7 @@ validated (stopped before planning), waiting, planned, applied, failed." \
   --table "DEPLOYMENT:deployment STATUS:status BLUEPRINT:blueprint TARGET:target :implementation :description :path :space"
 cli_cmd "deployment show" "One deployment: its blueprint, target, inputs and last plan" --arg "deployment" \
   --example "pim deployment show lgat/next/site" \
-  --detail "deployment:Name status blueprint target implementation description path state:State backend input[name,value]:Inputs reference[name,from]:References"
+  --detail "deployment:Name status blueprint target implementation description path state:State backend input[name,value]:Inputs reference[name,from]:References import[address,id]:Imports"
 
 cli_cmd "deployment apply" "Apply the saved plans; -n plans them
 
@@ -109,6 +109,9 @@ and tofu validate; then tofu plan -out, when the target's credentials
 resolve. Without them: refused, stopped before planning. One referring
 to a deployment with no outputs yet: refused, waiting (no placeholder).
 Nothing is applied. None: every deployment.
+
+A deployment's imports: adopt what exists (an import each, CHANGE update):
+a plan that would replace what it imports is refused.
 
 Without -n: the saved plans applied, as they were planned. Refused: no
 saved plan, a blueprint that moved since, a reference applied again
@@ -267,6 +270,8 @@ cmd_deployment_show() {
   while IFS=$'\t' read -r k v; do [[ -z "$k" ]] || anfs_entry input "$k" "$v" value="$v"; done \
     < <(yq -p json -r 'to_entries[] | .key + "	" + (if (.value | type) == "!!str" then .value else (.value | to_json(0)) end)' <<< "$PIM_D_INPUTS")
   while IFS=$'\t' read -r key dep out; do [[ -z "$key" ]] || anfs_entry reference "$key" "$dep.$out" from="$dep.$out"; done < <(_pim_refs)
+  while IFS=$'\t' read -r k v; do [[ -z "$k" ]] || anfs_entry import "$k" "$v" address="$k" id="$v"; done \
+    < <(yq -p json -r 'to_entries[] | .key + "	" + .value' <<< "$PIM_D_IMPORTS")
   anfs_detail
 }
 
@@ -297,8 +302,14 @@ _pim_lock() {
   anfs_on_exit "anfs_record_unlock '$ANFS_PIM_STATE_HOME/run.lock'"
 }
 
-# Whether a deployment was applied before (its outputs recorded): its row's CHANGE, into REPLY
-_pim_change() { if [[ -f "$ANFS_PIM_STATE_HOME/$1/outputs.json" ]]; then REPLY=update; else REPLY=create; fi; }
+# Whether a deployment was applied before (its outputs recorded), or adopts what exists (its
+# imports:, never applied: what it imports is there): its row's CHANGE, update; else create; into REPLY
+_pim_change() {
+  REPLY=create
+  if [[ -f "$ANFS_PIM_STATE_HOME/$1/outputs.json" ]]; then REPLY=update; return 0; fi
+  if pim_deployment "$1" 2>/dev/null && [[ "$PIM_D_IMPORTS" != "{}" ]]; then REPLY=update; fi
+  return 0
+}
 
 # -n: plan each deployment asked for, dependencies first: a row each (plan: a saved plan; refused:
 # stopped before planning or waiting; failed), the summary, the next; 1 when one was refused

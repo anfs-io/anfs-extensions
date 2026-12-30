@@ -27,7 +27,10 @@
 #                                a reference's deployment has no outputs yet; failed), PIM_DETAIL
 #   pim_apply_ready <address>    whether its saved plan may be applied (the run's plan), nothing changed
 #   pim_apply_one <address>      apply its saved plan: PIM_RESULT (applied, refused, failed), PIM_DETAIL
-#   pim_root_module              the root module, on stdout (pim_plan_one's variables)
+#   pim_root_module              the root module, on stdout (pim_plan_one's variables): its
+#                                imports: an import block each (anfs-cifms)
+#   pim_plan_changes <dir> <log> what the saved plan does: "<import> <add> <change> <destroy>" into
+#                                PIM_CHANGES; 1 when it would replace what it imports (PIM_REPLACED)
 
 # A reference: <deployment>.<output>, <deployment> a name of the same space or an address
 PIM_REF_RE='^(([a-z0-9][a-z0-9_-]*/)*[a-z0-9][a-z0-9_-]*)\.([A-Za-z_][A-Za-z0-9_-]*)$'
@@ -149,6 +152,39 @@ pim_root_module() {
     [[ "$sens" != true ]] || printf '  sensitive = true\n'
     printf '}\n'
   done < <(pim_hcl_outputs)
+  # what exists, adopted (the deployment's imports:): once in the state, tofu takes it as done
+  while IFS=$'\t' read -r k v; do
+    [[ -n "$k" ]] || continue
+    printf '\nimport {\n  to = module.%s.%s\n  id = %s\n}\n' "$_PIM_B_NAME" "$k" "$(_pim_hcl_value "$v")"
+  done < <(yq -p json -r 'to_entries[] | .key + "	" + (.value | to_json(0))' <<< "$PIM_D_IMPORTS")
+}
+
+pim_plan_changes() {
+  local st="$1" log="$2" out e
+  PIM_CHANGES="" PIM_REPLACED=()
+  pim_tofu_words
+  printf '\n$ tofu show -json plan.tfplan  # %s (read in a pipe, never written)\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$log"
+  # the plan's JSON holds the variables' values: read in this pipe alone, never kept
+  out=$( (for e in "${PIM_ENV[@]}"; do export "${e%%=*}=${e#*=}"; done
+          TF_IN_AUTOMATION=1 "${TOFU[@]}" -chdir="$st" show -json -no-color plan.tfplan) 2>> "$log" |
+    yq -p json -oy -r '[.resource_changes // [] | .[] | select(.mode == "managed")] as $r | (
+      (([$r[] | select(.change.importing != null)] | length | tostring) + " " +
+       ([$r[] | select(.change.actions | any_c(. == "create"))] | length | tostring) + " " +
+       ([$r[] | select((.change.actions | join(",")) == "update")] | length | tostring) + " " +
+       ([$r[] | select(.change.actions | any_c(. == "delete"))] | length | tostring)),
+      ($r[] | select(.change.importing != null and (.change.actions | any_c(. == "delete"))) | .address))') || return 2
+  PIM_CHANGES="${out%%$'\n'*}"
+  [[ "$PIM_CHANGES" =~ ^[0-9]+\ [0-9]+\ [0-9]+\ [0-9]+$ ]] || { PIM_CHANGES=""; return 2; }
+  [[ "$out" == *$'\n'* ]] || return 0
+  mapfile -t PIM_REPLACED <<< "${out#*$'\n'}"
+  return 1
+}
+
+# PIM_CHANGES in words, into REPLY
+_pim_changes_words() {
+  local -a n=()
+  read -r -a n <<< "$PIM_CHANGES"
+  REPLY="${n[0]} to import, ${n[1]} to add, ${n[2]} to change, ${n[3]} to destroy"
 }
 
 # A deployment's run log for <action>, into REPLY
@@ -324,10 +360,25 @@ pim_plan_one() {
     PIM_ENV=()
     _pim_status "$st" failed; _pim_fail "tofu plan failed (log: $(anfs_display "$log")): ${PIM_TAIL##*$'\n'}"; return 1
   fi
+  # what it does: a resource it imports is never replaced (a live one destroyed, made again)
+  local rc=0
+  pim_plan_changes "$st" "$log" || rc=$?
   PIM_ENV=()
+  if (( rc == 1 )); then
+    rm -f "$st/plan.tfplan"
+    _pim_status "$st" failed
+    _pim_fail "it would replace ${PIM_REPLACED[*]#module.$_PIM_B_NAME.}, which it imports (a live resource destroyed and made again): no plan saved; its inputs differ from what exists"
+    return 1
+  fi
+  if (( rc != 0 )); then
+    rm -f "$st/plan.tfplan"
+    _pim_status "$st" failed; _pim_fail "tofu show could not read the saved plan (log: $(anfs_display "$log"))"; return 1
+  fi
+  C="$PIM_CHANGES" yq -i '.changes = (strenv(C) | split(" ") | {"import": (.[0] | to_number), "add": (.[1] | to_number), "change": (.[2] | to_number), "destroy": (.[3] | to_number)})' "$st/record.yml"
   _pim_status "$st" planned
   PIM_RESULT=planned
-  PIM_DETAIL="$impl: saved plan"
+  _pim_changes_words
+  PIM_DETAIL="$impl: saved plan ($REPLY)"
 }
 
 # A dependency's sensitive output into PIM_ENV as TF_VAR_<input> (from its outputs.json, 0600)
@@ -424,5 +475,10 @@ pim_apply_one() {
   PIM_ENV=()
   mv "$st/outputs.json.new" "$st/outputs.json"
   _pim_status "$st" applied
-  PIM_RESULT=applied PIM_DETAIL="$(yq -r '.implementation' "$rec"); outputs: $(yq -p json -oy -r 'keys | join(", ")' "$st/outputs.json")"
+  local imported
+  imported=$(yq -r '.changes.import // 0' "$rec")
+  PIM_RESULT=applied
+  PIM_DETAIL="$(yq -r '.implementation' "$rec")"
+  [[ "$imported" == 0 ]] || PIM_DETAIL+="; imported $imported"
+  PIM_DETAIL+="; outputs: $(yq -p json -oy -r 'keys | join(", ")' "$st/outputs.json")"
 }

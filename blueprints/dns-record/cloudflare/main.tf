@@ -41,6 +41,8 @@ variable "proxied" {
   default     = false
 }
 
+# A record that exists is adopted, never made again (a deployment's imports:):
+#   imports: {cloudflare_dns_record.this: <zone id>/<record id>}
 resource "cloudflare_dns_record" "this" {
   zone_id = var.zone_id
   name    = var.name

@@ -19,6 +19,8 @@ variable "account_id" {
   description = "The Cloudflare account the zone is in (the target's inputs give it)"
 }
 
+# A zone that exists is adopted, never made again (a deployment's imports:):
+#   imports: {cloudflare_zone.this: <zone id>}
 resource "cloudflare_zone" "this" {
   account = { id = var.account_id }
   name    = var.zone

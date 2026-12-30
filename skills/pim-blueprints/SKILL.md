@@ -144,6 +144,12 @@ inputs:
   content: site.origin               # the deployment site's output origin
 ```
 
+What exists already (a zone made in a dashboard, today's tailnet policy) is adopted, never
+created: the deployment's `imports:` names each resource of the implementation and its provider id
+(`imports: {cloudflare_zone.this: <zone id>}`; write the ids an implementation's resources take
+in a comment above each). The first plan says `1 to import, 0 to add`; a plan that would replace
+what it imports is refused.
+
 A value that is exactly `<deployment>.<output>` (a deployment of the same space, or
 `<space>/<name>.<output>`) is a reference: pim plans the dependency first and passes its applied
 output. Until it is applied the referring deployment is `waiting` (its root module written and

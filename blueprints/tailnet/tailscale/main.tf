@@ -61,6 +61,13 @@ variable "reset_policy_on_destroy" {
   default     = false
 }
 
+# Today's tailnet, adopted rather than overwritten (a deployment's imports:; the id is Tailscale's
+# provider's word, any for the tailnet-wide ones):
+#   imports:
+#     tailscale_acl.this: acl
+#     tailscale_dns_preferences.this: dns_preferences
+#     tailscale_dns_nameservers.this[0]: dns_nameservers          # when it gives nameservers
+#     'tailscale_device_tags.this["<node id>"]': <node id>       # each device it tags
 resource "tailscale_acl" "this" {
   acl                        = var.policy
   overwrite_existing_content = var.overwrite_existing_policy

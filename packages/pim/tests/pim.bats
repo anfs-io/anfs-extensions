@@ -406,7 +406,7 @@ EOF
   export ANFS_PIM_RESOLVER="$FX/fake-resolver"
   run --separate-stderr "$TOOL" deployment apply -n lgat/next/site lgat/next/www
   [ "$status" -eq 1 ]
-  [[ "${lines[1]}" == "lgat/next/site  create  plan     digitalocean: saved plan" ]]
+  [[ "${lines[1]}" == "lgat/next/site  create  plan     digitalocean: saved plan (0 to import, "*" to add, 0 to change, 0 to destroy)" ]]
   [[ "${lines[2]}" == "lgat/next/www   create  refused  cloudflare: "*"waiting for lgat/next/site.origin"* ]]
   [ -f "$STATE/lgat/next/site/plan.tfplan" ]
   run grep -rl -e 'fake-testlgat' "$STATE" "$T/repo"
@@ -464,7 +464,7 @@ vaulted() {
   [ "$(command -v fnox)" = "$T/bin/fnox" ]
   run --separate-stderr "$TOOL" deployment apply -n lab/test/vaulted
   [ "$status" -eq 0 ]
-  [[ "${lines[1]}" == "lab/test/vaulted  create  plan     terraform: saved plan" ]]
+  [[ "${lines[1]}" == "lab/test/vaulted  create  plan     terraform: saved plan (0 to import, 1 to add, 0 to change, 0 to destroy)" ]]
   # one call for the target's credential and the sensitive input
   [ "$(wc -l < "$T/fnox/calls" | tr -d ' ')" = 1 ]
   local cfg
@@ -510,6 +510,68 @@ vaulted() {
   run "$TOOL" deployment apply -n lab/test/origin
   [ "$status" -eq 0 ]
   [ ! -s "$T/fnox/calls" ]
+}
+
+@test "imports: what exists adopted, never created: an import block each, planned as imports (no add), applied once, then no change" {
+  needs_tofu
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
+  printf 'blueprint: lab/origin\ntarget: lab/here\ninputs: {name: alpha}\nimports:\n  terraform_data.this: "adopted-0123"\n' > "$T/lab-repo/deployments/adopted.yml"
+  run "$TOOL" deployment show lab/test/adopted --json
+  [ "$status" -eq 0 ]
+  [ "$(yq -p json -r '.import[0].address + " " + .import[0].id' <<< "$output")" = "terraform_data.this adopted-0123" ]
+  run --separate-stderr "$TOOL" deployment apply -n lab/test/adopted
+  [ "$status" -eq 0 ]
+  [ "${lines[1]}" = "lab/test/adopted  update  plan     terraform: saved plan (1 to import, 0 to add, 1 to change, 0 to destroy)" ]
+  local st="$STATE/lab/test/adopted"
+  grep -A2 '^import {$' "$st/main.tf" | grep -qx '  to = module.origin.terraform_data.this'
+  grep -A2 '^import {$' "$st/main.tf" | grep -qx '  id = "adopted-0123"'
+  [ "$(yq -r '.changes.import' "$st/record.yml")" = 1 ]
+  [ "$(yq -r '.changes.add' "$st/record.yml")" = 0 ]
+  run "$TOOL" deployment apply -y lab/test/adopted
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lab/test/adopted  update  done     terraform; imported 1; outputs: host"* ]]
+  [ "$(yq -p json -r '.resources[0].instances[0].attributes.id' "$st/terraform.tfstate")" = adopted-0123 ]
+  # planned again, the import still there: a no-op (the resource is in the state)
+  run "$TOOL" deployment apply -n lab/test/adopted
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lab/test/adopted  update  plan     terraform: saved plan (0 to import, 0 to add, 0 to change, 0 to destroy)"* ]]
+}
+
+@test "imports: a plan that would replace what it imports is refused, no plan saved; an address that is none refused" {
+  needs_tofu
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
+  mkdir -p "$T/lab/blueprints/replaced/terraform"
+  printf 'description: "Replaced when imported (a test)"\ncategories: [test]\ninputs:\n  name: {description: "The name", required: true}\noutputs:\n  id: {description: "Its id"}\n' > "$T/lab/blueprints/replaced/blueprint.yml"
+  cat > "$T/lab/blueprints/replaced/terraform/main.tf" <<'TF'
+terraform {
+  required_providers {
+    terraform = { source = "terraform.io/builtin/terraform" }
+  }
+}
+variable "name" { type = string }
+resource "terraform_data" "this" { triggers_replace = var.name }
+output "id" { value = terraform_data.this.id }
+TF
+  printf 'blueprint: lab/replaced\ntarget: lab/here\ninputs: {name: x}\nimports: {terraform_data.this: live-0123}\n' > "$T/lab-repo/deployments/live.yml"
+  run "$TOOL" deployment apply -n lab/test/live
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lab/test/live  update  failed   it would replace terraform_data.this, which it imports (a live resource destroyed and made again): no plan saved"* ]]
+  [ ! -e "$STATE/lab/test/live/plan.tfplan" ]
+  [ "$(yq -r '.status' "$STATE/lab/test/live/record.yml")" = failed ]
+  # an address that is none, an id that is no string; one the implementation lacks: tofu's refusal
+  printf 'blueprint: lab/origin\ntarget: lab/here\ninputs: {name: x}\nimports: {"not an address": x}\n' > "$T/lab-repo/deployments/live.yml"
+  run "$TOOL" deployment apply -n lab/test/live
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"imports: 'not an address' is not a resource's address in its implementation"* ]]
+  printf 'blueprint: lab/origin\ntarget: lab/here\ninputs: {name: x}\nimports: {terraform_data.this: [1]}\n' > "$T/lab-repo/deployments/live.yml"
+  run "$TOOL" deployment apply -n lab/test/live
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"imports: terraform_data.this's id is no string"* ]]
+  printf 'blueprint: lab/origin\ntarget: lab/here\ninputs: {name: x}\nimports: {terraform_data.nope: x}\n' > "$T/lab-repo/deployments/live.yml"
+  run "$TOOL" deployment apply -n lab/test/live
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lab/test/live  update  failed   tofu "*" failed"* ]]
+  [ ! -e "$STATE/lab/test/live/plan.tfplan" ]
 }
 
 # A target lab/stored, its state in s3 at a closed loopback port (nothing leaves the machine), and
