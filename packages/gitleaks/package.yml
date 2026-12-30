@@ -1,10 +1,12 @@
 version: 0.1.0
 author: rjayroach
 title: Gitleaks
-description: "gitleaks, to scan a repository's history for secrets before it goes public"
+description: "gitleaks: secrets caught in each commit's staged changes and a repo's history"
 categories: [pde]
 # its tool is installed by mise (its .config/mise toml): the package that brings mise
 depends: [mise]
+# its pre-commit piece, core's git hook runner's (core AGENTS.md, "Git hooks"): one link
+links: [.local/lib/anfs.d/gitleaks/]
 meta:
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: common
