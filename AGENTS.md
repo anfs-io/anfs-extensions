@@ -10,7 +10,7 @@ harness's or a stack tool's side of anything is an adapter here, behind a contra
 ## Documentation
 
 How anfs works, for consumers (the people who use it), is core's `docs/` (core AGENTS.md,
-"Documentation"); stack's own pieces (cim, the lab, the containers) are reached through its
+"Documentation"); stack's own pieces (the containers, the images) are reached through its
 guides, which link to their READMEs here. How to build or extend anfs (conventions, standards,
 internals) is for developers, in anfs-io/docs. A package's README stays its reference: a change that alters how something works
 updates the README, and core's `docs/` when a guide or page there describes it, or says why not.
@@ -25,7 +25,7 @@ machines/sizes.yml   pmm: the standard machine sizes (small, medium, large, xlar
 images/<name>/       pmm: VM images (app-host, rails-dev, router), a kind of its own
 skills/<name>/       psm
 isos/isos.yml        ISO entries (not a kind: inputs for anfs iso, ventoy cp, pmm media)
-stacks/<name>/       anfs: stack.yml (cim-lab: a lab host)
+stacks/<name>/       anfs: stack.yml (telemetry)
 docs/<category>.md   what each category holds
 ```
 
@@ -43,7 +43,7 @@ A package whose command reads secrets (API keys, tokens) declares the variables 
 
 Scaling up is core's `bus` and `ui` stacks; their resources are all core's.
 
-`stacks/cim-lab` is a lab host's software (anfs-j0v8 G9): `stacks: [anfs/system]`, anfs/pmm, anfs/qemu, anfs/pmm-network, anfs/pmm-installers, anfs/podman, anfs/pcm, anfs/cloud-infrastructure-manager, anfs/fnox and the anfs/pmm-images skill.
+A lab host's stack, `cim-lab`, is rws's (`rws/cim-lab`, with cim and pikvm: rws-io/anfs-extensions). Each organisation publishes its own resources from its own `<GitHub owner>/anfs-extensions` (talc, anfs-xd0jk): this source holds anfs's alone, and nothing here depends on another organisation's.
 
 ## Tools shipped by packages
 
@@ -59,7 +59,7 @@ the log and the exit codes (64 usage, 69 missing) all come from there. A tool wi
 every one (`#NAME=default`, prefixed with the tool's name); a machine's values go in
 `<tool>.local.env` beside it (core's AGENTS.md, "Configuration"), and has the `config` group:
 it sources `config.sh` when core has it and calls `anfs_config_declare` before `cli_standard`
-(`! declare -F anfs_config_declare >/dev/null || anfs_config_declare`). remotefs, ventoy, pikvm,
+(`! declare -F anfs_config_declare >/dev/null || anfs_config_declare`). remotefs, ventoy,
 opm, ovm, vsm and bitwarden do. Core's AGENTS.md has the
 rules ("The Command Line", "Lists and --json", "Messages, Debugging and the Log");
 core's `packages/ppm/home/.local/bin/ppm` is the model (its help, topics, lists and per-item
@@ -75,7 +75,7 @@ and what a pmm machine names in `media:`. The entries and the store have one com
 `prune`, `catalog ls|show|create|rm|pull`, `source ls|path|cd`); `ventoy` calls `lib/anfs/iso.sh`'s
 functions, not its commands. Its keys are in core's table.
 
-On it: `ventoy`, `cim`, `gem-local` (ruby), `opm` (1password), `remotefs`, `pikvm`, `ssh-key`
+On it: `ventoy`, `gem-local` (ruby), `opm` (1password), `remotefs`, `ssh-key`
 (ssh), `git-account` (git: run as `git account`), `ovm` (obsidian), `vsm` (vsm) and `bitwarden` (bitwarden). Not yet:
 `rpi-imager`, `firstmate`.
 
@@ -87,19 +87,9 @@ On it: `ventoy`, `cim`, `gem-local` (ruby), `opm` (1password), `remotefs`, `pikv
 | `ventoy plugin list` | `file` (its path under the disk's `ventoy/`; the record `anfs.json` is left out), `size` |
 | `ventoy plugin apply <dir>` | the plan shape's rows (log.sh's `anfs_change`), a JSON line each: `item` (`ventoy/<file>`), `change` (`create`, `update`, `remove`, `keep`), `status` (`plan` under `-n`, else `done`, `failed`), `detail`, `tool`; then `summary` and `next` |
 | `ventoy disk status [--json]` | one object (lib/anfs/detail.sh; the text `Name:` the disk, `Model:` its name, the state's meaning its note): `disk`, `from` (how it was picked: `found`, `ANFS_VENTOY_DISK`), `size`, `name`, `mounted` (null: not mounted), `ventoy` (the version `disk install` recorded on it, `ventoy/anfs.json`; null: none), `prepared` (its date), `pinned` (the release `pins.yml` pins, or `ANFS_VENTOY_DIR`'s), `state` (`current`, `outdated`, `newer`, `unknown`) |
-| `cim site list` | `site`, `status` (`ok`, `no inventory`, `no name in site.yml`), `current` (`true` for the site a command works on when none is named), `name`, `lan`, `dir` |
-| `cim device list` | `device` (a defined device's name; a discovered one's address), `status` (`discovered`, `defined`, `present`, `prepared`, `enrolled`), `next` (the command that takes it on, in full; `-`: unmanaged, or a host), `role`, `os`, `mac`, `ip`, `target`, `vendor`, `entry` (the network or service entry that put it on the LAN; `--json` only, with `vendor`) |
-| `cim network list`, `cim service list` | `entry`, `status` (`pending`, `ok`, `changed`, `failed`, `invalid`), `next`, `kind`, `applied` (its last passing apply), `detail`, `dir` (its run directory; `--json` only, with `detail`) |
-| `cim host list` | `host`, `status` (`enrolled`, `ok`, `changed`, `failed`, `missing`), `next` (the command, in full), `role`, `os`, `target`, `updated` (its last passing update; ISO 8601, UTC), `mac`, `current`, `storage` (`--json` only, the last three) |
-| `cim setup` | `item` (`uv`, `tofu`, `nmap`, `yq`, `ssh-keygen`, `ssh-agent`, `venv`, `collections`, `plugins`), `status` (`ok`, `missing`, `wrong`, `made`, `updated`, `installed`, `not made`; with `-n`: `would be made`, `would be updated`, `would be installed`), `detail` |
-| `cim site show --json`, `cim site key --json` | one object: `site show`: `site`, `name`, `from` (why it is the site, in words: `--site`, the directory, `ANFS_CIM_SITE`, the only site), `dir`, `conf`, `inventory`, `hosts`, `state`, `data`, `discovered` (null: none yet), `discovered_age`, `key_source` (`env`, `file`, `none`), `key` (the fingerprint), `key_authorized`, `agent`, `playbook` (the line to run one by hand), `outputs` (`network`, `services`: what each applied entry publishes); `site key`: `site`, `source`, `file`, `key`, `authorized`, `keys` (how many the site allows) |
 | `gem-local list` | `gem`, `status` (`ok`, `missing`: the link's repo dir is gone), `dir` |
 | `gem-local source list` | `path`, `status` (`ok`, `missing`) |
 | `remotefs list` | `label`, `remote`, `mountpoint`, `state` (`mounted`, `unmounted`, `stale`) |
-| `pikvm msd list` | `image`, `size` |
-| `pikvm msd reset --json` | the plan shape's rows (`item` `<host>:msd`, `change` `run`), then `{"result":{"host","reset"}}`; refused (`skip` `refused`, exit 1) while an image is connected |
-| `pikvm upgrade -n --json`, `--check` | the plan shape's rows: a package each (`item` the package, `change` `update`, `detail` `<installed> -> <newer>`), then `<host>` `run` (pikvm-update and the reboot); `<host>` `keep` when it is up to date. `-n` reads the package lists as they are, `--check` refreshes them first |
-| `pikvm status --json` | one object: `host`, `hostname`, `model`, `platform`, `kvmd`, `kvmd_state`, `ustreamer`, `updater`, `msd_auth` (`root`, `no root`: `msd setup` adds it, `unsupported`: kvmd too old, `unknown`: `kvmd -m` failed), `uptime`, `temp` (°C), `root` (`ro`, `rw`), `root_used`, `root_free`, `msd_used`, `msd_free` (null: no msd storage mounted), `address` (comma-separated), `addresses` (a list: its items). lib/anfs/detail.sh: the text on stdout, `Name:` the host |
 | `ssh-key list` | `key` (the fingerprint), `status` (`local`, `agent`), `file`, `type`, `comment`, `public` |
 | `git account list` | `account` (`<host>/<user>`), `status` (`key on account`, `no key here`, `key not on account`, `unreachable`), `keys` (how many the account has), `host`, `user` |
 | `ovm list` | `name`, `id`, `status` (`ok`, `unreachable`, `not a vault`), `path` (the entries of `~/vaults`) |

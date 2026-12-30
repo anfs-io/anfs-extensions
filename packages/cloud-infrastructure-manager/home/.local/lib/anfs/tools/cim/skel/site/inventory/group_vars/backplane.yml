@@ -1,2 +1,0 @@
-# The backplane manages itself locally.
-ansible_connection: local

@@ -1,2 +1,0 @@
-# Python run by Ansible (the filter plugins): its bytecode is never shipped
-__pycache__/
