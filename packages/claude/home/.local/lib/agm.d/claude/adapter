@@ -5,6 +5,9 @@
 #   mcp list <dir>             the servers claude has for a space's directory (its .mcp.json)
 #   hooks check|sync           anfs's hooks in ~/.claude/settings.json (wsm.d/claude/settings)
 #   guard check                whether agm's guard is among them (its before-edit hook: agm.d/claude/hook)
+#   auth check                 whether Claude Code is signed in (claude auth status): 0 and a line,
+#                              1 and a line (not signed in), 69 when it cannot tell. Only its
+#                              loggedIn is read, never a credential, an email or an account's name
 #
 # Its interactive, turn, attach and statusline commands ran agm's long-running agents (agm
 # __exec), now retired (anfs-5biq8): a space's coordinator is a session that takes it
@@ -44,10 +47,26 @@ cmd_guard() {
   "$s" guard
 }
 
+# Whether Claude Code is signed in (an account, a subscription or a Console key): claude auth
+# status --json's loggedIn, nothing else of it read or said. Its sign-in is meta.harness.login's
+# words (agm harness login claude)
+cmd_auth() {
+  local out logged
+  [[ "${1:-}" == check ]] || RC=64 die "usage: auth check"
+  command -v claude >/dev/null 2>&1 || { echo "Claude Code is not installed"; return 1; }
+  out=$(claude auth status --json </dev/null 2>/dev/null) || true
+  logged=$(jq -r 'if type == "object" and has("loggedIn") then (.loggedIn | tostring) else "" end' <<< "${out:-null}" 2>/dev/null) || logged=""
+  case "$logged" in
+    true) echo "Claude Code is signed in" ;;
+    false) echo "Claude Code is not signed in to a Claude account"; return 1 ;;
+    *) RC=69 die "claude auth status said nothing of a sign-in" ;;
+  esac
+}
+
 CMD="${1:-}"
-[[ -n "$CMD" ]] || RC=64 die "usage: adapter mcp|hooks|guard ..."
+[[ -n "$CMD" ]] || RC=64 die "usage: adapter mcp|hooks|guard|auth ..."
 shift
 case "$CMD" in
-  mcp | hooks | guard) "cmd_$CMD" "$@" ;;
+  mcp | hooks | guard | auth) "cmd_$CMD" "$@" ;;
   *) RC=69 die "no command $CMD" ;;
 esac

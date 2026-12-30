@@ -63,3 +63,24 @@ setup() {
   [ "$output" = '{"remote_control":["--remote-control","{name}","-n","{name}"],"continue":["--continue"]}' ]
   [ "$(yq -r '.meta.harness.command' "$PKG/package.yml")" = claude ]
 }
+
+@test "auth check: claude auth status's loggedIn alone: signed in 0, signed out 1, nothing said 69; never its email" {
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "$STUBLOG/args"\ncat "$STUBLOG/status"\n' > "$BATS_TEST_TMPDIR/bin/claude"
+  printf '{"loggedIn":true,"authMethod":"claude.ai","email":"someone@example.com","orgName":"Acme"}\n' > "$STUBLOG/status"
+  run "$A" auth check
+  [ "$status" -eq 0 ] && [ "$output" = "Claude Code is signed in" ]
+  [ "$(cat "$STUBLOG/args")" = $'auth\nstatus\n--json' ]
+  printf '{"loggedIn":false,"email":"someone@example.com"}\n' > "$STUBLOG/status"
+  run "$A" auth check
+  [ "$status" -eq 1 ] && [ "$output" = "Claude Code is not signed in to a Claude account" ]
+  printf 'not json\n' > "$STUBLOG/status"
+  run "$A" auth check
+  [ "$status" -eq 69 ]
+  [[ "$output" != *example.com* && "$output" != *Acme* ]]
+  run "$A" auth frob
+  [ "$status" -eq 64 ]
+}
+
+@test "meta.harness.login: its sign-in's words, after its command" {
+  [ "$(yq -o json -I0 '.meta.harness.login' "$PKG/package.yml")" = '["auth","login"]' ]
+}

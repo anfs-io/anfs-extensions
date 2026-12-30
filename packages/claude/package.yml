@@ -1,4 +1,4 @@
-version: 0.11.0
+version: 0.12.0
 author: rjayroach
 description: "Claude Code (mise), its anfs and agm hooks, MCP servers, claude-import"
 categories: [ai]
@@ -49,6 +49,9 @@ meta:
     start:
       remote_control: [--remote-control, "{name}", -n, "{name}"]
       continue: [--continue]
+    # its sign-in, as argv words after its command (agm harness login claude: in a terminal
+    # window, the browser does the rest); the adapter's auth check says whether it is needed
+    login: [auth, login]
 # the coordinator adapter (hook, settings) is wsm's extension: one link, ~/.local/lib/wsm.d/claude
 # (core AGENTS.md, "Linking"); agm's adapter and its lifecycle hook are agm's, ~/.local/lib/agm.d/claude
 links: [.local/lib/wsm.d/claude/, .local/lib/agm.d/claude/, .local/lib/anfs.d/claude/]
