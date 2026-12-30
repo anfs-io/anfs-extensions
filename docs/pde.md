@@ -74,6 +74,11 @@ installed. Aliases, functions, a pager and readline's keys (`~/.inputrc`) are a 
 git, gh and git-filter-repo, a global ignore file, `git account`, and `~/.config/git/config.d/`
 for your settings (a content package's file there, or yours)
 
+### Gitleaks
+
+gitleaks, from mise: a repository's whole history scanned for secrets before it goes public
+(`gitleaks git --redact .`).
+
 ### Mise
 
 mise is part of anfs's base install (install.sh brews it); packages declare the tools they want

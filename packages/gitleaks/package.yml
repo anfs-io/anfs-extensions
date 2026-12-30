@@ -1,0 +1,10 @@
+version: 0.1.0
+author: rjayroach
+title: Gitleaks
+description: "gitleaks, to scan a repository's history for secrets before it goes public"
+categories: [pde]
+# its tool is installed by mise (its .config/mise toml): the package that brings mise
+depends: [mise]
+meta:
+  # its layer (anfs-k61py; ppm validate checks it against what it depends on)
+  layer: common

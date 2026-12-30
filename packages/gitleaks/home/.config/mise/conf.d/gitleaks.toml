@@ -1,0 +1,4 @@
+# gitleaks from mise (anfs/gitleaks): a repository's every commit scanned for secrets before it
+# is pushed anywhere public (talc, anfs-xd0jk: each organisation's anfs-extensions)
+[tools]
+gitleaks = "latest"
