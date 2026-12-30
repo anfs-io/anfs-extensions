@@ -7,6 +7,8 @@ brew: [git, gh, git-filter-repo]
 depends:
   # git account uses ssh-key
   - ssh
+  # every commit scanned for secrets: anfs/gitleaks's pre-commit (bunting, anfs-dximz)
+  - gitleaks
 # git_gh_env (gh's token as the shell's gh gets it), for hooks: ppm's extension, one link (core
 # AGENTS.md, "Linking")
 links: [.local/lib/ppm.d/git/]
