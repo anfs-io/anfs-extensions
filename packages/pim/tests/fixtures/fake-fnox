@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# The tests' fnox, first on PATH in every test: the real one is never run. PIM_TEST_FNOX unset: it
+# refuses. PIM_TEST_FNOX=<dir>: `fnox -c <config> export -f json <key>...` appends its arguments to
+# <dir>/calls and copies the config to <dir>/config.toml, then answers each key whose secret is an
+# op:// reference of a 1password provider with a made-up value. PIM_TEST_FNOX_FAIL: it fails as a
+# provider would. Never a real secret, never a password manager.
+set -u
+[[ -n "${PIM_TEST_FNOX:-}" ]] || { echo "fake fnox: not set up by this test: $*" >&2; exit 97; }
+printf '%s\n' "$*" >> "$PIM_TEST_FNOX/calls"
+[[ "${1:-}" == -c && "${3:-} ${4:-} ${5:-}" == "export -f json" ]] || { echo "fake fnox: $*" >&2; exit 64; }
+cfg="$2"
+shift 5
+cp "$cfg" "$PIM_TEST_FNOX/config.toml"
+[[ -z "${PIM_TEST_FNOX_FAIL:-}" ]] || { echo "[ERROR] 1Password: item not found" >&2; exit 1; }
+out="" sep=""
+for k in "$@"; do
+  line=$(grep "^$k = " "$cfg") || { echo "fake fnox: unknown key $k" >&2; exit 1; }
+  re='provider = "(pim_[a-z0-9]+)", value = "op://([^"]+)"'
+  [[ "$line" =~ $re ]] || { echo "fake fnox: $k is not an op:// reference" >&2; exit 1; }
+  v="fake-op-${BASH_REMATCH[2]//[^a-z]/}"
+  grep -qx "\[providers.${BASH_REMATCH[1]}\]" "$cfg" && grep -qx 'type = "1password"' "$cfg" ||
+    { echo "fake fnox: no 1password provider for $k" >&2; exit 1; }
+  out+="$sep\"$k\":\"$v\""
+  sep=","
+done
+printf '{"secrets":{%s}}\n' "$out"

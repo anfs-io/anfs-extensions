@@ -34,10 +34,13 @@ Writing a blueprint: the `pim-blueprints` skill (anfs/extensions' skills/).
 | OpenTofu | `mise x opentofu@1.13.9` (`lib/anfs/tools/pim/tofu.sh`'s pin, cim's) |
 | Settings | `~/.config/anfs/tools/pim/pim.env`: `ANFS_PIM_RESOLVER` |
 
-**Credentials** are the target's: references, resolved by `ANFS_PIM_RESOLVER` (a command given one
-reference, printing its value) for the one tofu process, exported in its subshell alone and
-masked in its log. Empty, the default, is fnox's, which cannot resolve one reference for one
-process yet: `pim deployment apply -n` then writes and validates, and says it stopped before planning.
+**Credentials** are the target's (and its state's): references, resolved for the one tofu
+process, exported in its subshell alone and masked in its log. By default fnox resolves them,
+every reference of one run in one call (`fnox -c <config> export -f json`: one Touch ID), from a
+private config of references only, removed after; a reference's scheme names its secrets manager
+(`op://` is fnox's 1Password provider). `ANFS_PIM_RESOLVER` names another command (given one
+reference, printing its value). A reference that does not resolve, or no fnox: `pim deployment
+apply -n` writes and validates, and says it stopped before planning, and why.
 
 **State** is local unless the target says where (its `state:`): `backend: s3` (OpenTofu's s3
 backend, R2 too), `config:` its arguments (never a secret; `key` is pim's, one per deployment),
@@ -56,5 +59,5 @@ skill: `pim-blueprints`.
 ## Tests
 
 `ANFS_TEST_LIB=<kernel checkout>/distro/lib/anfs timeout 900 bats tests/pim.bats </dev/null`:
-a temp HOME, a fake wsm and a fake resolver; OpenTofu for real (the registry for init), and each
+a temp HOME, a fake wsm, a fake resolver and a fake fnox (first on PATH: the real one is never run); OpenTofu for real (the registry for init), and each
 implementation's `tests/` suite (`tofu test` on a mock provider: the `pim-blueprints` skill).

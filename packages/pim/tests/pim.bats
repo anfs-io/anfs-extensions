@@ -77,6 +77,8 @@ EOF
   cp -R "$FX/lab-repo" "$T/lab-repo"
   export PIM_TEST_REPOS="lgat/next=$T/repo lab/test=$T/lab-repo"
   cp "$FX/fake-wsm" "$T/bin/wsm"
+  # fnox, pim's default resolver: a fake that refuses until a test sets it up (PIM_TEST_FNOX)
+  cp "$FX/fake-fnox" "$T/bin/fnox"
   export PATH="$T/bin:$PATH"
   STATE="$XDG_STATE_HOME/anfs/tools/pim"
 }
@@ -445,6 +447,69 @@ EOF
   run "$TOOL" deployment apply -n a
   [ "$status" -eq 1 ]
   [[ "$output" == *"a cycle of references through lab/test/a"* ]]
+}
+
+# A target lab/vault whose credential is an op:// reference, and a deployment lab/test/vaulted on
+# it whose sensitive input is one too; fnox (the fake) set up to answer them
+vaulted() {
+  mkdir -p "$T/lab/targets/vault" "$T/fnox"
+  printf 'provider: terraform\ncredentials:\n  LAB_TOKEN: "op://lab/vault/token"\n' > "$T/lab/targets/vault/target.yml"
+  printf 'blueprint: lab/origin\ntarget: lab/vault\ninputs: {name: v, secret: "op://lab/vault/secret"}\n' > "$T/lab-repo/deployments/vaulted.yml"
+  export PIM_TEST_FNOX="$T/fnox"
+}
+
+@test "credentials by fnox (the default): one call a run, a config of references only, removed after; no value in a file" {
+  needs_tofu
+  vaulted
+  [ "$(command -v fnox)" = "$T/bin/fnox" ]
+  run --separate-stderr "$TOOL" deployment apply -n lab/test/vaulted
+  [ "$status" -eq 0 ]
+  [[ "${lines[1]}" == "lab/test/vaulted  create  plan     terraform: saved plan" ]]
+  # one call for the target's credential and the sensitive input
+  [ "$(wc -l < "$T/fnox/calls" | tr -d ' ')" = 1 ]
+  local cfg
+  read -r _ cfg _ < "$T/fnox/calls"
+  [ "$(cut -d' ' -f3- "$T/fnox/calls")" = "export -f json PIM_0 PIM_1" ]
+  # the config: the references and their manager, never a value; gone once the run is done
+  grep -qx '\[providers.pim_1password\]' "$T/fnox/config.toml"
+  grep -qx 'type = "1password"' "$T/fnox/config.toml"
+  grep -q 'value = "op://lab/vault/token"' "$T/fnox/config.toml"
+  grep -q 'value = "op://lab/vault/secret"' "$T/fnox/config.toml"
+  ! grep -q fake-op "$T/fnox/config.toml"
+  [ ! -e "$cfg" ] && [ ! -e "${cfg%/*}" ]
+  # applied: fnox once more; the values in no file but the state and the saved plan (anfs-2ee4)
+  run "$TOOL" deployment apply -y lab/test/vaulted
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"lab/test/vaulted  create  done     terraform; outputs: host"* ]]
+  [ "$(wc -l < "$T/fnox/calls" | tr -d ' ')" = 2 ]
+  run grep -rl -e 'fake-op' "$STATE" "$T/lab-repo" "$T/lab"
+  [[ -z "$(printf '%s\n' "$output" | grep -v -e '/terraform.tfstate' || true)" ]]
+}
+
+@test "credentials by fnox: its failure, a reference no manager takes, one not plain text: stopped before planning, why said" {
+  needs_tofu
+  vaulted
+  PIM_TEST_FNOX_FAIL=1 run "$TOOL" deployment apply -n lab/test/vaulted
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lab/test/vaulted  create  refused  terraform: "*"stopped before planning: LAB_TOKEN TF_VAR_secret did not resolve (fnox did not resolve them: [ERROR] 1Password: item not found)"* ]]
+  [ ! -e "$STATE/lab/test/vaulted/plan.tfplan" ]
+  # a scheme no manager takes: fnox is not called
+  : > "$T/fnox/calls"
+  yq -i '.inputs.secret = "test://lab/secret"' "$T/lab-repo/deployments/vaulted.yml"
+  run "$TOOL" deployment apply -n lab/test/vaulted
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no secrets manager takes the reference of TF_VAR_secret (fnox: op=1password; or ANFS_PIM_RESOLVER)"* ]]
+  [ ! -s "$T/fnox/calls" ]
+  yq -i '.inputs.secret = "op://lab/va\"ult"' "$T/lab-repo/deployments/vaulted.yml"
+  run "$TOOL" deployment apply -n lab/test/vaulted
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no secrets manager takes the reference of TF_VAR_secret"* ]]
+  [ ! -s "$T/fnox/calls" ]
+  # ANFS_PIM_RESOLVER over fnox: the other command, fnox never called
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
+  run "$TOOL" deployment apply -n lab/test/origin
+  [ "$status" -eq 0 ]
+  [ ! -s "$T/fnox/calls" ]
 }
 
 # A target lab/stored, its state in s3 at a closed loopback port (nothing leaves the machine), and
