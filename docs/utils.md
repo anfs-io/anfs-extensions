@@ -21,7 +21,6 @@ tailnet-specific config over anything here without forking it.
 |---|---|---|
 | [rpi-imager](../packages/rpi-imager) | macOS | Writes a Raspberry Pi card from a declarative cloud-init profile — raw `user-data` and `network-config` plus a small `rpi-image.yml`, with secrets resolved from the environment. |
 | [ventoy](../packages/ventoy/README.md) | Linux (writer), macOS (copy) | Ventoy multiboot USB manager, with a wrapper that puts ISOs from the shared store on a stick or a disk image, and keeps its Ventoy at the release it pins. |
-| [remotefs](../packages/remotefs/README.md) | macOS, Linux | Named mounts of remote directories over ssh (sshfs; FUSE-T on macOS, no kernel extension), at `~/mnt/<label>`. |
 | [nfs](../packages/nfs) | macOS, Linux | Serves NFS exports on Linux (`nfs-kernel-server`) and mounts them on macOS through its built-in autofs. Driven by config in `~/.config/nfs/`. |
 | [network-tools](../packages/network-tools) | macOS, Linux | `iperf3`, `nmap`, `bandwhich`, and a `netperf` helper for comparing a tailnet path against the underlying LAN. |
 | [mosh](../packages/mosh) | macOS, Linux | Mosh, for shells that survive a roaming or flaky connection. |

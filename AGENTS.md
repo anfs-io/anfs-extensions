@@ -59,14 +59,14 @@ the log and the exit codes (64 usage, 69 missing) all come from there. A tool wi
 every one (`#NAME=default`, prefixed with the tool's name); a machine's values go in
 `<tool>.local.env` beside it (core's AGENTS.md, "Configuration"), and has the `config` group:
 it sources `config.sh` when core has it and calls `anfs_config_declare` before `cli_standard`
-(`! declare -F anfs_config_declare >/dev/null || anfs_config_declare`). remotefs, ventoy,
+(`! declare -F anfs_config_declare >/dev/null || anfs_config_declare`). ventoy,
 opm, ovm, vsm and bitwarden do. Core's AGENTS.md has the
 rules ("The Command Line", "Lists and --json", "Messages, Debugging and the Log");
 core's `packages/ppm/home/.local/bin/ppm` is the model (its help, topics, lists and per-item
 output: units/cli/03), and each tool has `tests/*.bats`
 (`bats packages/<name>/tests </dev/null`). A tool's `cd` is core's pattern too: `cli_cmd "<noun> cd"` beside its path,
 nothing else; core's shell init gives the tool its function (core's AGENTS.md, "Shell Integration";
-`ovm cd`, `pim cd`, `gem-local cd`; remotefs's own function mounts first, then calls core's).
+`ovm cd`, `pim cd`, `gem-local cd`).
 
 `isos/isos.yml` holds this source's ISO entries (core's `lib/anfs/iso.sh`; most entries are products that find their releases, `iso catalog pull`): what `iso pull <id>`
 downloads into the shared store (`~/.cache/anfs/isos`), what `ventoy cp store:<id> disk:` puts on a Ventoy disk
@@ -75,7 +75,7 @@ and what a pmm machine names in `media:`. The entries and the store have one com
 `prune`, `catalog ls|show|create|rm|pull`, `source ls|path|cd`); `ventoy` calls `lib/anfs/iso.sh`'s
 functions, not its commands. Its keys are in core's table.
 
-On it: `ventoy`, `gem-local` (ruby), `opm` (1password), `remotefs`, `ssh-key`
+On it: `ventoy`, `gem-local` (ruby), `opm` (1password), `ssh-key`
 (ssh), `git-account` (git: run as `git account`), `ovm` (obsidian), `vsm` (vsm) and `bitwarden` (bitwarden). Not yet:
 `rpi-imager`, `firstmate`.
 
@@ -89,7 +89,6 @@ On it: `ventoy`, `gem-local` (ruby), `opm` (1password), `remotefs`, `ssh-key`
 | `ventoy disk status [--json]` | one object (lib/anfs/detail.sh; the text `Name:` the disk, `Model:` its name, the state's meaning its note): `disk`, `from` (how it was picked: `found`, `ANFS_VENTOY_DISK`), `size`, `name`, `mounted` (null: not mounted), `ventoy` (the version `disk install` recorded on it, `ventoy/anfs.json`; null: none), `prepared` (its date), `pinned` (the release `pins.yml` pins, or `ANFS_VENTOY_DIR`'s), `state` (`current`, `outdated`, `newer`, `unknown`) |
 | `gem-local list` | `gem`, `status` (`ok`, `missing`: the link's repo dir is gone), `dir` |
 | `gem-local source list` | `path`, `status` (`ok`, `missing`) |
-| `remotefs list` | `label`, `remote`, `mountpoint`, `state` (`mounted`, `unmounted`, `stale`) |
 | `ssh-key list` | `key` (the fingerprint), `status` (`local`, `agent`), `file`, `type`, `comment`, `public` |
 | `git account list` | `account` (`<host>/<user>`), `status` (`key on account`, `no key here`, `key not on account`, `unreachable`), `keys` (how many the account has), `host`, `user` |
 | `ovm list` | `name`, `id`, `status` (`ok`, `unreachable`, `not a vault`), `path` (the entries of `~/vaults`) |

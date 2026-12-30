@@ -18,7 +18,7 @@ and its plugin manager and gives it a drop-in folder its main file loads, with t
 defaults and no one's opinions. What makes it yours (a prefix, a theme, plugins, keys, aliases) is
 a content package: one of your own source's, layer `person`, which depends on the framework and
 writes only into its folders, so removing it gives the program back stock. anfs's reference config,
-the packages `anfs/reference-<program>` ([the reference](reference.md)), is one to start from.
+rjayroach's packages over the frameworks, of their names (`rjayroach/zsh` over `anfs/zsh`: [rjayroach/anfs-extensions](https://github.com/rjayroach/anfs-extensions/blob/main/docs/reference.md)), are one to start from.
 
 | Framework | Drop-in folder |
 | --- | --- |
@@ -109,7 +109,7 @@ Removing it leaves the plain shell.
   extend ssh by adding handlers with `anfs_hook_add` (1password forwards its token, ghostty themes the terminal),
   rather than each defining a competing wrapper or a separate command you have to remember to
   type. See `packages/ssh/README.md`.
-- Mounting directories on remote hosts over ssh is its own package: `remotefs` (utils)
+- Mounting directories on remote hosts over ssh is its own package: `rjayroach/remotefs` (rjayroach's)
 -  to pull a keys file to `$HOME/.ssh/authorizied_keys`:
 ```bash
 _PPM_SSH_AUTHORIZED_KEYS_URL=https://github.com/[USERNAME].keys ppm install ssh
