@@ -22,6 +22,7 @@ cask:
 # A vsm backend: vsm's onboarding offers the packages that declare one (ppm list --meta
 # vsm.backend), from the sources, installed or not
 meta:
+  no_skill: "vsm's plugin for 1Password; the vsm skill names it"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: fleet-extensions
   vsm:

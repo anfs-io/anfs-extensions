@@ -6,6 +6,7 @@ categories: [ai]
 # adapter (~/.local/lib/agm.d/claude) is agm's, so agm too (anfs-k61py: an anfs extension names its tool)
 depends: [mise, agm]
 meta:
+  no_skill: "a one-off import the person runs; its --help is enough"
   # claude-import's imports (anfs-4ekph): a project's sessions and memory brought from another machine (macOS or Linux),
   # each one's plan, rehearsal and undo record in ~/.local/state/anfs/tools/claude-import/imports/<name>/
   kinds:

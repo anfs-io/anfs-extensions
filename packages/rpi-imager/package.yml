@@ -19,5 +19,6 @@ system:
 # ~/.local/lib/anfs/tools/rpi-imager is one link: a library added upstream is there after a pull
 links: [.local/lib/anfs/tools/rpi-imager/, .local/lib/anfs.d/rpi-imager/]
 meta:
+  no_skill: "cards written by hand at the host; its --help is enough"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: common

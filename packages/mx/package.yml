@@ -6,6 +6,7 @@ categories: [pde]
 # tools; calls.sh: a package calls what it declares), ppm for the harness's declaration
 depends: [tmux, agm, wsm]
 meta:
+  no_skill: "the person's tmux view; its --help is enough"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on): it calls agm
   layer: agents-extensions
   # tmux's sessions and windows: mx keeps nothing of its own (the windows carry @mx_ options)

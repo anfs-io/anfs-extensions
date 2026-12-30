@@ -40,6 +40,7 @@ onboard:
           flag: In an ssh session, an agent key (or all) to add to this machine's authorized_keys
           collect: false
 meta:
+  no_skill: "the person's keys; its --help is enough"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   # common (anfs-k61py): ssh-key, config.d and the ssh hooks are for anyone (1password, cim, pikvm
   # depend on it); ssh itself is the system's client. A person's keys and hosts layer over it

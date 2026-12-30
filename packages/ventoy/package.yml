@@ -7,6 +7,7 @@ depends: [iso]
 # ~/.local/lib/anfs/tools/ventoy is one link: pins.yml, the Ventoy release the disk commands fetch
 links: [.local/lib/anfs/tools/ventoy/, .local/lib/anfs.d/ventoy/]
 meta:
+  no_skill: "sticks written by hand at the host; its --help is enough"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: common
   # the state its commands name (anfs-gptfs Q8: every noun a kind): the USB disks it finds, the

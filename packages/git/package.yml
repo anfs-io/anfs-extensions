@@ -14,6 +14,7 @@ depends:
 links: [.local/lib/ppm.d/git/]
 # gh reads GH_TOKEN; anfs/fnox wraps it (its README, "Giving a tool its secret")
 meta:
+  no_skill: "the person's identities; its --help is enough"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   # common (anfs-k61py): git, gh, git-account and the setup steps are for anyone. A framework
   # package (anfs-k0ski): a person's settings, aliases and editor plugins are a content package's,

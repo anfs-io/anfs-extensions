@@ -13,6 +13,7 @@ categories: [ai]
 depends: [agm]
 brew: [ruby]
 meta:
+  no_skill: "a harness: the agm skill says how a session runs in one"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: agents-extensions
   # its launcher is a harness's program, not an anfs tool (anfs tool validate passes it over)

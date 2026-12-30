@@ -8,6 +8,7 @@ system:
   debian: [perl]
   fedora: [perl-Digest-SHA]
 meta:
+  no_skill: "a harness: the agm skill says how a session runs in one"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: agents-extensions
   # The services' PATH (core's anfs_service_path; anfs-k61py): mise installs it, so anfsd and the

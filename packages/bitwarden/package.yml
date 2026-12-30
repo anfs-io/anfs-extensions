@@ -18,6 +18,7 @@ links:
   - .local/lib/anfs.d/bitwarden/
 # A vsm backend: vsm's onboarding offers the packages that declare one (ppm list --meta vsm.backend)
 meta:
+  no_skill: "vsm's plugin for Bitwarden; the vsm skill names it"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: fleet-extensions
   # the state its commands name (anfs-gptfs Q8: every noun a kind): the API key it keeps in this

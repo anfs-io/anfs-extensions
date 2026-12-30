@@ -10,6 +10,7 @@ depends:
 # ovm init copies from
 links: [.local/lib/anfs/tools/ovm/, .local/lib/anfs.d/obsidian/]
 meta:
+  no_skill: "the person's notes vaults; its --help is enough"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: agents-extensions
   # what ovm keeps: the machine's working data, none from a source (the kinds register, anfs-gptfs

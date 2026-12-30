@@ -36,6 +36,7 @@ system:
     - libcurl-devel
     - libffi-devel
 meta:
+  no_skill: "one-command helpers; their --help is enough"
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: common
   # core's `anfs migrate` (anfs-384f5): gem-local's repos and links follow the directories the
