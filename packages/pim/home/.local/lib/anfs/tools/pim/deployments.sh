@@ -24,6 +24,10 @@
 #       with PIM_ERR
 #   pim_status <state dir>       the deployment's status from its record, into REPLY: planned,
 #       validated, applied, failed; empty: never planned
+#   pim_deployment_dir [<spec>]  a deployment's directory (its file's: deployments/ in its
+#       repository) into REPLY; none: the active space's deployments/ (scope.sh's
+#       anfs_active_space), else where a new one goes (`wsm repo find deployments --write`); 1
+#       with PIM_ERR
 
 PIM_D_KEYS="blueprint target implementation description inputs imports"
 # An import's address: a resource of the implementation, in a module of its own or not, one
@@ -131,4 +135,50 @@ pim_status() {
   REPLY=""
   [[ -f "$1/record.yml" ]] || return 0
   REPLY=$(yq -r '.status // ""' "$1/record.yml" 2>/dev/null) || REPLY=""
+}
+
+pim_deployment_dir() {
+  local addr space f out rc=0
+  local -a dirs=()
+  PIM_ERR="" REPLY=""
+  if [[ $# -gt 0 ]]; then
+    pim_deployment_spec "$1" || return 1
+    out="$REPLY"
+    while IFS=$'\t' read -r addr space f; do
+      [[ "$addr" != "$out" ]] || { REPLY="${f%/*}"; return 0; }
+    done <<< "$_PIM_DEPLOYMENTS"
+    PIM_ERR="deployment '$1' not found"
+    return 1
+  fi
+  # none: the active space's (its deployments' directories), else where a write goes
+  declare -F anfs_active_space >/dev/null || source "$_ANFS_LIB_DIR/scope.sh"
+  anfs_active_space --quiet || rc=$?
+  (( rc != 2 )) || { PIM_ERR="$_ANFS_ACTIVE_WHY"; return 1; }
+  if [[ -n "$_ANFS_ACTIVE_SPACE" ]]; then
+    pim_deployments_load
+    while IFS=$'\t' read -r addr space f; do
+      [[ -n "$addr" && "$space" == "$_ANFS_ACTIVE_SPACE" ]] || continue
+      [[ " ${dirs[*]} " == *" ${f%/*} "* ]] || dirs+=("${f%/*}")
+    done <<< "$_PIM_DEPLOYMENTS"
+    if [[ ${#dirs[@]} -gt 1 ]]; then
+      PIM_ERR="$_ANFS_ACTIVE_SPACE's deployments are in more than one repository: $(_pim_join ", " "${dirs[@]}") (name one: pim deployment list)"
+      return 1
+    fi
+    [[ ${#dirs[@]} -eq 0 ]] || { REPLY="${dirs[0]}"; return 0; }
+  fi
+  if command -v wsm >/dev/null 2>&1; then
+    out=$(wsm repo find deployments --write --json ${_ANFS_ACTIVE_SPACE:+--space "$_ANFS_ACTIVE_SPACE"} 2>/dev/null) || out=""
+    f=$(yq -p json -r '.[0].dir // ""' <<< "${out:-[]}" 2>/dev/null) || f=""
+    if [[ -n "$f" ]]; then
+      REPLY="$f/deployments"
+      [[ -d "$REPLY" ]] || REPLY="$f"
+      return 0
+    fi
+  fi
+  if [[ -n "$_ANFS_ACTIVE_SPACE" ]]; then
+    PIM_ERR="$_ANFS_ACTIVE_SPACE has no deployments, and no repository a new one goes to (wsm repo find deployments --write): name a deployment"
+  else
+    PIM_ERR="the current directory is in no space: name a deployment"
+  fi
+  return 1
 }

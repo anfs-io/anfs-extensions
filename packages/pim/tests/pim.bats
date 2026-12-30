@@ -369,6 +369,60 @@ TF
   [[ "$output" != *"test://"* ]]
 }
 
+@test "deployment path and cd: a deployment's directory by address or name; none: the active space's, else where a new one goes" {
+  run "$TOOL" deployment path lgat/next/www
+  [ "$status" -eq 0 ]
+  [ "$output" = "$T/repo/deployments" ]
+  run "$TOOL" deployment path origin
+  [ "$output" = "$T/lab-repo/deployments" ]
+  run "$TOOL" deployment path nope
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"deployment 'nope' not found"* ]]
+  run "$TOOL" __complete deployment cd ''
+  [[ $'\n'"$output"$'\n' == *$'\n'lgat/next/www$'\n'* ]]
+  # none: the active space's deployments (the directory's space), else wsm's write repository
+  local spaces="$XDG_DATA_HOME/anfs/organizations/lgat/spaces"
+  mkdir -p "$spaces/next/sub" "$spaces/empty" "$T/empty-repo/deployments"
+  printf 'name: next\n' > "$spaces/next/space.yml"
+  printf 'name: empty\n' > "$spaces/empty/space.yml"
+  cd "$spaces/next/sub"
+  run "$TOOL" deployment path
+  [ "$status" -eq 0 ]
+  [ "$output" = "$T/repo/deployments" ]
+  cd "$spaces/empty"
+  run "$TOOL" deployment path
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lgat/empty has no deployments"* ]]
+  PIM_TEST_WRITE="lgat/next=$T/repo lgat/empty=$T/empty-repo" run "$TOOL" deployment path
+  [ "$status" -eq 0 ]
+  [ "$output" = "$T/empty-repo/deployments" ]
+  cd "$T"
+  run "$TOOL" deployment path
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"in no space: name a deployment"* ]]
+  # a space whose deployments are in two of its repositories: named, never chosen
+  mkdir -p "$T/repo2/deployments" && printf 'blueprint: anfs/dns-record\ntarget: lgat/cloudflare\n' > "$T/repo2/deployments/mail.yml"
+  cd "$spaces/next"
+  PIM_TEST_REPOS="$PIM_TEST_REPOS lgat/next=$T/repo2" run "$TOOL" deployment path
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lgat/next's deployments are in more than one repository"* ]]
+  # the cd: core's shell function, through pim deployment path
+  local sh="$ANFS_LIB/../../../packages/core/home/.config/sh/10-lib/anfs.sh"
+  [[ -f "$sh" ]] || sh="$(dirname "$ANFS_LIB")/../../packages/core/home/.config/sh/10-lib/anfs.sh"
+  [[ -f "$sh" ]] || skip "anfs/core's shell library is not beside $ANFS_LIB"
+  run "$TOOL" deployment cd www
+  [ "$status" -eq 69 ]
+  [[ "$output" == *'cd "$(pim deployment path www)"'* ]]
+  run bash -c "PATH='$PKG/home/.local/bin':\$PATH ANFS_PACKAGE_ROOT='$PKG/home' ANFS_CLI_SHELL=bash _ANFS_SHELL_LIB='$ANFS_LIB' XDG_CACHE_HOME='$BATS_TEST_TMPDIR/cache'
+    . '${sh%/*}/anfs-shell.sh'; . '$sh'; . '$PKG/home/.config/sh/20-tools/pim.sh'
+    pim deployment cd lgat/next/www && pwd -P; cd '$spaces/next/sub' && pim deployment cd && pwd -P; pim deployment cd nope 2>/dev/null || echo refused-\$?; pwd -P"
+  [ "$status" -eq 0 ]
+  [ "${lines[0]}" = "$T/repo/deployments" ]
+  [ "${lines[1]}" = "$T/repo/deployments" ]
+  [ "${lines[2]}" = refused-1 ]
+  [ "${lines[3]}" = "$T/repo/deployments" ]
+}
+
 @test "deployment list and show: found through the spaces' repositories, addressed <space>/<name>" {
   run "$TOOL" deployment list
   [ "$status" -eq 0 ]

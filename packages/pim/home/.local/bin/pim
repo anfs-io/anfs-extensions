@@ -100,6 +100,15 @@ kept: destroyed but for what holds data (pim deployment destroy)." \
 cli_cmd "deployment show" "One deployment: its blueprint, target, inputs and last plan" --arg "deployment" \
   --example "pim deployment show lgat/next/site" \
   --detail "deployment:Name status blueprint target implementation description path state:State backend input[name,value]:Inputs reference[name,from]:References import[address,id]:Imports"
+cli_cmd "deployment path" "Print a deployment's directory; none: the space's deployments
+
+DEPLOYMENT: its address (<space>/<name>) or its name. None: the active
+space's deployments/ (its repository's), else where a new one goes (wsm
+repo find deployments --write); --space names another." --arg "[deployment]" --result text \
+  --space --example "pim deployment path roteoh/technical/workspace" \
+  --example "pim deployment path --space roteoh/technical"
+cli_cmd "deployment cd" "Go to a deployment's directory; none: the space's deployments" --arg "[deployment]" \
+  --space --example "pim deployment cd roteoh/technical/workspace" --example "pim deployment cd"
 
 cli_cmd "deployment apply" "Apply the saved plans; -n plans them
 
@@ -298,6 +307,11 @@ cmd_deployment_show() {
   while IFS=$'\t' read -r k v; do [[ -z "$k" ]] || anfs_entry import "$k" "$v" address="$k" id="$v"; done \
     < <(yq -p json -r 'to_entries[] | .key + "	" + .value' <<< "$PIM_D_IMPORTS")
   anfs_detail
+}
+
+cmd_deployment_path() {
+  pim_deployment_dir "$@" || anfs_die_next "pim deployment list" "$PIM_ERR"
+  printf '%s\n' "$REPLY"
 }
 
 # --- plan and apply --------------------------------------------------------------------------------
