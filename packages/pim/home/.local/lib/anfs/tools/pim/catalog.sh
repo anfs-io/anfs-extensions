@@ -92,13 +92,25 @@ pim_categories() {
 #                                   variable (Cloudflare's account_id); a deployment's own win
 #   credentials: {<NAME>: <ref>}    the environment the provider reads, each a vault reference
 #                                   (safe in git), resolved for the one tofu process
+#   state:                          where its deployments' state lives (none: local, in each
+#                                   deployment's run folder)
+#     backend: s3                   OpenTofu's s3 backend (R2 too): the only remote one pim writes
+#     config: {<argument>: <value>} the backend's arguments (never a secret; key is pim's: one per
+#                                   deployment, <org>/<space path>/<name>/terraform.tfstate)
+#     credentials: {<NAME>: <ref>}  the environment the backend reads (AWS_ACCESS_KEY_ID...), as
+#                                   the provider's: references, resolved with them
 #
 #   pim_target <spec>   into PIM_T_ID, PIM_T_DIR, PIM_T_FILE, PIM_T_SRC, PIM_T_PROVIDER, PIM_T_ACCOUNT,
 #                       PIM_T_DESC, PIM_T_CONFIG and PIM_T_INPUTS (JSON), PIM_T_CREDS (names, array)
-#                       and PIM_T_REFS (assoc: name -> reference); 1 with PIM_ERR
+#                       and PIM_T_REFS (assoc: name -> reference); the state's: PIM_T_BACKEND
+#                       (s3, or empty: local), PIM_T_STATE_CONFIG (JSON), PIM_T_STATE_CREDS (names)
+#                       and PIM_T_STATE_REFS; 1 with PIM_ERR
 #   pim_target_file <file>   the same, from a file (the rows of a list)
 
-PIM_T_KEYS="description provider account config inputs credentials"
+PIM_T_KEYS="description provider account config inputs credentials state"
+PIM_T_STATE_KEYS="backend config credentials"
+# the backends pim writes (local is none: the default)
+PIM_BACKENDS="s3"
 
 pim_target() {
   pim_find targets "$1" || return 1
@@ -109,7 +121,8 @@ pim_target() {
 pim_target_file() {
   local f="$1" out extra name ref
   PIM_T_FILE="$f" PIM_T_PROVIDER="" PIM_T_ACCOUNT="" PIM_T_DESC="" PIM_T_CONFIG="{}" PIM_T_INPUTS="{}" PIM_T_CREDS=() PIM_ERR=""
-  declare -gA PIM_T_REFS=()
+  PIM_T_BACKEND="" PIM_T_STATE_CONFIG="{}" PIM_T_STATE_CREDS=()
+  declare -gA PIM_T_REFS=() PIM_T_STATE_REFS=()
   out=$(yq -o json -I0 '.' "$f" 2>&1) || { PIM_ERR="$(anfs_display "$f"): ${out%%$'\n'*}"; return 1; }
   [[ "$out" == "{"* ]] || { PIM_ERR="$(anfs_display "$f"): not a map"; return 1; }
   extra=$(K="$PIM_T_KEYS" yq -p json -r 'keys - (strenv(K) | split(" ")) | join(", ")' <<< "$out")
@@ -126,4 +139,29 @@ pim_target_file() {
   done < <(yq -p json -r '.credentials // {} | to_entries[] | .key + "	" + (.value | tostring)' <<< "$out")
   [[ -n "$PIM_T_PROVIDER" ]] || { PIM_ERR="$(anfs_display "$f"): no provider"; return 1; }
   [[ "$PIM_T_CONFIG" == "{"* && "$PIM_T_INPUTS" == "{"* ]] || { PIM_ERR="$(anfs_display "$f"): config and inputs are maps"; return 1; }
+  _pim_target_state "$f" "$(yq -p json -o json -I0 '.state // {}' <<< "$out")"
+}
+
+# The target's state: (pim_target_file's part): PIM_T_BACKEND, PIM_T_STATE_*; 1 with PIM_ERR
+_pim_target_state() {
+  local f="$1" st="$2" extra name ref
+  [[ "$st" == "{"* ]] || { PIM_ERR="$(anfs_display "$f"): state is a map (backend, config, credentials)"; return 1; }
+  [[ "$st" != "{}" ]] || return 0
+  extra=$(K="$PIM_T_STATE_KEYS" yq -p json -r 'keys - (strenv(K) | split(" ")) | join(", ")' <<< "$st")
+  [[ -z "$extra" ]] || { PIM_ERR="$(anfs_display "$f"): not a key of state pim reads: $extra"; return 1; }
+  PIM_T_BACKEND=$(yq -p json -r '.backend // ""' <<< "$st")
+  [[ "$PIM_T_BACKEND" != local ]] || PIM_T_BACKEND=""
+  [[ -z "$PIM_T_BACKEND" || " $PIM_BACKENDS " == *" $PIM_T_BACKEND "* ]] ||
+    { PIM_ERR="$(anfs_display "$f"): state's backend '$PIM_T_BACKEND' is not one pim writes (local, $PIM_BACKENDS)"; return 1; }
+  PIM_T_STATE_CONFIG=$(yq -p json -o json -I0 '.config // {}' <<< "$st")
+  [[ "$PIM_T_STATE_CONFIG" == "{"* ]] || { PIM_ERR="$(anfs_display "$f"): state's config is a map"; return 1; }
+  [[ -n "$PIM_T_BACKEND" || "$PIM_T_STATE_CONFIG" == "{}" ]] || { PIM_ERR="$(anfs_display "$f"): state's config without a backend"; return 1; }
+  [[ "$(yq -p json -r 'has("key")' <<< "$PIM_T_STATE_CONFIG")" == false ]] ||
+    { PIM_ERR="$(anfs_display "$f"): state's key is pim's (one per deployment, <org>/<space path>/<name>/terraform.tfstate): leave it out"; return 1; }
+  while IFS=$'\t' read -r name ref; do
+    [[ -n "$name" ]] || continue
+    [[ "$name" =~ ^[A-Z_][A-Z0-9_]*$ ]] || { PIM_ERR="$(anfs_display "$f"): state's credential '$name' is no environment variable's name"; return 1; }
+    [[ -z "${PIM_T_REFS[$name]+x}" ]] || { PIM_ERR="$(anfs_display "$f"): state's credential '$name' is the provider's too: one name, one reference"; return 1; }
+    PIM_T_STATE_CREDS+=("$name") PIM_T_STATE_REFS[$name]="$ref"
+  done < <(yq -p json -r '.credentials // {} | to_entries[] | .key + "	" + (.value | tostring)' <<< "$st")
 }

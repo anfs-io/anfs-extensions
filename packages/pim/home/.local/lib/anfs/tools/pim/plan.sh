@@ -14,7 +14,9 @@
 #   record.yml               what was planned: status, blueprint, its commit and fingerprint, the
 #                            implementation, the target, the references and what they were
 #   plan.tfplan              the saved plan, applied as it is, once
-#   terraform.tfstate        its state (local, for now: where state lives is a policy key, later)
+#   terraform.tfstate        its state, when its target keeps none elsewhere (local); a target's
+#                            state: (s3) is the backend written into main.tf, key
+#                            <org>/<space path>/<name>/terraform.tfstate, and no state here
 #   outputs.json             after apply: tofu output -json, which a dependent's references read
 #   logs/<stamp>-<action>.log  every tofu run's output (masked)
 #
@@ -85,6 +87,25 @@ _pim_hcl_value() {
   printf '%s' "$v"
 }
 
+# A deployment's key in its target's remote state: <org>/<space path>/<name>/terraform.tfstate
+pim_state_key() { printf '%s/terraform.tfstate' "$1"; }
+
+# Where the deployment just read keeps its state, its target read (PIM_T_*), into REPLY: local, or
+# "<backend> <bucket>/<key>"
+pim_backend_word() {
+  REPLY=local
+  [[ -n "$PIM_T_BACKEND" ]] || return 0
+  REPLY="$PIM_T_BACKEND $(yq -p json -r '.bucket // ""' <<< "$PIM_T_STATE_CONFIG")/$(pim_state_key "$1")"
+}
+
+# The target's credentials and its state's, "<NAME> <ref>" pairs appended to the array named $1
+_pim_cred_pairs() {
+  local -n _pairs="$1"
+  local f
+  for f in "${PIM_T_CREDS[@]}"; do _pairs+=("$f" "${PIM_T_REFS[$f]}"); done
+  for f in "${PIM_T_STATE_CREDS[@]}"; do _pairs+=("$f" "${PIM_T_STATE_REFS[$f]}"); done
+}
+
 pim_root_module() {
   local name src ver k v out sens
   printf '# Written by pim deployment apply -n for %s: not edited by hand (the next plan writes it again).\n' "$PIM_D_ADDR"
@@ -97,7 +118,17 @@ pim_root_module() {
     [[ -z "$ver" ]] || printf '      version = "%s"\n' "$ver"
     printf '    }\n'
   done < <(pim_hcl_provider_rows)
-  printf '  }\n}\n\n'
+  printf '  }\n'
+  if [[ -n "$PIM_T_BACKEND" ]]; then
+    printf '\n  # from the target %s (its state:); its credentials reach tofu as the environment\n' "$PIM_T_ID"
+    printf '  backend "%s" {\n' "$PIM_T_BACKEND"
+    while IFS=$'\t' read -r k v; do
+      [[ -n "$k" ]] || continue
+      printf '    %s = %s\n' "$k" "$(_pim_hcl_value "$v")"
+    done < <(yq -p json -r 'to_entries[] | .key + "	" + (.value | to_json(0))' <<< "$PIM_T_STATE_CONFIG")
+    printf '    key = "%s"\n  }\n' "$(pim_state_key "$PIM_D_ADDR")"
+  fi
+  printf '}\n\n'
   printf '# from the target %s (its config:); its credentials reach tofu as the environment\n' "$PIM_T_ID"
   printf 'provider "%s" {\n' "$PIM_T_PROVIDER"
   while IFS=$'\t' read -r k v; do
@@ -227,6 +258,11 @@ pim_plan_one() {
   local st="$PIM_D_STATE"
   mkdir -p "$st/logs"
   chmod 700 "$st"
+  # a state kept here, and a target that keeps it elsewhere: pim never moves state
+  if [[ -n "$PIM_T_BACKEND" && -s "$st/terraform.tfstate" ]]; then
+    _pim_fail "its state is local ($(anfs_display "$st/terraform.tfstate")) and its target $PIM_T_ID keeps state in $PIM_T_BACKEND: pim never moves state (tofu init -migrate-state there, by hand)"
+    return 1
+  fi
   _PIM_B_REF=$(anfs_res_ref "$_PIM_B_DIR")
   _pim_fingerprint "$_PIM_B_DIR" "$impl"; local fprint="$REPLY"
   # the module's path from the run folder, as the paths are spelled (a source is a link)
@@ -238,11 +274,13 @@ pim_plan_one() {
   rm -f "$st/plan.tfplan"
   _pim_record "$st" planning "$fprint" "${pending[*]:-}" "${refs_rec[@]}"
 
-  # init and validate: no credentials needed
+  # init and validate: no credentials needed (a remote backend is not reached: -backend=false)
   local log
+  local -a init=(init -input=false)
+  [[ -z "$PIM_T_BACKEND" ]] || init+=(-backend=false)
   PIM_ENV=()
   _pim_log "$st" plan; log="$REPLY"
-  if ! pim_tofu "$st" "$log" init -input=false; then
+  if ! pim_tofu "$st" "$log" "${init[@]}"; then
     _pim_status "$st" failed; _pim_fail "tofu init failed (log: $(anfs_display "$log")): ${PIM_TAIL##*$'\n'}"; return 1
   fi
   if ! pim_tofu "$st" "$log" validate; then
@@ -257,9 +295,9 @@ pim_plan_one() {
     return 0
   fi
 
-  # the target's credentials and the sensitive inputs, for the plan
+  # the target's credentials, its state's and the sensitive inputs, for the plan
   local -a pairs=()
-  for f in "${PIM_T_CREDS[@]}"; do pairs+=("$f" "${PIM_T_REFS[$f]}"); done
+  _pim_cred_pairs pairs
   local i
   for (( i = 0; i < ${#secret_refs[@]}; i += 2 )); do
     key="${secret_refs[$i]}" v="${secret_refs[$((i + 1))]}"
@@ -276,6 +314,12 @@ pim_plan_one() {
     return 0
   fi
   _pim_dep_secrets "${secret_refs[@]}"
+  # a remote backend: init again, with it (its credentials resolved); a backend changed since is
+  # tofu's refusal (never -reconfigure: a fresh state would plan everything as new)
+  if [[ -n "$PIM_T_BACKEND" ]] && ! pim_tofu "$st" "$log" init -input=false; then
+    PIM_ENV=()
+    _pim_status "$st" failed; _pim_fail "tofu init with the $PIM_T_BACKEND backend failed (log: $(anfs_display "$log")): ${PIM_TAIL##*$'\n'}"; return 1
+  fi
   if ! pim_tofu "$st" "$log" plan -input=false -out=plan.tfplan; then
     PIM_ENV=()
     _pim_status "$st" failed; _pim_fail "tofu plan failed (log: $(anfs_display "$log")): ${PIM_TAIL##*$'\n'}"; return 1
@@ -307,7 +351,8 @@ _pim_record() {
     printf '# pim'"'"'s record of %s'"'"'s last plan (pim deployment apply -n writes it; pim deployment apply reads it)\n' "$PIM_D_ADDR"
     printf 'deployment: %s\nstatus: %s\nfile: %s\n' "$PIM_D_ADDR" "$status" "$PIM_D_FILE"
     printf 'blueprint: %s\nsource: %s\ncommit: %s\nfingerprint: %s\n' "$_PIM_B_ID" "$_PIM_B_SRC" "${_PIM_B_REF:-null}" "$fp"
-    printf 'implementation: %s\ntarget: %s\nplanned_at: %s\n' "$_PIM_IMPL" "$PIM_T_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    pim_backend_word "$PIM_D_ADDR"
+    printf 'implementation: %s\ntarget: %s\nbackend: %s\nplanned_at: %s\n' "$_PIM_IMPL" "$PIM_T_ID" "$REPLY" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf 'waiting_for: [%s]\n' "${pending// /, }"
     if [[ $# -eq 0 ]]; then printf 'references: []\n'; else printf 'references:\n'; fi
     local a b c
@@ -357,7 +402,7 @@ pim_apply_one() {
   pim_apply_ready "$addr" || return 1
   st="$PIM_D_STATE" rec="$PIM_D_STATE/record.yml"
   local -a pairs=()
-  for key in "${PIM_T_CREDS[@]}"; do pairs+=("$key" "${PIM_T_REFS[$key]}"); done
+  _pim_cred_pairs pairs
   if ! pim_resolve "${pairs[@]}"; then
     PIM_RESULT=refused PIM_DETAIL="${PIM_UNRESOLVED[*]} did not resolve ($PIM_WHY)"
     PIM_ENV=()
@@ -368,11 +413,16 @@ pim_apply_one() {
     PIM_ENV=()
     _pim_status "$st" failed; _pim_fail "tofu apply failed (log: $(anfs_display "$log")): ${PIM_TAIL##*$'\n'}"; return 1
   fi
-  PIM_ENV=()
   rm -f "$st/plan.tfplan"
   pim_tofu_words
-  ( umask 077; TF_IN_AUTOMATION=1 "${TOFU[@]}" -chdir="$st" output -json > "$st/outputs.json.new" 2>> "$log" ) &&
-    mv "$st/outputs.json.new" "$st/outputs.json" || { _pim_status "$st" failed; _pim_fail "applied, but tofu output failed (log: $(anfs_display "$log"))"; return 1; }
+  # the outputs: a remote state is read with its credentials (PIM_ENV, still resolved)
+  if ! ( umask 077; for key in "${PIM_ENV[@]}"; do export "${key%%=*}=${key#*=}"; done
+         TF_IN_AUTOMATION=1 "${TOFU[@]}" -chdir="$st" output -json > "$st/outputs.json.new" 2>> "$log" ); then
+    PIM_ENV=()
+    _pim_status "$st" failed; _pim_fail "applied, but tofu output failed (log: $(anfs_display "$log"))"; return 1
+  fi
+  PIM_ENV=()
+  mv "$st/outputs.json.new" "$st/outputs.json"
   _pim_status "$st" applied
   PIM_RESULT=applied PIM_DETAIL="$(yq -r '.implementation' "$rec"); outputs: $(yq -p json -oy -r 'keys | join(", ")' "$st/outputs.json")"
 }

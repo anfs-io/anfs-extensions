@@ -447,6 +447,107 @@ EOF
   [[ "$output" == *"a cycle of references through lab/test/a"* ]]
 }
 
+# A target lab/stored, its state in s3 at a closed loopback port (nothing leaves the machine), and
+# a deployment lab/test/kept on it
+stored() {
+  mkdir -p "$T/lab/targets/stored"
+  cat > "$T/lab/targets/stored/target.yml" <<'YML'
+description: "Here, its state in s3 (a test: a closed loopback port)"
+provider: terraform
+credentials:
+  LAB_TOKEN: "test://lab/token"
+state:
+  backend: s3
+  config:
+    bucket: lab-state
+    region: auto
+    endpoints: {s3: "http://127.0.0.1:9"}
+    use_path_style: true
+    skip_credentials_validation: true
+    skip_region_validation: true
+    skip_requesting_account_id: true
+    skip_metadata_api_check: true
+    skip_s3_checksum: true
+    max_retries: 0
+  credentials:
+    AWS_ACCESS_KEY_ID: "test://lab/state/key-id"
+    AWS_SECRET_ACCESS_KEY: "test://lab/state/secret"
+YML
+  printf 'blueprint: lab/origin\ntarget: lab/stored\ninputs: {name: kept}\n' > "$T/lab-repo/deployments/kept.yml"
+}
+
+@test "state in s3: the target's backend in the root module, a key per deployment; its credentials' names, never a value" {
+  needs_tofu
+  stored
+  run "$TOOL" target show lab/stored --json
+  [ "$status" -eq 0 ]
+  [ "$(yq -p json -r '.backend' <<< "$output")" = s3 ]
+  [ "$(yq -p json -r '.state_credential | join(",")' <<< "$output")" = AWS_ACCESS_KEY_ID,AWS_SECRET_ACCESS_KEY ]
+  [ "$(yq -p json -r '.credential | join(",")' <<< "$output")" = LAB_TOKEN ]
+  # a map in the state's config (endpoints), shown as JSON
+  [ "$(yq -p json -r '.state_config[] | select(.name == "endpoints") | .value' <<< "$output")" = '{"s3":"http://127.0.0.1:9"}' ]
+  [[ "$output" != *"test://"* ]]
+  run "$TOOL" target show lab/here --json
+  [ "$(yq -p json -r '.backend' <<< "$output")" = local ]
+  # not resolved: written, init without the backend (never reached), validated
+  export PIM_TEST_SPY="$T/spy" _PIM_TOFU="$FX/spy-tofu"
+  run "$TOOL" deployment apply -n lab/test/kept
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lab/test/kept  create  refused  terraform: "*"stopped before planning: LAB_TOKEN AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY did not resolve"* ]]
+  local st="$STATE/lab/test/kept"
+  grep -qx '  backend "s3" {' "$st/main.tf"
+  grep -qx '    bucket = "lab-state"' "$st/main.tf"
+  grep -qx '    endpoints = {"s3":"http://127.0.0.1:9"}' "$st/main.tf"
+  grep -qx '    use_path_style = true' "$st/main.tf"
+  grep -qx '    key = "lab/test/kept/terraform.tfstate"' "$st/main.tf"
+  [ "$(yq -r '.backend' "$st/record.yml")" = "s3 lab-state/lab/test/kept/terraform.tfstate" ]
+  grep -qx 'init -no-color -input=false -backend=false' "$T/spy"
+  run grep -c '^init' "$T/spy"
+  [ "$output" = 1 ]
+  [ ! -e "$st/terraform.tfstate" ]
+  run "$TOOL" deployment show lab/test/kept --json
+  [ "$(yq -p json -r '.backend' <<< "$output")" = "s3 lab-state/lab/test/kept/terraform.tfstate" ]
+  run "$TOOL" deployment show lab/test/origin --json
+  [ "$(yq -p json -r '.backend' <<< "$output")" = local ]
+  # resolved (the fake resolver): init again, with the backend and its credentials in tofu's
+  # environment alone; the closed port refuses it, so nothing is planned
+  : > "$T/spy"
+  export ANFS_PIM_RESOLVER="$FX/fake-resolver"
+  run "$TOOL" deployment apply -n lab/test/kept
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lab/test/kept  create  failed   tofu init with the s3 backend failed"* ]]
+  grep -qx 'init -no-color -input=false -backend=false' "$T/spy"
+  grep -qx 'init -no-color -input=false +AWS_ACCESS_KEY_ID +AWS_SECRET_ACCESS_KEY' "$T/spy"
+  ! grep -q '^plan' "$T/spy"
+  [ ! -e "$st/plan.tfplan" ]
+  run grep -rl -e 'fake-testlab' "$STATE" "$T/lab-repo" "$T/lab"
+  [ "$status" -eq 1 ]
+}
+
+@test "state in s3: a local state under it is refused, never moved; a key, another backend, a clash refused" {
+  needs_tofu
+  stored
+  mkdir -p "$STATE/lab/test/kept"
+  echo '{"version": 4}' > "$STATE/lab/test/kept/terraform.tfstate"
+  run "$TOOL" deployment apply -n lab/test/kept
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"lab/test/kept  create  failed   its state is local ("*"terraform.tfstate) and its target lab/stored keeps state in s3: pim never moves state"* ]]
+  [ "$(cat "$STATE/lab/test/kept/terraform.tfstate")" = '{"version": 4}' ]
+  local f="$T/lab/targets/stored/target.yml"
+  yq -i '.state.config.key = "mine"' "$f"
+  run "$TOOL" target show lab/stored
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"state's key is pim's"* ]]
+  yq -i 'del(.state.config.key) | .state.backend = "gcs"' "$f"
+  run "$TOOL" target show lab/stored
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"state's backend 'gcs' is not one pim writes (local, s3)"* ]]
+  yq -i '.state.backend = "s3" | .state.credentials.LAB_TOKEN = "test://x"' "$f"
+  run "$TOOL" target show lab/stored
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"state's credential 'LAB_TOKEN' is the provider's too"* ]]
+}
+
 # --- apply -----------------------------------------------------------------------------------------
 
 @test "apply: the saved plan, in order; a reference's outputs reach the next plan; a sensitive input never in a file" {

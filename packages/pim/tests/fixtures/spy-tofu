@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# The tests' OpenTofu spy (_PIM_TOFU): a line per run in PIM_TEST_SPY, its arguments (but -chdir) and the names
+# of the state's credentials in its environment (+NAME: never a value), then the real tofu
+# (TEST_PIM_TOFU)
+args=("$@")
+[[ "${args[0]:-}" != -chdir=* ]] || args=("${args[@]:1}")
+{
+  printf '%s' "${args[*]}"
+  for n in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do [[ -z "${!n:-}" ]] || printf ' +%s' "$n"; done
+  echo
+} >> "$PIM_TEST_SPY"
+exec "$TEST_PIM_TOFU" "$@"

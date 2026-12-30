@@ -7,7 +7,7 @@ pim provisions into it, and into clouds.
 | Noun | Is | Lives |
 | --- | --- | --- |
 | Blueprint | a contract (`blueprint.yml`) beside one implementation folder per provider | `blueprints/<name>/` in a source: a kind of the kinds register (package.yml meta: kinds), `<org>/<name>` |
-| Target | a place and how to reach it: provider, account, config, inputs, credential references | `targets/<name>/target.yml`: a kind of the kinds register (package.yml meta: kinds) |
+| Target | a place and how to reach it: provider, account, config, inputs, credential references; where its deployments' state lives (`state:`) | `targets/<name>/target.yml`: a kind of the kinds register (package.yml meta: kinds) |
 | Deployment | a blueprint applied to a target with values | `deployments/<name>.yml` in a space's repository (wsm), `<space>/<name>` |
 
 Writing a blueprint: the `pim-blueprints` skill (anfs/extensions' skills/).
@@ -27,7 +27,8 @@ Writing a blueprint: the `pim-blueprints` skill (anfs/extensions' skills/).
 
 | What | Where |
 | --- | --- |
-| A deployment's state and runs | `~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/`: `main.tf`, `terraform.tfvars.json`, `record.yml`, `plan.tfplan`, `terraform.tfstate`, `outputs.json` (0600), `logs/` (folder 0700) |
+| A deployment's state and runs | `~/.local/state/anfs/tools/pim/<org>/<space path>/<name>/`: `main.tf`, `terraform.tfvars.json`, `record.yml`, `plan.tfplan`, `terraform.tfstate` (local state), `outputs.json` (0600), `logs/` (folder 0700) |
+| A deployment's state, its target's `state:` given | the backend (`s3`, R2 too), key `<org>/<space path>/<name>/terraform.tfstate`: no `terraform.tfstate` in the run folder |
 | The run lock (the machine's) | `~/.local/state/anfs/tools/pim/run.lock` |
 | Providers | `~/.cache/anfs/tools/pim/plugins` (`TF_PLUGIN_CACHE_DIR`) |
 | OpenTofu | `mise x opentofu@1.13.9` (`lib/anfs/tools/pim/tofu.sh`'s pin, cim's) |
@@ -37,6 +38,14 @@ Writing a blueprint: the `pim-blueprints` skill (anfs/extensions' skills/).
 reference, printing its value) for the one tofu process, exported in its subshell alone and
 masked in its log. Empty, the default, is fnox's, which cannot resolve one reference for one
 process yet: `pim deployment apply -n` then writes and validates, and says it stopped before planning.
+
+**State** is local unless the target says where (its `state:`): `backend: s3` (OpenTofu's s3
+backend, R2 too), `config:` its arguments (never a secret; `key` is pim's, one per deployment),
+`credentials:` the backend's environment by reference, resolved with the provider's. The plan
+inits without the backend (`-backend=false`) to validate, and with it once its credentials
+resolve; a backend changed since is tofu's refusal (never `-reconfigure`). A local state under a
+target that keeps state elsewhere is refused: pim never moves state (`tofu init -migrate-state`
+in the run folder, by hand). Encryption of state: anfs-f1fr3.
 
 ## The resource standard
 

@@ -125,6 +125,12 @@ config: {}                           # provider block arguments, never a secret
 inputs: {account_id: "<account id>"} # for every deployment whose implementation has the variable
 credentials:
   CLOUDFLARE_API_TOKEN: "op://lgat/cloudflare/token"   # a reference, safe in git
+state:                               # none: each deployment's state is local, in its run folder
+  backend: s3                        # OpenTofu's s3 backend (R2 too); key is pim's, one per deployment
+  config: {bucket: lgat-tofu-state, region: auto, endpoints: {s3: "https://<account id>.r2.cloudflarestorage.com"}, use_path_style: true}
+  credentials:                       # the backend's environment, references as the provider's
+    AWS_ACCESS_KEY_ID: "op://lgat/cloudflare/r2_access_key_id"
+    AWS_SECRET_ACCESS_KEY: "op://lgat/cloudflare/r2_secret_access_key"
 ```
 
 ```yaml

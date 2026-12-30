@@ -75,12 +75,13 @@ cli_group target "The targets: the places a deployment is made, and how to reach
 cli_cmd "target list" "The targets in the catalog: provider and account
 
 A target is targets/<name>/target.yml in an organisation's source. Its
-credentials are references, resolved for one tofu run; never a value." \
+credentials are references, resolved for one tofu run; never a value.
+Its state: keeps its deployments' state (s3: R2 too); none: local." \
   --example "pim target ls --provider=cloudflare" \
   --table "TARGET:target PROVIDER:provider ACCOUNT:account DESCRIPTION:description :path :credentials[] :shadowed?"
 cli_cmd "target show" "One target: its provider, inputs and credentials' names" --arg "target" \
   --example "pim target show lgat/cloudflare" \
-  --detail "target:Name provider account description source path credential[]:Credentials input[name,value]:Inputs config[name,value]:Config"
+  --detail "target:Name provider account description source path backend state_credential[]:State_credentials credential[]:Credentials input[name,value]:Inputs config[name,value]:Config state_config[name,value]"
 
 cli_cmd "target path" "Print a target's directory" --arg "target" --result text \
   --example "pim target path lgat/cloudflare"
@@ -97,7 +98,7 @@ validated (stopped before planning), waiting, planned, applied, failed." \
   --table "DEPLOYMENT:deployment STATUS:status BLUEPRINT:blueprint TARGET:target :implementation :description :path :space"
 cli_cmd "deployment show" "One deployment: its blueprint, target, inputs and last plan" --arg "deployment" \
   --example "pim deployment show lgat/next/site" \
-  --detail "deployment:Name status blueprint target implementation description path state:State input[name,value]:Inputs reference[name,from]:References"
+  --detail "deployment:Name status blueprint target implementation description path state:State backend input[name,value]:Inputs reference[name,from]:References"
 
 cli_cmd "deployment apply" "Apply the saved plans; -n plans them
 
@@ -214,11 +215,15 @@ cmd_target_show() {
   anfs_field description "$PIM_T_DESC"
   anfs_field source "$PIM_T_SRC"
   anfs_field path "$PIM_T_FILE"
+  anfs_field backend "${PIM_T_BACKEND:-local}"
+  anfs_items state_credential "${PIM_T_STATE_CREDS[@]}"
   anfs_items credential "${PIM_T_CREDS[@]}"
   while IFS=$'\t' read -r k v; do [[ -z "$k" ]] || anfs_entry input "$k" "$v" value="$v"; done \
-    < <(yq -p json -r 'to_entries[] | .key + "	" + (.value as $v | ($v | type) as $t | (select($t == "!!str") | $v) // ($v | to_json(0)))' <<< "$PIM_T_INPUTS")
+    < <(yq -p json -r 'to_entries[] | .key + "	" + (if (.value | type) == "!!str" then .value else (.value | to_json(0)) end)' <<< "$PIM_T_INPUTS")
   while IFS=$'\t' read -r k v; do [[ -z "$k" ]] || anfs_entry config "$k" "$v" value="$v"; done \
-    < <(yq -p json -r 'to_entries[] | .key + "	" + (.value as $v | ($v | type) as $t | (select($t == "!!str") | $v) // ($v | to_json(0)))' <<< "$PIM_T_CONFIG")
+    < <(yq -p json -r 'to_entries[] | .key + "	" + (if (.value | type) == "!!str" then .value else (.value | to_json(0)) end)' <<< "$PIM_T_CONFIG")
+  while IFS=$'\t' read -r k v; do [[ -z "$k" ]] || anfs_entry state_config "$k" "$v" value="$v"; done \
+    < <(yq -p json -r 'to_entries[] | .key + "	" + (if (.value | type) == "!!str" then .value else (.value | to_json(0)) end)' <<< "$PIM_T_STATE_CONFIG")
   anfs_detail
 }
 
@@ -255,8 +260,12 @@ cmd_deployment_show() {
   anfs_field description "$PIM_D_DESC"
   anfs_field path "$PIM_D_FILE"
   anfs_field state "$PIM_D_STATE"
+  # where its state is kept: its target's state: (local when the target is not found)
+  REPLY=local
+  ! pim_target "$PIM_D_TARGET" 2>/dev/null || pim_backend_word "$PIM_D_ADDR"
+  anfs_field backend "$REPLY"
   while IFS=$'\t' read -r k v; do [[ -z "$k" ]] || anfs_entry input "$k" "$v" value="$v"; done \
-    < <(yq -p json -r 'to_entries[] | .key + "	" + (.value as $v | ($v | type) as $t | (select($t == "!!str") | $v) // ($v | to_json(0)))' <<< "$PIM_D_INPUTS")
+    < <(yq -p json -r 'to_entries[] | .key + "	" + (if (.value | type) == "!!str" then .value else (.value | to_json(0)) end)' <<< "$PIM_D_INPUTS")
   while IFS=$'\t' read -r key dep out; do [[ -z "$key" ]] || anfs_entry reference "$key" "$dep.$out" from="$dep.$out"; done < <(_pim_refs)
   anfs_detail
 }
@@ -340,7 +349,7 @@ _pim_apply_rows() {
     if [[ "$phase" == plan ]]; then
       if pim_apply_ready "$a"; then
         _PIM_N[applied]=$(( _PIM_N[applied] + 1 ))
-        anfs_change "$a" "$change" plan "its saved plan ($(yq -r '.implementation' "$PIM_D_STATE/record.yml") on $PIM_T_ID, tofu apply plan.tfplan), then its outputs recorded${PIM_T_CREDS[*]:+; once ${PIM_T_CREDS[*]} resolve}"
+        anfs_change "$a" "$change" plan "its saved plan ($(yq -r '.implementation' "$PIM_D_STATE/record.yml") on $PIM_T_ID, tofu apply plan.tfplan), then its outputs recorded${PIM_T_CREDS[*]:+; once ${PIM_T_CREDS[*]}${PIM_T_STATE_CREDS[*]:+ ${PIM_T_STATE_CREDS[*]}} resolve}"
       else
         bad[$a]=1 _PIM_N[refused]=$(( _PIM_N[refused] + 1 ))
         anfs_change "$a" "$change" refused "$PIM_DETAIL"
