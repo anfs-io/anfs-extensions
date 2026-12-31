@@ -3,12 +3,15 @@ author: rjayroach
 title: Secrets for your tools
 description: "Your vaults and secrets for fnox, on any backend, a plugin per backend (vsm)"
 categories: [pde]
-# fnox reads the providers vsm generates ($XDG_STATE_HOME/fnox/imports.d/vsm.toml)
+# fnox reads the providers vsm generates ($XDG_STATE_HOME/fnox/imports.d/vsm.toml), and keeps the
+# organisations' secrets (age); age-keygen makes this host's key (vsm key create)
 depends:
   - core
   - fnox
+  - age
 # ~/.local/lib/anfs/tools/vsm is one link: vsm's libraries. Backends' plugins are their packages',
-# ~/.local/lib/vsm.d/<package>/ (anfs/1password's 1password)
+# ~/.local/lib/vsm.d/<package>/ (anfs/1password's 1password). ~/.local/lib/anfs.d/vsm/ holds its
+# renames and `secret`, the adapter by which anfs secret (core's secrets contract) reaches vsm
 links: [.local/lib/anfs/tools/vsm/, .local/lib/anfs.d/vsm/]
 # anfs setup's step (install.sh): backends, picked from the packages the sources offer that
 # declare meta.vsm.backend (anfs/1password: 1password, anfs/bitwarden), and installed; their own
@@ -47,3 +50,7 @@ meta:
     - {name: secret-accounts, class: state, noun: account, tool: vsm}
     - {name: secret-vaults, class: state, noun: vault, tool: vsm}
     - {name: secret-items, class: state, noun: item, tool: vsm}
+    # an organisation's secrets (store.sh): this host's age key (its STATE, 0600), and the hosts
+    # that read an organisation's store (its readers, in the organisation's .anfs)
+    - {name: secret-keys, class: state, noun: key, tool: vsm}
+    - {name: secret-readers, class: state, noun: reader, tool: vsm}

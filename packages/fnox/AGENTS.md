@@ -263,6 +263,13 @@ linked directory. A service account cannot read a Private vault, so a secret in 
 avante's key) resolves on the workstation only; the wrapper warns once and runs the command
 without it.
 
+**An organisation's store** (sardine anfs-ftkl4; anfs/vsm's `store.sh`) is no layer of this model:
+`secrets/secrets.toml` in the organisation's `.anfs`, a fnox config of its own (one `age` provider,
+`readers`, its recipients the hosts' public keys; each value inline as ciphertext), read through
+core's `anfs secret` with the host's own key. vsm runs fnox on it isolated (every `FNOX_*` unset,
+an empty `FNOX_CONFIG_DIR`, `--config <file>`, `--no-daemon`, `--non-interactive`), so neither the
+generated config nor a project's `fnox.toml` mixes in, and nothing of it reaches the wraps above.
+
 ## Invariants
 
 1. No secret is exported into an interactive shell: package secrets are `env = "exec"` and reach

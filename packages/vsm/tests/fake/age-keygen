@@ -1,0 +1,50 @@
+#!/usr/bin/env ruby
+# A fake age-keygen for vsm's suites (anfs/age's is not installed for a test): real X25519 keys made
+# with Ruby's OpenSSL, written as age writes them (Bech32), so fnox (its own age library) encrypts
+# and decrypts with them. age-keygen [-o FILE] (0600, never over a file); age-keygen -y [FILE]
+require "openssl"
+CH = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+def polymod(v)
+  g = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]; c = 1
+  v.each { |x| b = c >> 25; c = ((c & 0x1ffffff) << 5) ^ x; 5.times { |i| c ^= g[i] if (b >> i) & 1 == 1 } }
+  c
+end
+def hrpx(h) = h.bytes.map { _1 >> 5 } + [0] + h.bytes.map { _1 & 31 }
+def bits(data, f, t, pad)
+  acc = 0; n = 0; out = []; mx = (1 << t) - 1
+  data.each { |v| acc = (acc << f) | v; n += f; while n >= t; n -= t; out << ((acc >> n) & mx); end }
+  out << ((acc << (t - n)) & mx) if pad && n > 0
+  out
+end
+def enc(h, bytes)
+  d = bits(bytes.bytes, 8, 5, true)
+  pm = polymod(hrpx(h) + d + [0] * 6) ^ 1
+  h + "1" + (d + (0..5).map { (pm >> 5 * (5 - _1)) & 31 }).map { CH[_1] }.join
+end
+def dec(s)
+  s = s.downcase; i = s.rindex("1"); h = s[0...i]
+  d = s[i + 1..].chars.map { CH.index(_1) }[0...-6]
+  [h, bits(d, 5, 8, false).pack("C*")]
+end
+def pub_of(secret)
+  _, raw = dec(secret)
+  k = OpenSSL::PKey.read(["302e020100300506032b656e04220420"].pack("H*") + raw)
+  enc("age", k.raw_public_key)
+end
+if ARGV[0] == "-y"
+  src = ARGV[1] ? File.read(ARGV[1]) : $stdin.read
+  line = src.lines.find { _1.start_with?("AGE-SECRET-KEY-") } or abort("age-keygen: no identity")
+  puts pub_of(line.strip); exit 0
+end
+out = ARGV[0] == "-o" ? ARGV[1] : nil
+k = OpenSSL::PKey.generate_key("X25519")
+sec = enc("age-secret-key-", k.raw_private_key).upcase
+pub = enc("age", k.raw_public_key)
+body = "# created: #{Time.now.utc.strftime('%FT%TZ')}\n# public key: #{pub}\n#{sec}\n"
+if out
+  abort("age-keygen: #{out} exists") if File.exist?(out)
+  File.open(out, File::WRONLY | File::CREAT | File::EXCL, 0o600) { _1.write(body) }
+  $stderr.puts "Public key: #{pub}"
+else
+  print body
+end

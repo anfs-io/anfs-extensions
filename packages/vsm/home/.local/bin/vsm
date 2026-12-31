@@ -11,6 +11,8 @@
 #   backend.sh  what the backends say, the statuses, fnox's providers
 #   refs.sh     the fnox references to items, read from the files, never resolved
 #   secrets.sh  the person's fnox values file (secrets.toml), the commands that get a name
+#   store.sh    an organisation's secrets: this host's age key, its store in the organisation's
+#               .anfs (secrets/secrets.toml), its readers; anfs secret's answers (anfs.d/vsm/secret)
 # The README has the contract, the files' keys and the commands.
 set -euo pipefail
 # lib/anfs: ANFS_LIB when set, else the installed anfs's: <prefix>/lib/anfs beside the anfs on PATH,
@@ -53,7 +55,7 @@ if [[ -f "$_ANFS_LIB_DIR/config.sh" ]]; then source "$_ANFS_LIB_DIR/config.sh"; 
 _VSM_ENV_TTL="${ANFS_VSM_CACHE_TTL+t}${ANFS_VSM_MAX_CACHE_TTL+m}"
 anfs_tool_paths vsm
 VSM_LIB_DIR=$(anfs_lib_dir vsm)
-for _vsm_lib in plugin files source backend refs secrets; do
+for _vsm_lib in plugin files source backend refs secrets store; do
   if [[ ! -f "$VSM_LIB_DIR/$_vsm_lib.sh" ]]; then
     echo "vsm: $VSM_LIB_DIR/$_vsm_lib.sh is missing; install anfs/vsm again" >&2
     exit 69
@@ -68,6 +70,9 @@ unset _vsm_lib
 # set but empty one is none, like `none`
 : "${ANFS_VSM_CACHE_TTL=8h}"
 : "${ANFS_VSM_MAX_CACHE_TTL=}"
+# How long a read of your own secret waits on your password manager (fnox's --timeout), seconds
+: "${ANFS_VSM_TIMEOUT:=20}"
+[[ "$ANFS_VSM_TIMEOUT" =~ ^[0-9]+$ ]] || ANFS_VSM_TIMEOUT=20
 
 CLI_TOOL=vsm
 CLI_DESCRIPTION="vaults and secrets for fnox, on any backend, a plugin per backend"
@@ -221,6 +226,80 @@ files fnox applies in a directory, whose names win there, as fnox's wrapper deci
 --json adds the reference, the account and the scope (person, project)." \
   --opt "--dir DIR: Also the secrets of the fnox.toml files that apply in DIR" \
   --table "SECRET:secret STATUS:status FILE:file ITEM:item FOR:for[] :reference :account :scope"
+# An organisation's secrets (store.sh): this host's key, the store's values and its readers. The
+# toolkit API never runs them (--grant terminal): a value never leaves through it
+cli_group key "This host's age key: what reads the organisations' secrets"
+cli_cmd "key create" "Make this host's age key, once: the private half never leaves it
+
+One key per host, for every organisation: a 0600 file in vsm's state
+(~/.local/state/anfs/tools/vsm/age.key), made with age-keygen (anfs/age).
+Its public half goes in each organisation's store whose secrets this host
+reads: anfs secret reader add <org> here, or on a reader with this key
+(vsm key show). A key there already is kept (73; --if-missing: 0)" \
+  --opt "--if-missing: A key there already is no error" \
+  --opt "-n --dry-run: Say what would be made, make nothing" --changes \
+  --example "vsm key create" --grant terminal
+cli_cmd "key list" "This host's key: its public half, never the private one" \
+  --table "KEY:key HOST:host PATH:path" --grant terminal
+cli_cmd "key show" "This host's public key, for a reader to add it; never the private half" \
+  --detail "key:Key host file" --grant terminal --example "vsm key show"
+cli_cmd "secret get" "Print a secret's value, for a program: nothing else on stdout
+
+<org>/<name>: the organisation's store (secrets/secrets.toml in its .anfs),
+decrypted with this host's key; a bare name: your own fnox values file.
+Exits 0, 1 not found (or this host is not one of its readers), 64 usage,
+69 unavailable (no fnox, the organisation's source or store not here),
+77 locked (no key here; your password manager locked or waiting on you).
+Never asks. anfs secret get is the same, through anfs's secrets contract" \
+  --arg "name: <org>/<name>, or a bare name (yours)" --grant terminal --result text \
+  --example "vsm secret get rws/github-app-client-id"
+cli_cmd "secret exec" "Run a command with secrets in its environment
+
+Each NAME is read as secret get reads it, then CMD runs with it in a
+variable: its name upper-cased, - as _, or VAR=NAME. One that cannot be
+read stops it, with get's exit; then the exit is CMD's" \
+  --passthrough --arg "name...: Each secret, or VAR=<name>" --arg "[cmd...]: The command, after --" \
+  --grant terminal --example "vsm secret exec rws/github-app-private-key -- ./mint"
+cli_cmd "secret update" "Set an organisation's secret, encrypted to its readers
+
+The value from stdin when it is piped, else a hidden prompt at a terminal
+(asked twice): never an argument, never echoed, never logged; an empty one
+is refused. Encrypted with the readers' public keys alone (no key needed
+here). Your own secrets are items in your vault: vsm secret create" \
+  --arg "name: <org>/<name>" "${_vsm_act[@]}" "${_vsm_src[@]}" --changes --grant terminal \
+  --example "printf %s \"\$TOKEN\" | vsm secret set rws/push-token --commit"
+cli_cmd "secret init" "This host's key and an organisation's store, each when it has none
+
+What a host's setup needs once: this host's key (vsm key create), and the
+organisation's store (secrets/secrets.toml in its .anfs) with this host its
+first reader. Both there: nothing to do. --commit commits the store" \
+  --arg "org" "${_vsm_act[@]}" "${_vsm_src[@]}" --changes --grant terminal \
+  --example "vsm secret init anfs --commit"
+cli_group reader "Who reads an organisation's secrets: the hosts' keys"
+cli_cmd "reader list" "The hosts that read an organisation's secrets
+
+HOST is its name (the comment beside its key), KEY its public key,
+CURRENT yes for this host's" \
+  --arg "org" --table "HOST:host KEY:key CURRENT:current" --grant terminal \
+  --example "vsm reader ls rws"
+cli_cmd "reader add" "Let a host read an organisation's secrets; re-encrypt them
+
+HOST is this host (none given, or its name), or another host's public key
+(age1..., its vsm key show) with --name. The first reader makes the store.
+With secrets in it, each is encrypted again to every reader, so this host
+must be one. --commit commits the store in the organisation's source" \
+  --arg "org" --arg "[host]: This host, its name, or another host's public key" \
+  --opt "--name NAME: The reader's name (another host's)" \
+  "${_vsm_act[@]}" "${_vsm_src[@]}" --changes --grant terminal \
+  --example "vsm reader add rws" --example "vsm reader add rws age1qz... --name sapphire --commit"
+cli_cmd "reader remove" "Stop a host reading an organisation's secrets; re-encrypt them
+
+Each secret is encrypted again to the readers left, so this host must be
+one; the last reader stays. What the host read before is not taken back
+(git keeps the old file): change those secrets' values too" \
+  --arg "org" --arg "reader: Its name, or its public key" \
+  "${_vsm_act[@]}" "${_vsm_src[@]}" --changes --grant terminal \
+  --example "vsm reader rm rws sapphire --commit"
 cli_cmd status "Your accounts and vaults now: signed in, there and stamped
 
 One row per check: CHECK STATUS DETAIL, STATUS ok, warn or fail; exit 1 when a
@@ -303,6 +382,15 @@ complete_item() {
   ) 2>/dev/null </dev/null | awk 'NF && !seen[$0]++'
 }
 complete_kind() { printf 'user\n'; }
+# The readers' names of every organisation's store on this host (reader remove's)
+complete_reader() {
+  local f i
+  for f in "$_ANFS_SOURCES_DIR"/*/anfs/"$VSM_STORE_SUFFIX"; do
+    [[ -f "$f" ]] || continue
+    vsm_store_readers "$f"
+    for (( i = 0; i < ${#VSM_RD_NAME[@]}; i++ )); do [[ -z "${VSM_RD_NAME[i]}" ]] || printf '%s\n' "${VSM_RD_NAME[i]}"; done
+  done | sort -u
+}
 complete_cmd() {
   local f="$XDG_STATE_HOME/fnox/wraps" cmd rest
   [[ -f "$f" ]] || return 0
@@ -1606,6 +1694,309 @@ cli_validate_installed() {
   done
   _vsm_validate_unfound
   (( hits )) || anfs_finding "$_VSM_VWHERE" vault.private ok "no secret in a private vault"
+}
+
+# --- An organisation's secrets: this host's key, the store, its readers (store.sh) ---------------
+
+cmd_key_create() {
+  local f pub host
+  vsm_key_file; f=$REPLY
+  vsm_host_name; host=$REPLY
+  if [[ -e "$f" ]]; then
+    vsm_key_pub || anfs_fail 77 "$(anfs_display "$f") is there, but is no age key this host can read"
+    pub=$REPLY
+    ${CLI_OPT[if-missing]:-false} || anfs_fail_next 73 "vsm key show" "this host has a key already ($(anfs_display "$f"))"
+    anfs_change "key $host" keep - "$pub"
+    anfs_result key "$pub" host "$host"
+    anfs_changes_end "this host's key: there already"
+    return
+  fi
+  vsm_age_keygen || anfs_fail_next 69 "ppm install anfs/age" "no age-keygen to make this host's key with"
+  _vsm_row create "key $host" "$(anfs_display "$f") (0600): the private half never leaves this host"
+  _vsm_plan "this host's key: to make"
+  vsm_key_make || true
+  vsm_key_pub || anfs_die "the key made at $(anfs_display "$f") cannot be read back"
+  pub=$REPLY
+  _vsm_done create "key $host" "public key $pub"
+  anfs_result key "$pub" host "$host"
+  anfs_changes_end "this host's key: made" "anfs secret reader add <org> (here), or on a reader: anfs secret reader add <org> $pub --name $host"
+}
+
+cmd_key_list() {
+  local f
+  vsm_key_file; f=$REPLY
+  vsm_key_pub || return 0
+  local pub=$REPLY
+  vsm_host_name
+  anfs_row "$pub" "$REPLY" "$(anfs_display "$f")" | anfs_table
+}
+
+cmd_key_show() {
+  local f
+  vsm_key_file; f=$REPLY
+  vsm_key_pub || case $? in
+    77) anfs_fail_next 77 "vsm key create" "this host has no key" ;;
+    *) anfs_fail_next 69 "ppm install anfs/age" "no age-keygen to read this host's key with" ;;
+  esac
+  anfs_field key "$REPLY"
+  vsm_host_name
+  anfs_field host "$REPLY"
+  anfs_field file "$(anfs_display "$f")"
+  anfs_detail
+}
+
+# The value of <name> (an organisation's, or the person's) into _VSM_VALUE, or exit with the
+# contract's code and why. --trace is the caller's to turn off
+_vsm_secret_value() {
+  local rc=0
+  vsm_name_split "$1" ||
+    cli_usage_err "'$1' is not a secret's name: <org>/<name> or <name>, letters, digits, - and _ (a letter or _ first)"
+  if [[ -n "$VSM_N_ORG" ]]; then vsm_store_get "$VSM_N_ORG" "$VSM_N_NAME" || rc=$?
+  else vsm_own_get "$VSM_N_NAME" || rc=$?
+  fi
+  (( rc == 0 )) || anfs_fail "$rc" "$VSM_WHY"
+}
+
+cmd_get() {
+  local xt=false
+  [[ $- != *x* ]] || xt=true
+  { set +x; } 2>/dev/null
+  _vsm_secret_value "$1"
+  printf '%s\n' "$_VSM_VALUE"
+  _VSM_VALUE=""
+  ! $xt || set -x
+}
+
+cmd_exec() {
+  local a var name dd=false
+  local -a names=() cmd=()
+  while (( $# )); do
+    case "$1" in
+      --) shift; dd=true cmd=("$@"); break ;;
+      -?*) cli_usage_err "unknown option '$1': vsm secret exec NAME... -- CMD..." ;;
+      *) names+=("$1"); shift ;;
+    esac
+  done
+  $dd && (( ${#cmd[@]} )) || cli_usage_err "a command after --: vsm secret exec NAME... -- CMD..."
+  (( ${#names[@]} )) || cli_usage_err "a secret to give it: vsm secret exec NAME... -- CMD..."
+  local -A seen=()
+  local -a vars=() want=()
+  for a in "${names[@]}"; do
+    var="" name=$a
+    if [[ "$a" == *=* ]]; then var=${a%%=*} name=${a#*=}; fi
+    vsm_name_split "$name" || cli_usage_err "'$name' is not a secret's name"
+    if [[ -z "$var" ]]; then vsm_store_key "$VSM_N_NAME"; var=$REPLY; fi
+    [[ "$var" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || cli_usage_err "'$var' is not a variable's name"
+    [[ -z "${seen[$var]+x}" ]] || cli_usage_err "two secrets for $var"
+    seen[$var]=1 vars+=("$var") want+=("$name")
+  done
+  { set +x; } 2>/dev/null
+  local i
+  for (( i = 0; i < ${#vars[@]}; i++ )); do
+    _vsm_secret_value "${want[i]}"
+    export "${vars[i]}=$_VSM_VALUE"
+  done
+  _VSM_VALUE=""
+  exec "${cmd[@]}"
+}
+
+# <org>'s store for a write: VSM_S_FILE, VSM_S_ORG; dies with the contract's code
+_vsm_store_for() {
+  local org="$1" rc=0
+  [[ "$org" =~ $VSM_ORG_RE ]] || cli_usage_err "'$org' is not an organisation's name"
+  vsm_fnox_ok || anfs_fail 69 "$VSM_WHY"
+  vsm_store_file "$org" || rc=$?
+  (( rc == 0 )) || anfs_fail "$rc" "$VSM_WHY"
+  VSM_S_FILE=$REPLY VSM_S_ORG=$org
+}
+
+cmd_update() {
+  local name="$1" k n xt=false out rc=0
+  vsm_name_split "$name" || cli_usage_err "'$name' is not a secret's name: <org>/<name>"
+  [[ -n "$VSM_N_ORG" ]] ||
+    cli_usage_err "$name is yours: your own secrets are items in your vault (vsm secret create $name); an organisation's is <org>/<name>"
+  _vsm_store_for "$VSM_N_ORG"
+  [[ -f "$VSM_S_FILE" ]] ||
+    anfs_fail_next 69 "anfs secret reader add $VSM_N_ORG" "$VSM_N_ORG has no store here yet ($(anfs_display "$VSM_S_FILE"))"
+  vsm_store_readers "$VSM_S_FILE"
+  n=${#VSM_RD_KEY[@]}
+  (( n )) || anfs_fail_next 1 "anfs secret reader add $VSM_N_ORG" "$VSM_N_ORG's store has no reader: nobody could read it"
+  vsm_store_key "$VSM_N_NAME"; k=$REPLY
+  local change=create
+  ! vsm_store_names "$VSM_S_FILE" | grep -qxF -- "$k" || change=update
+  # who will read it, by name: a reader added to the file by a commit is seen before a value goes to it
+  local who="" i
+  for (( i = 0; i < n; i++ )); do who+="${who:+, }${VSM_RD_NAME[i]:-${VSM_RD_KEY[i]:0:16}...}"; done
+  _vsm_row "$change" "secret $VSM_N_ORG/$VSM_N_NAME" "encrypted to $n reader$( (( n == 1 )) || printf s) ($who) in $(anfs_display "$VSM_S_FILE")"
+  _vsm_plan "secret $VSM_N_ORG/$VSM_N_NAME: to set"
+  [[ $- != *x* ]] || xt=true
+  { set +x; } 2>/dev/null
+  _vsm_read_value "$VSM_N_ORG/$VSM_N_NAME"
+  # the value on fnox's stdin: printf is a builtin, so it is in no process's argv
+  out=$(printf '%s' "$_VSM_VALUE" | vsm_store_fnox "$VSM_S_FILE" set "$k" --provider "$VSM_STORE_PROVIDER" --env exec 2>&1) || rc=$?
+  _VSM_VALUE=""
+  ! $xt || set -x
+  (( rc == 0 )) || anfs_fail 69 "fnox could not encrypt $VSM_N_ORG/$VSM_N_NAME into $(anfs_display "$VSM_S_FILE") (exit $rc)"
+  out=""
+  _vsm_done "$change" "secret $VSM_N_ORG/$VSM_N_NAME" "encrypted to $n reader$( (( n == 1 )) || printf s)"
+  _vsm_commit "$VSM_S_FILE"
+  anfs_result secret "$VSM_N_ORG/$VSM_N_NAME" readers# "$n"
+  anfs_changes_end "secret $VSM_N_ORG/$VSM_N_NAME: set"
+}
+
+# Re-encrypt every secret of the store to VSM_RD_* (written first), this host's key decrypting;
+# the file as it was when it fails. Usage: _vsm_store_rewrite <file> <org>
+_vsm_store_rewrite() {
+  local f="$1" org="$2" back rc=0 n
+  n=$(vsm_store_names "$f" | grep -c . || true)
+  if (( n == 0 )); then
+    vsm_store_write "$f" "$org"
+    return 0
+  fi
+  back=$(mktemp "${f%/*}/.secrets.toml.was.XXXXXX") || anfs_die "could not write in $(anfs_display "${f%/*}")"
+  cp -p -- "$f" "$back" || { rm -f -- "$back"; anfs_die "could not keep a copy of $(anfs_display "$f")"; }
+  vsm_store_write "$f" "$org"
+  vsm_store_fnox "$f" reencrypt --force --provider "$VSM_STORE_PROVIDER" </dev/null >/dev/null 2>&1 || rc=$?
+  if (( rc != 0 )); then
+    mv -f -- "$back" "$f"
+    anfs_fail 77 "$org's secrets could not be encrypted again with this host's key (fnox reencrypt: exit $rc): left as they were"
+  fi
+  rm -f -- "$back"
+  REPLY=$n
+}
+
+# This host may re-encrypt <org>'s store: it has a key, and it is a reader (when there are secrets)
+_vsm_store_may_rewrite() {
+  local f="$1" org="$2" n pub
+  n=$(vsm_store_names "$f" | grep -c . || true)
+  (( n )) || return 0
+  vsm_key_pub || anfs_fail_next 77 "vsm key create" "this host has no key: only a reader of $org can re-encrypt its $n secrets"
+  pub=$REPLY
+  vsm_store_this "$pub" || {
+    local who="" i
+    for (( i = 0; i < ${#VSM_RD_KEY[@]}; i++ )); do who+="${who:+, }${VSM_RD_NAME[i]:-${VSM_RD_KEY[i]:0:16}...}"; done
+    anfs_fail 77 "this host is not one of $org's readers: run it on one ($who), which re-encrypts its $n secrets"
+  }
+}
+
+cmd_init() {
+  local org="$1" pub="" host made=false
+  _vsm_store_for "$org"
+  vsm_host_name; host=$REPLY
+  if vsm_key_pub; then
+    pub=$REPLY
+  else
+    vsm_age_keygen || anfs_fail_next 69 "ppm install anfs/age" "no age-keygen to make this host's key with"
+    _vsm_row create "key $host" "$(anfs_display "$ANFS_VSM_STATE_HOME/age.key") (0600)"
+    made=true
+  fi
+  vsm_store_readers "$VSM_S_FILE"
+  if [[ ! -f "$VSM_S_FILE" ]]; then
+    _vsm_row create "store $org" "$(anfs_display "$VSM_S_FILE"), $host its first reader"
+  fi
+  if (( ${#VSM_ROWS[@]} == 0 )); then
+    anfs_change "store $org" keep - "$(anfs_display "$VSM_S_FILE")"
+    anfs_changes_end "$org: this host's key and its store are there already" "anfs secret reader list $org"
+    return
+  fi
+  _vsm_plan "$org: to set up"
+  if $made; then
+    vsm_key_make || true
+    vsm_key_pub || anfs_die "the key made cannot be read back"
+    pub=$REPLY
+    _vsm_done create "key $host" "public key $pub"
+  fi
+  if [[ ! -f "$VSM_S_FILE" ]]; then
+    VSM_RD_KEY=("$pub") VSM_RD_NAME=("$host")
+    vsm_store_write "$VSM_S_FILE" "$org"
+    _vsm_done create "store $org" "$(anfs_display "$VSM_S_FILE"), read by $host"
+    _vsm_commit "$VSM_S_FILE"
+  fi
+  anfs_result org "$org" key "$pub" host "$host"
+  anfs_changes_end "$org: set up" "anfs secret set $org/<name>"
+}
+
+cmd_reader_list() {
+  local org="$1" pub="" i this
+  _vsm_store_for "$org"
+  [[ -f "$VSM_S_FILE" ]] || anfs_fail_next 69 "anfs secret reader add $org" "$org has no store here yet ($(anfs_display "$VSM_S_FILE"))"
+  vsm_key_pub 2>/dev/null && pub=$REPLY
+  vsm_store_readers "$VSM_S_FILE"
+  for (( i = 0; i < ${#VSM_RD_KEY[@]}; i++ )); do
+    this=no
+    [[ "${VSM_RD_KEY[i]}" != "$pub" ]] || this=yes
+    anfs_row "${VSM_RD_NAME[i]}" "${VSM_RD_KEY[i]}" "$this"
+  done | anfs_table
+}
+
+cmd_reader_add() {
+  local org="$1" who="${2:-}" name="${CLI_OPT[name]:-}" pub host n i
+  _vsm_store_for "$org"
+  vsm_host_name; host=$REPLY
+  if [[ -z "$who" || "$who" == "$host" ]]; then
+    vsm_key_pub || case $? in
+      77) anfs_fail_next 77 "vsm key create" "this host has no key to add" ;;
+      *) anfs_fail_next 69 "ppm install anfs/age" "no age-keygen to read this host's key with" ;;
+    esac
+    pub=$REPLY name=${name:-$host}
+  elif [[ "$who" =~ $VSM_AGE_PUB_RE ]]; then
+    pub=$who
+    [[ -n "$name" ]] || cli_usage_err "--name: the reader's name (the host whose key it is)"
+  else
+    cli_usage_err "$who is not this host ($host) nor a public key (age1...): run vsm key show on it, then pass its key with --name $who"
+  fi
+  [[ -z "$name" || "$name" =~ ^[a-z0-9][a-z0-9._-]*$ ]] || cli_usage_err "--name: lower-case letters, digits, ., - and _"
+  vsm_store_readers "$VSM_S_FILE"
+  if vsm_store_this "$pub"; then
+    local had=${VSM_RD_NAME[REPLY]:-$name}
+    anfs_change "reader $had" keep - "reads $org's secrets already"
+    anfs_changes_end "$org: $had reads it already"
+    return
+  fi
+  for (( i = 0; i < ${#VSM_RD_NAME[@]}; i++ )); do
+    [[ "${VSM_RD_NAME[i]}" != "$name" ]] || anfs_fail 73 "$org has a reader named $name already, with another key: anfs secret reader remove $org $name first"
+  done
+  _vsm_store_may_rewrite "$VSM_S_FILE" "$org"
+  n=$(vsm_store_names "$VSM_S_FILE" | grep -c . || true)
+  if [[ -f "$VSM_S_FILE" ]]; then
+    local again=""
+    (( n == 0 )) || again=", its $n secret$( (( n == 1 )) || printf s) encrypted again"
+    _vsm_row create "reader $name" "$pub$again"
+  else
+    _vsm_row create "store $org" "$(anfs_display "$VSM_S_FILE"), $name its first reader"
+  fi
+  _vsm_plan "$org: a reader to add"
+  VSM_RD_KEY+=("$pub") VSM_RD_NAME+=("$name")
+  _vsm_store_rewrite "$VSM_S_FILE" "$org"
+  _vsm_done create "reader $name" "reads $org's ${n} secret$( (( n == 1 )) || printf s)"
+  _vsm_commit "$VSM_S_FILE"
+  anfs_result org "$org" reader "$name" key "$pub" secrets# "$n"
+  anfs_changes_end "$org: $name reads it"
+}
+
+cmd_reader_remove() {
+  local org="$1" who="$2" i at=-1 n name
+  _vsm_store_for "$org"
+  [[ -f "$VSM_S_FILE" ]] || anfs_fail_next 69 "anfs secret reader add $org" "$org has no store here yet ($(anfs_display "$VSM_S_FILE"))"
+  vsm_store_readers "$VSM_S_FILE"
+  for (( i = 0; i < ${#VSM_RD_KEY[@]}; i++ )); do
+    [[ "${VSM_RD_KEY[i]}" != "$who" && "${VSM_RD_NAME[i]}" != "$who" ]] || { at=$i; break; }
+  done
+  (( at >= 0 )) || anfs_fail_next 1 "anfs secret reader list $org" "$who is not one of $org's readers"
+  (( ${#VSM_RD_KEY[@]} > 1 )) || anfs_fail 1 "${VSM_RD_NAME[at]:-$who} is $org's last reader: removing it leaves its secrets readable by nobody"
+  _vsm_store_may_rewrite "$VSM_S_FILE" "$org"
+  name=${VSM_RD_NAME[at]:-${VSM_RD_KEY[at]}}
+  n=$(vsm_store_names "$VSM_S_FILE" | grep -c . || true)
+  _vsm_row remove "reader $name" "its $n secret$( (( n == 1 )) || printf s) encrypted again to the $(( ${#VSM_RD_KEY[@]} - 1 )) left"
+  _vsm_plan "$org: a reader to remove"
+  VSM_RD_KEY=("${VSM_RD_KEY[@]:0:at}" "${VSM_RD_KEY[@]:at+1}")
+  VSM_RD_NAME=("${VSM_RD_NAME[@]:0:at}" "${VSM_RD_NAME[@]:at+1}")
+  _vsm_store_rewrite "$VSM_S_FILE" "$org"
+  _vsm_done remove "reader $name" "no longer reads $org's secrets"
+  (( n == 0 )) || anfs_warn "$name may have kept what it read (git keeps the old file): change those $n secrets' values too (anfs secret set $org/<name>)"
+  _vsm_commit "$VSM_S_FILE"
+  anfs_result org "$org" reader "$name" secrets# "$n"
+  anfs_changes_end "$org: $name no longer reads it"
 }
 
 cli_dispatch "$@"

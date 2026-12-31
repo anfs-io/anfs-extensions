@@ -130,6 +130,52 @@ argument.
 Exit codes are core's: 64 usage, 69 missing (a plugin for a type), 73 exists, 77 needs a terminal,
 2 ambiguous (a vault of two accounts, without `--account`), 1 otherwise.
 
+## An organisation's secrets: age-in-git (store.sh)
+
+An organisation's secrets are not the person's (sardine anfs-ftkl4 Q1-Q4): they live encrypted in
+the organisation's own repository and are read by each host with its own key, through anfs's
+secrets contract (`anfs secret`, core's `lib/anfs/secrets.sh`), whose adapter is vsm's
+`~/.local/lib/anfs.d/vsm/secret` (`get`, `exec` and `set` to `vsm secret`, `reader` to `vsm
+reader`). The person's guide is core's `docs/guides/secrets.md`.
+
+- **This host's key**: one age identity per host, for every organisation,
+  `~/.local/state/anfs/tools/vsm/age.key` (0600, its directory 0700), made once by `vsm key
+  create` with age-keygen (anfs/age). Its public half is the line age-keygen writes in it (`#
+  public key: age1...`, else `age-keygen -y`). It is never printed, copied or put in an argument:
+  fnox gets its path (`FNOX_AGE_KEY_FILE`). `vsm key show`: the public key, the host's name, the
+  file.
+- **The store**: `secrets/secrets.toml` in the organisation's default source (`anfs source path
+  <org>/anfs`), a fnox config of one provider, `[providers.readers]` (`type = "age"`, its
+  `recipients` the readers' public keys, each with its host's name as the comment after it: fnox
+  refuses keys of its own in a provider), and `[secrets]`, each value age ciphertext encrypted to
+  every reader. A secret's name in the file is fnox's (an environment variable's): `<org>/<name>`'s
+  `<name>` upper-cased with `-` as `_` (`rws/github-app-private-key`: `GITHUB_APP_PRIVATE_KEY`).
+  The file is 0644 (ciphertext and public keys); vsm writes it through a temp file beside it, then
+  `mv`, and a re-encryption that fails puts the old file back.
+- **fnox, isolated**: every `FNOX_*` of the caller unset, `FNOX_CONFIG_DIR` an empty directory of
+  vsm's state (`fnox-none/`: no global config, none of the person's providers, no project's
+  `fnox.toml`), the store named by `--config`, `--no-daemon`, `--non-interactive`, stdin closed
+  or the value's pipe. A value reaches fnox on its stdin (`printf` is a builtin: in no argv).
+
+| Command | Does |
+| --- | --- |
+| `vsm key create [--if-missing]` | This host's key, once (73 when there is one; `--if-missing`: 0). No age-keygen: 69. `next:` the reader command, with the public key |
+| `vsm key show`, `vsm key list` | The public half (never the private one); no key: 77 |
+| `vsm secret init <org>` | What a host's setup needs once: this host's key and the organisation's store, this host its first reader; each only when it is not there |
+| `vsm secret get <org>/<name>\|<name>` | The value alone on stdout. A bare name is the person's own (their values file through anfs/fnox's generated config, `--timeout ANFS_VSM_TIMEOUT`) |
+| `vsm secret exec <name>... -- <cmd>` | Each in a variable (its fnox name, or `VAR=<name>`); one unreadable stops it first; then the exit is CMD's |
+| `vsm secret set <org>/<name>` | The value from stdin, or a hidden prompt at a terminal (twice); empty: 1. Encrypted with the readers' public keys alone. A bare name: 64 (`vsm secret create` is the person's) |
+| `vsm reader list <org>` | `HOST KEY CURRENT` (`yes` for this host's key) |
+| `vsm reader add <org> [host\|age1... --name N]` | This host (none given, or its name), or another's public key with `--name`. The first reader makes the store. With secrets in it, each is encrypted again to every reader (`fnox reencrypt`), so this host must be a reader (77 otherwise, naming the readers); an empty store takes a new host adding itself. The same key: 0, nothing to do; another key under the name: 73 |
+| `vsm reader remove <org> <host\|key>` | Each secret encrypted again to the readers left; the last reader stays (1). Warns that what the host read is not taken back: change those values |
+
+`set`, `init` and `reader add|remove` write into the organisation's source: `--commit` commits the
+store there. Their exits, and `get`'s and `exec`'s, are the contract's: 0; 1 not found (no such
+name; this host not a reader; a value encrypted before it was one); 64 usage; 69 unavailable (no
+fnox, the organisation's source not here (`anfs source pull <org>/anfs`), no store); 77 locked
+(no key; the person's password manager locked or waiting on them). Each is `--grant terminal`:
+the toolkit API never runs them, so a value never leaves through it.
+
 ## fnox's providers
 
 Each account becomes `[providers.<name>]` with its plugin's lines, in
@@ -268,3 +314,10 @@ tests tagged for what a provider-per-vault type does otherwise (`vsm:account-pro
 runs the real fnox, when it is on PATH, to check that it loads the generated providers, and
 `item.bats` and `status.bats` to check `--dir` (plain values in the temp HOME).
 Answers "at a terminal" are piped in with `_ANFS_TEST_TERMINAL=1`, core's convention.
+
+`store.bats` (an organisation's secrets) runs the real fnox (mise's) through a shim that logs its
+argv, and `tests/fake/age-keygen`, which makes real X25519 keys with Ruby's OpenSSL in age's
+encoding (skipped without fnox, or a Ruby whose OpenSSL has X25519). It checks the key's and the
+store's modes, every exit code, re-encryption on reader add and remove with a second host's key,
+that the caller's `FNOX_*` never reach the store's fnox, and that the value is in no argv, output
+or file of the temp HOME.

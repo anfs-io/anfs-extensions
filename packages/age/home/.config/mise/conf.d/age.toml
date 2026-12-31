@@ -1,0 +1,5 @@
+# age from mise (anfs/age): age and age-keygen, aqua's FiloSottile/age on macOS and Linux alike.
+# vsm key create makes this host's key with age-keygen (sardine anfs-ftkl4 Q3); fnox encrypts
+# and decrypts the organisations' secrets with its own age library, so it needs only the key
+[tools]
+age = "latest"
