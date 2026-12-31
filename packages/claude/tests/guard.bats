@@ -33,9 +33,9 @@ setup() {
 #!/usr/bin/env bash
 case "\$*" in
   # wsm ls --json gives each space's sections (agm reads no space.yml): read from it at the call
-  "ls --space all --json") s=\$(yq ea -o json -I0 '[select(tag == "!!map")] | (.[] as \$x ireduce ({}; . * \$x)) | with_entries(select(.key == "agm" or .key == "dsm"))' "$SP/space.yml" 2>/dev/null)
+  "ls --space all --json"*) s=\$(yq ea -o json -I0 '[select(tag == "!!map")] | (.[] as \$x ireduce ({}; . * \$x)) | with_entries(select(.key == "agm" or .key == "dsm"))' "$SP/space.yml" 2>/dev/null)
                      jq -c --argjson s "\${s:-null}" 'map(. + {sections: (\$s // {})})' "$BATS_TEST_TMPDIR/fx/ls.json" ;;
-  "repo ls --space all --json") cat "$BATS_TEST_TMPDIR/fx/repos.json" ;;
+  "repo ls --space all --json"*) cat "$BATS_TEST_TMPDIR/fx/repos.json" ;;
   # wsm exec (anfs-7lsa5): where it ran, and with what stdin; what it says, the fixture's
   exec) { echo "\$PWD"; [ -t 0 ] && echo terminal || echo none; } > "$BATS_TEST_TMPDIR/fx/enter.ran"
        cat "$BATS_TEST_TMPDIR/fx/enter.txt" 2>/dev/null || true ;;
@@ -115,6 +115,18 @@ edit() { hook before-edit '{"session_id":"s1","cwd":"'"$SP"'","tool_name":"Edit"
   printf 'the notes\n' > "$SP/NOTES.md"
   hook start '{"session_id":"abc-1","cwd":"'"$SP"'"}'
   [ "$(jq -r .hookSpecificOutput.additionalContext <<< "$output")" = $'wsm: acme: linked 1 file\nwsm: acme: not done (on_enter ask, no terminal): clone "app"; wsm install acme does it\n\nthe notes' ] || { echo "$output"; false; }
+}
+
+@test "start: Claude Code's process as --pid, so agm records a session it did not start (agm session ls); stop takes it away" {
+  local R="$XDG_STATE_HOME/anfs/tools/agm/sessions"
+  # the hook run under a process named claude (a link to bash: its command's name is claude), as Claude Code runs it
+  mkdir -p "$BATS_TEST_TMPDIR/cc" && ln -s "$(command -v bash)" "$BATS_TEST_TMPDIR/cc/claude"
+  run "$BATS_TEST_TMPDIR/cc/claude" -c 'echo "$$" > "$1/cc/pid"; "$2" start <<< "$3"; [ -f "$4/claude_abc-1" ] && cut -f1,2,5,7 "$4/claude_abc-1"; true' \
+    _ "$BATS_TEST_TMPDIR" "$GUARD" '{"session_id":"abc-1","cwd":"'"$SP"'"}' "$R"
+  [ "$status" -eq 0 ]
+  [ "$output" = "claude:abc-1"$'\t'"$(cat "$BATS_TEST_TMPDIR/cc/pid")"$'\t'"acme"$'\t'"claude" ] || { echo "$output"; ls -la "$R" 2>&1; false; }
+  hook stop '{"session_id":"abc-1","cwd":"'"$SP"'","hook_event_name":"SessionEnd"}'
+  [ ! -e "$R/claude_abc-1" ]
 }
 
 @test "stop: SessionEnd ends the session's notes in every job, wherever it is; a subagent's edits are its own, ended by its SubagentStop" {

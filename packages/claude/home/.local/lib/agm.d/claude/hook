@@ -11,9 +11,13 @@
 #                      is refused, and wim verify; dsm records it as who wrote and asked); then
 #                      `wsm exec` in <cwd>, with no terminal (anfs-7lsa5: entering the space
 #                      completes it as its wsm.on_enter says; ask, the default, makes the links and
-#                      names the rest), and `agm hook run start --json --dir <cwd>`: what wsm said,
-#                      then the runner's text, as the session's additionalContext (the space's
-#                      context: cxm's CONTEXT.md, by default)
+#                      names the rest), and `agm hook run start --json --dir <cwd> --pid <Claude
+#                      Code's process>`: what wsm said, then the runner's text, as the session's
+#                      additionalContext (the space's context: cxm's CONTEXT.md, by default). The
+#                      pid lets agm list a session it did not start (agm session ls, HOST
+#                      terminal) while that process lives: the first ancestor whose command is
+#                      claude, or a node running @anthropic-ai/claude-code's cli.js, within six
+#                      levels (wsm.d/claude/hook's walk); none found: no --pid
 #   hook before-edit   PreToolUse (Edit|Write|MultiEdit|NotebookEdit), sync: tool_input's
 #                      file_path (or notebook_path) to `agm hook run before-edit --json`. decision
 #                      deny: the permission decision deny, the runner's text its reason; note: no
@@ -162,8 +166,28 @@ _hook_json() {
   REPLY="\"$t\""
 }
 
+# The Claude Code process this hook runs under, into REPLY; 1 when none within six levels (the
+# same walk as wsm.d/claude/hook's)
+_hook_claude_pid() {
+  local p="$PPID" i out ppid comm base args
+  REPLY=""
+  for (( i = 0; i < 6; i++ )); do
+    [[ "$p" =~ ^[0-9]+$ ]] && (( p > 1 )) || return 1
+    out=$(LC_ALL=C ps -o ppid= -o comm= -p "$p" 2>/dev/null) || return 1
+    read -r ppid comm <<< "$out"
+    base="${comm##*/}"
+    if [[ "$base" == claude ]]; then REPLY="$p"; return 0; fi
+    if [[ "$base" == node* ]]; then
+      args=$(LC_ALL=C ps -o args= -p "$p" 2>/dev/null) || args=""
+      if [[ "$args" == *claude-code/cli.js* ]]; then REPLY="$p"; return 0; fi
+    fi
+    p="$ppid"
+  done
+  return 1
+}
+
 _hook_start() {
-  local dir out text='""' said=""
+  local dir out text='""' said="" pid=()
   _hook_env
   _hook_str cwd || REPLY="$PWD"
   dir="$REPLY"
@@ -172,7 +196,8 @@ _hook_start() {
     said=$(cd "$dir" 2>/dev/null && "$HOOK_WSM" exec < /dev/null 2>/dev/null) || true
   fi
   if [ -x "$HOOK_AGM" ]; then
-    out=$("$HOOK_AGM" hook run start --json --dir "$dir" < /dev/null 2>/dev/null) || true
+    ! _hook_claude_pid || pid=(--pid "$REPLY")
+    out=$("$HOOK_AGM" hook run start --json --dir "$dir" "${pid[@]}" < /dev/null 2>/dev/null) || true
     case "$out" in '{"event":"start"'*'}') ! _hook_raw text "$out" || text="$REPLY" ;; esac
   fi
   if [ -n "$said" ]; then
