@@ -68,3 +68,20 @@ setup() {
   [ "$(cat "$HOME/.bash_login")" = yours ]
   [ -e "$HOME/.bashrc.pre-ppm" ] && [ -e "$HOME/.bash_login.pre-ppm" ]
 }
+
+@test "under a package root (its rc files in the root, not the home): the home's rc, with anfs's line, stays; one an earlier install moved aside is put back (anfs-ly8tf)" {
+  ppm_extensions() { return 0; }
+  printf '# Debian\n# >>> anfs >>>\neval x\n# <<< anfs <<<\n' > "$HOME/.bashrc"
+  run pre_install
+  [ "$status" -eq 0 ] && [ -z "$output" ]
+  grep -qx '# >>> anfs >>>' "$HOME/.bashrc"
+  [ ! -e "$HOME/.bashrc.pre-ppm" ]
+  # an install before this fix moved it: the home had no rc; the next install puts it back
+  mv "$HOME/.bashrc" "$HOME/.bashrc.pre-ppm"
+  run pre_install
+  [[ "$output" == *"Restored your .bashrc (from .bashrc.pre-ppm)"* ]]
+  grep -qx '# >>> anfs >>>' "$HOME/.bashrc"
+  run post_remove
+  [ -z "$output" ]
+  grep -qx '# >>> anfs >>>' "$HOME/.bashrc"
+}

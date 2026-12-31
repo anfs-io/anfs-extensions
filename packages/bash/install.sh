@@ -6,8 +6,18 @@
 # and can copy anything they want into their own repo.
 # ~/.profile is left alone, but note that shipping ~/.bash_profile stops bash login shells from
 # reading it — .bashrc sets the base env (PATH, brew, XDG) itself for that reason.
+# Under a package root (a new machine's, anfs-u2r9o) this package's rc files go into the root, not
+# the home: the home's rc is the person's own, with anfs's line in it (install.sh's block), and it
+# stays where it is (moved, it left the home with no rc at all: no anfs, no framework, no prompt
+# of its own; anfs-ly8tf). One an earlier install moved aside there is put back.
+_bash_in_root() { declare -F ppm_extensions >/dev/null && ppm_extensions; }
+
 pre_install() {
   local f saved moved=""
+  if _bash_in_root; then
+    _bash_restore
+    return 0
+  fi
   for f in .bashrc .bash_profile .bash_login; do
     [[ -e "$HOME/$f" && ! -L "$HOME/$f" ]] || continue
     # Never clobber an earlier backup: the next after the newest, so the highest is the latest
@@ -59,6 +69,19 @@ post_install() {
   ppm_login_shell bash "$prefix/bin/bash"
 }
 
+# Each rc of the home's that is not there: its newest backup put back (the highest .pre-ppm.<n>,
+# else .pre-ppm), the older ones left
+_bash_restore() {
+  local f newest
+  for f in .bashrc .bash_profile .bash_login; do
+    [[ ! -e "$HOME/$f" && ! -L "$HOME/$f" ]] || continue
+    newest=$(_bash_backups "$f" | tail -n 1)
+    [[ -n "$newest" ]] || continue
+    mv "$newest" "$HOME/$f"
+    user_message "Restored your $f (from $(basename "$newest"))"
+  done
+}
+
 # Put back the most recent backup (the highest .pre-ppm.<n>, else .pre-ppm) if this package's link
 # is gone, so removing anfs/bash leaves a working shell on a machine whose distro rc we moved aside;
 # the older backups stay where they are.
@@ -69,14 +92,7 @@ post_install() {
 # during a remove would be a bigger surprise than leaving it. The /etc/shells line stays for the
 # same reason plus two more: it is machine-wide, and it is still accurate. Just say what to run.
 post_remove() {
-  local f newest
-  for f in .bashrc .bash_profile .bash_login; do
-    [[ ! -e "$HOME/$f" && ! -L "$HOME/$f" ]] || continue
-    newest=$(_bash_backups "$f" | tail -n 1)
-    [[ -n "$newest" ]] || continue
-    mv "$newest" "$HOME/$f"
-    user_message "Restored your $f (from $(basename "$newest"))"
-  done
+  _bash_restore
 
   [[ "$(os)" == "macos" ]] || return 0
   local prefix current
