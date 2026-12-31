@@ -4,11 +4,14 @@
 # package's install.sh (post_install: settings install; post_remove: settings remove), from the
 # package's own copy: post_remove runs after the unstow.
 #
-#   settings install                  merge ours in (exit 1 when refused or not written)
+#   settings install                  merge ours in (exit 1 when refused or not written), with
+#                                     Remote Control at start and anfs's folders trusted (below)
 #   settings remove                   take ours out; the file goes when nothing else is in it
 #   settings status                   ok, missing (none of ours there: Claude Code may not be
 #                                     used), outdated, invalid or refused; a warning saying why,
 #                                     and exit 1, for the last three
+#   settings __plan                   what install would change, a line each (install_check)
+#   settings __callback ...           install, for wsm's space.installed and space.removed
 #
 # The file is user scope: one place, every session on the machine. This package owns its own
 # hooks there and nothing else: the person's keys and hooks (herdr's too) are kept; the file is
@@ -79,9 +82,13 @@ GUARD_TIMEOUT=5
 START_TIMEOUT=15
 EDIT_TOOLS="Edit|Write|MultiEdit|NotebookEdit"
 
-cli_cmd install "Merge the coordinator's hooks and the status line into ~/.claude/settings.json" --host
-cli_cmd remove "Take them out of ~/.claude/settings.json" --host --alias rm
-cli_cmd status "Whether they are in ~/.claude/settings.json as install writes them" --detail text
+cli_cmd install "Merge the coordinator's hooks and the status line into ~/.claude/settings.json
+
+Also Remote Control at every session's start while agm's ANFS_AGM_REMOTE is
+on, and anfs's folders (the organisations', their jobs', the spaces')
+trusted in ~/.claude.json" --host
+cli_cmd remove "Take them out of ~/.claude/settings.json and ~/.claude.json" --host --alias rm
+cli_cmd status "Whether they are in Claude Code's files as install writes them" --detail text
 cli_cmd guard "Whether agm's guard (its before-edit hook) is in ~/.claude/settings.json" --detail text
 cli_standard
 
@@ -153,24 +160,177 @@ _merged() {
   printf '%s' "$body" | CLAUDE_WANT="$want" CLAUDE_SL="$sl" yq -p json -o json -I2 "$MERGE" 2>/dev/null
 }
 
-# The state of our hooks (and statusLine) in ~/.claude/settings.json, into REPLY: ok, missing
-# (none of ours there), outdated, invalid (not a JSON object), refused (a link); FILE the file,
-# NEW what install writes, BARE the file without ours; SL_THEIRS the person's own statusLine
-# command when there is one ("" otherwise)
+# --- Remote Control and folder trust (anfs-foxoq) ---------------------------------------------
+#
+# Beyond its hooks, the package keeps two things of Claude Code's for anfs (code.claude.com's docs,
+# cited on anfs-foxoq):
+#
+#   remoteControlAtStartup   in ~/.claude/settings.json (user scope: a project's true is ignored),
+#                            true while agm's ANFS_AGM_REMOTE is on (anfs setup's "use your agents
+#                            from your phone?"); off: what we set is set back
+#   folder trust             projects["<dir>"].hasTrustDialogAccepted in ~/.claude.json, the docs'
+#                            way to trust a folder by hand, for every organisation's directory, its
+#                            jobs' root and every space's directory (each by itself: a parent's
+#                            trust does not count for a folder's own allow rules), keyed as Claude
+#                            Code keys it: a git repository's root (a worktree's, its main
+#                            checkout's), else the directory itself (physical)
+#
+# Remote Control's one-time "Enable Remote Control?" is not written: the docs say where neither is
+# kept nor that it may be written by hand ("answer y once; it won't ask again").
+#
+# What install changed, and what was there before, is recorded (STATE: changes.json), so remove,
+# a space gone and the setting turned off undo only that, and only where it is still what we wrote.
+
+CLAUDE_JSON="$HOME/.claude.json"
+REC_FILE=""
+if anfs_path_reply tool state tool=claude-anfs; then REC_FILE="$REPLY/changes.json"; fi
+
+# The record (JSON, {} when none) into REPLY
+_rec() {
+  REPLY='{}'
+  [[ -n "$REC_FILE" && -f "$REC_FILE" ]] || return 0
+  REPLY=$(jq -c 'if type == "object" then . else {} end' "$REC_FILE" 2>/dev/null) || REPLY='{}'
+}
+
+# Write the record <json> ({} or empty: the file goes)
+_rec_write() {
+  local j="$1"
+  [[ -n "$REC_FILE" ]] || return 0
+  if [[ -z "$j" || "$j" == "{}" ]]; then rm -f -- "$REC_FILE"; return 0; fi
+  mkdir -p -- "${REC_FILE%/*}" && anfs_write_atomic "$REC_FILE" "$j"$'\n' 600
+}
+
+# on or off: agm's ANFS_AGM_REMOTE (off when agm cannot say). agm and wsm are run from where anfs
+# installs its tools (anfs_tool_bin), not PATH: a callback or a service may have neither on it
+_remote_want() {
+  local v
+  anfs_tool_bin agm
+  v=$("$REPLY" config show ANFS_AGM_REMOTE 2>/dev/null </dev/null) || v=off
+  [[ "$v" == on ]] && REPLY=on || REPLY=off
+}
+
+# The key Claude Code keeps <dir>'s trust by, into REPLY: the git repository's root (a worktree's
+# main checkout's) when it is in one that is not the home, else the directory, physical when it exists
+_trust_key() {
+  local d="$1" c
+  REPLY="$d"
+  [[ -d "$d" ]] || return 0
+  d=$(cd -P -- "$d" 2>/dev/null && pwd -P) || return 0
+  REPLY="$d"
+  command -v git >/dev/null 2>&1 || return 0
+  c=$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0
+  if [[ "$c" == */.git ]]; then c="${c%/.git}"
+  else c=$(git -C "$d" rev-parse --show-toplevel 2>/dev/null) || return 0
+  fi
+  [[ -z "$c" || "$c" == "$HOME" ]] || REPLY="$c"
+}
+
+# The folders to trust, as a JSON array into TRUST_WANT: every organisation's directory and its
+# jobs' root (the paths register's), every space's directory (wsm ls, every organisation's)
+_trust_want() {
+  local org dir out
+  local -a keys=()
+  while IFS=$'\t' read -r org dir; do
+    [[ -n "$dir" ]] || continue
+    _trust_key "$dir"; keys+=("$REPLY")
+    if anfs_path_reply job data "org=$org" job=_; then _trust_key "${REPLY%/*}"; keys+=("$REPLY"); fi
+  done < <(anfs_orgs_dirs)
+  anfs_tool_bin wsm
+  out=$(ANFS_SCOPE=all "$REPLY" ls --json 2>/dev/null </dev/null) || out='[]'
+  while IFS= read -r dir; do
+    [[ -n "$dir" && -d "$dir" ]] || continue
+    _trust_key "$dir"; keys+=("$REPLY")
+  done < <(jq -r '.[]? | .dir // empty' <<< "${out:-[]}" 2>/dev/null)
+  TRUST_WANT=$( ((${#keys[@]})) && printf '%s\n' "${keys[@]}" | jq -R 'select(length > 0)' | jq -s -c 'unique') || TRUST_WANT='[]'
+  [[ -n "$TRUST_WANT" ]] || TRUST_WANT='[]'
+}
+
+# remoteControlAtStartup: <settings> (stdin) as {f: the file, r: the record's remote} for $want
+# (on|off) and $rec (the record's remote, null: none)
+RC_JQ='. as $c |
+  if $want == "on" then
+    if $rec != null then {f: ($c | .remoteControlAtStartup = true), r: $rec}
+    elif $c.remoteControlAtStartup == true then {f: $c, r: null}
+    else {f: ($c | .remoteControlAtStartup = true), r: {had: ($c | has("remoteControlAtStartup")), value: $c.remoteControlAtStartup}}
+    end
+  elif $rec != null and $c.remoteControlAtStartup == true then
+    {f: (if $rec.had then $c | .remoteControlAtStartup = $rec.value else $c | del(.remoteControlAtStartup) end), r: null}
+  else {f: $c, r: null}
+  end'
+
+# Folder trust: <claude.json> (stdin) as {f, r, add, undo} for $want (the folders) and $rec (the
+# record's trust: folder -> {entry, key, value}, what was there before we trusted it)
+TRUST_JQ='. as $c | ($c.projects // {}) as $p |
+  def wanted($k): any($want[]; . == $k);
+  reduce $want[] as $k ({f: $c, r: {}, add: [], undo: []};
+    if $rec[$k] != null then .r[$k] = $rec[$k] | (if .f.projects[$k].hasTrustDialogAccepted != true then .add += [$k] else . end) | .f.projects[$k].hasTrustDialogAccepted = true
+    elif $p[$k].hasTrustDialogAccepted == true then .
+    else .r[$k] = {entry: ($p | has($k)), key: (($p[$k] // {}) | has("hasTrustDialogAccepted")), value: ($p[$k] // {}).hasTrustDialogAccepted}
+      | .add += [$k] | .f.projects[$k].hasTrustDialogAccepted = true
+    end)
+  | reduce ($rec | keys[] | select(wanted(.) | not)) as $k (.;
+      if .f.projects[$k].hasTrustDialogAccepted == true then
+        .undo += [$k] |
+        if ($rec[$k].entry | not) then
+          (if (.f.projects[$k] | keys) == ["hasTrustDialogAccepted"] then del(.f.projects[$k]) else del(.f.projects[$k].hasTrustDialogAccepted) end)
+        elif $rec[$k].key then .f.projects[$k].hasTrustDialogAccepted = $rec[$k].value
+        else del(.f.projects[$k].hasTrustDialogAccepted)
+        end
+      else . end)
+  | if (.f.projects // {}) == {} then del(.f.projects) else . end'
+
+# <json> as Claude Code writes its files (two spaces), into REPLY
+_pretty() { REPLY=$(jq --indent 2 . <<< "$1" 2>/dev/null); }
+
+# The state of our hooks, statusLine and remoteControlAtStartup in ~/.claude/settings.json, into
+# REPLY: ok, missing (none of ours there), outdated, invalid (not a JSON object), refused (a link);
+# FILE the file, NEW what install writes, BARE the file without ours; SL_THEIRS the person's own
+# statusLine command when there is one ("" otherwise); RC_WANT on|off, RC_REC the record's remote
+# after install (JSON, null: none), RC_SET what install does to it (on, off or "")
 _state() {
-  local cur="" want
-  FILE="$HOME/.claude/settings.json" NEW="" BARE="" SL_THEIRS=""
+  local cur="" want rec out
+  FILE="$HOME/.claude/settings.json" NEW="" BARE="" SL_THEIRS="" RC_REC=null RC_SET=""
+  _remote_want; RC_WANT="$REPLY"
   if [[ -L "$FILE" ]]; then REPLY=refused; return 0; fi
   _want; want="$REPLY"
   _statusline
   NEW=$(_merged "$FILE" "$want" "$REPLY") && BARE=$(_merged "$FILE" '{}') ||
     { NEW="" BARE=""; REPLY=invalid; return 0; }
   SL_THEIRS=$(printf '%s' "$NEW" | yq -p json -r 'select(.statusLine != null and ('"$SL_OURS"' | not)) | .statusLine.command // "(not a command)"' 2>/dev/null) || SL_THEIRS=""
+  _rec; rec=$(jq -c '.remote // null' <<< "$REPLY")
+  out=$(jq -c --arg want "$RC_WANT" --argjson rec "$rec" "$RC_JQ" <<< "$NEW") || { REPLY=invalid; return 0; }
+  RC_REC=$(jq -c '.r' <<< "$out")
+  [[ "$(jq -c '.f.remoteControlAtStartup' <<< "$out")" == "$(jq -c '.remoteControlAtStartup' <<< "$NEW")" ]] ||
+    { [[ "$RC_WANT" == on ]] && RC_SET=on || RC_SET=off; }
+  NEW=$(jq -c '.f' <<< "$out" | yq -p json -o json -I2 .)
+  BARE=$(jq -c --arg want off --argjson rec "$rec" "$RC_JQ | .f" <<< "$BARE" | yq -p json -o json -I2 .)
   [[ ! -f "$FILE" ]] || cur=$(yq -p json -o json -I2 . "$FILE" 2>/dev/null) || cur=""
   if [[ ! -f "$FILE" || "$cur" == "$BARE" ]]; then REPLY=missing
   elif [[ "$cur" == "$NEW" ]]; then REPLY=ok
   else REPLY=outdated
   fi
+}
+
+# The state of the folders' trust in ~/.claude.json, into TSTATE: ok, outdated, invalid (not a
+# JSON object), refused (a link); TNEW what install writes, TBARE the file without our trust,
+# TREC the record's trust after install, TADD the folders install trusts, TUNDO those it gives back
+# (newline-separated). <bare>: true for remove's (nothing wanted)
+_tstate() {
+  local cur rec out want
+  TNEW="" TBARE="" TREC='{}' TADD="" TUNDO=""
+  if [[ -L "$CLAUDE_JSON" ]]; then TSTATE=refused; return 0; fi
+  if [[ -f "$CLAUDE_JSON" ]]; then
+    cur=$(jq -c 'if type == "object" then . else error("not an object") end' "$CLAUDE_JSON" 2>/dev/null) || { TSTATE=invalid; return 0; }
+  else
+    cur='{}'
+  fi
+  _rec; rec=$(jq -c '.trust // {}' <<< "$REPLY")
+  if [[ "${1:-}" == true ]]; then want='[]'; else _trust_want; want="$TRUST_WANT"; fi
+  out=$(jq -c --argjson want "$want" --argjson rec "$rec" "$TRUST_JQ" <<< "$cur") || { TSTATE=invalid; return 0; }
+  TNEW=$(jq -c '.f' <<< "$out") TREC=$(jq -c '.r' <<< "$out")
+  TADD=$(jq -r '.add[]' <<< "$out") TUNDO=$(jq -r '.undo[]' <<< "$out")
+  TBARE=$(jq -c --argjson want '[]' --argjson rec "$rec" "$TRUST_JQ | .f" <<< "$cur")
+  if [[ -z "$TADD$TUNDO" ]]; then TSTATE=ok; else TSTATE=outdated; fi
 }
 
 # Why our hooks are not right, for a warning (state <state>)
@@ -185,48 +345,148 @@ _why() {
   esac
 }
 
-# Write our hooks into ~/.claude/settings.json; 1 when refused or not written
-_install() {
-  local what="the coordinator's hooks, agm's hooks"
-  _state
-  case "$REPLY" in
-    invalid|refused) _why "$REPLY"; warn "$REPLY"; return 1 ;;
+# Why the folders' trust is not right, for a warning (TSTATE <state>)
+_twhy() {
+  local f n
+  f=$(anfs_display "$CLAUDE_JSON")
+  case "$1" in
+    outdated)
+      n=$(grep -c . <<< "$TADD") || n=0
+      REPLY="$f: $n of anfs's folders not trusted by Claude Code${TUNDO:+, and some trusted for spaces gone}: ppm install anfs/claude (or agm apply) trusts them" ;;
+    invalid) REPLY="$f is not a JSON object: anfs's folders are not trusted in it (Claude Code restores it: claude doctor)" ;;
+    refused) REPLY="$f is a link: anfs/claude trusts anfs's folders only in a file: make it a file, then ppm install anfs/claude" ;;
+    *) REPLY="" ;;
   esac
-  if [[ -n "$SL_THEIRS" ]]; then
-    echo "claude settings: statusLine is yours ($SL_THEIRS): kept; for the coordinator's line, have it also run '$HOOK' statusline with the same stdin and print what that prints"
+}
+
+# The record after install (<rc> the remote's, <trust> the trust's) into REPLY
+_rec_after() {
+  _rec
+  REPLY=$(jq -c --argjson rc "$1" --argjson tr "$2" '(if $rc == null then del(.remote) else .remote = $rc end) |
+    (if $tr == {} then del(.trust) else .trust = $tr end)' <<< "$REPLY")
+}
+
+# Write our hooks into ~/.claude/settings.json and trust anfs's folders in ~/.claude.json; 1 when
+# either was refused or not written
+_install() {
+  local what="the coordinator's hooks, agm's hooks" rc=0 state n rcrec
+  _state; state="$REPLY"; rcrec="$RC_REC"
+  case "$state" in
+    invalid|refused) _why "$state"; warn "$REPLY"; rc=1; rcrec=null ;;
+  esac
+  if (( rc == 0 )); then
+    if [[ -n "$SL_THEIRS" ]]; then
+      echo "claude settings: statusLine is yours ($SL_THEIRS): kept; for the coordinator's line, have it also run '$HOOK' statusline with the same stdin and print what that prints"
+    fi
+    if [[ "$state" == ok ]]; then echo "claude settings: up to date ($(anfs_display "$FILE"))"
+    elif ! { [[ -d "$HOME/.claude" ]] || mkdir -m 700 -- "$HOME/.claude"; } || ! anfs_write_atomic "$FILE" "$NEW"$'\n' 600; then
+      warn "cannot write $(anfs_display "$FILE")"; rc=1; rcrec=null
+    else
+      case "$RC_SET" in on) what+=", Remote Control at every session's start" ;; off) what+=", Remote Control at start set back" ;; esac
+      [[ -n "$SL_THEIRS" ]] || what+=" and the status line"
+      echo "claude settings: written ($(anfs_display "$FILE"): $what)"
+    fi
   fi
-  if [[ "$REPLY" == ok ]]; then echo "claude settings: up to date ($(anfs_display "$FILE"))"; return 0; fi
-  if ! { [[ -d "$HOME/.claude" ]] || mkdir -m 700 -- "$HOME/.claude"; } || ! anfs_write_atomic "$FILE" "$NEW"$'\n' 600; then
-    warn "cannot write $(anfs_display "$FILE")"
-    return 1
+  _rec; [[ $rc -eq 0 ]] || rcrec=$(jq -c '.remote // null' <<< "$REPLY")
+  _tstate
+  case "$TSTATE" in
+    invalid|refused)
+      _twhy "$TSTATE"; warn "$REPLY"
+      _rec; _rec_after "$rcrec" "$(jq -c '.trust // {}' <<< "$REPLY")"; _rec_write "$REPLY" || true
+      return 1 ;;
+  esac
+  if [[ "$TSTATE" == outdated ]]; then
+    _pretty "$TNEW"
+    if [[ "$REPLY" == "{}" && ! -f "$CLAUDE_JSON" ]] || anfs_write_atomic "$CLAUDE_JSON" "$REPLY"$'\n' 600; then
+      n=$(grep -c . <<< "$TADD") || n=0
+      echo "claude settings: $(anfs_display "$CLAUDE_JSON"): $n of anfs's folders trusted${TUNDO:+, $(grep -c . <<< "$TUNDO") given back}"
+    else
+      warn "cannot write $(anfs_display "$CLAUDE_JSON")"; _rec; TREC=$(jq -c '.trust // {}' <<< "$REPLY"); rc=1
+    fi
   fi
-  [[ -n "$SL_THEIRS" ]] || what+=" and the status line"
-  echo "claude settings: written ($(anfs_display "$FILE"): $what)"
+  _rec_after "$rcrec" "$TREC"
+  _rec_write "$REPLY" || { warn "cannot write $(anfs_display "$REC_FILE") (what anfs/claude changed)"; rc=1; }
+  return $rc
 }
 
 cmd_install() { _install; }
 
-# Take our hooks out of ~/.claude/settings.json; the file goes when nothing else is in it
+# Take our hooks out of ~/.claude/settings.json (the file goes when nothing else is in it), set
+# remoteControlAtStartup back and give back the folders' trust, where each is still ours
 cmd_remove() {
-  _state
-  case "$REPLY" in
-    missing|refused) return 0 ;;
-    invalid) _why "$REPLY"; warn "$REPLY"; return 0 ;;
+  local state rc=0
+  _state; state="$REPLY"
+  case "$state" in
+    missing|refused) ;;
+    invalid) _why "$state"; warn "$REPLY" ;;
+    *)
+      if [[ "$BARE" == "{}" ]]; then rm -f -- "$FILE"
+      elif ! anfs_write_atomic "$FILE" "$BARE"$'\n' 600; then warn "cannot write $(anfs_display "$FILE")"; return 1
+      fi
+      echo "claude settings: anfs/claude's hooks (and status line) taken out of $(anfs_display "$FILE")" ;;
   esac
-  if [[ "$BARE" == "{}" ]]; then rm -f -- "$FILE"
-  elif ! anfs_write_atomic "$FILE" "$BARE"$'\n' 600; then warn "cannot write $(anfs_display "$FILE")"; return 1
-  fi
-  echo "claude settings: anfs/claude's hooks (and status line) taken out of $(anfs_display "$FILE")"
+  _tstate true
+  case "$TSTATE" in
+    refused) ;;
+    invalid) _twhy "$TSTATE"; warn "$REPLY" ;;
+    outdated)
+      _pretty "$TBARE"
+      if [[ "$REPLY" == "{}" ]]; then rm -f -- "$CLAUDE_JSON"
+      elif ! anfs_write_atomic "$CLAUDE_JSON" "$REPLY"$'\n' 600; then warn "cannot write $(anfs_display "$CLAUDE_JSON")"; rc=1
+      fi
+      (( rc )) || echo "claude settings: anfs's folders' trust given back in $(anfs_display "$CLAUDE_JSON")" ;;
+  esac
+  (( rc )) || _rec_write '{}'
+  return $rc
 }
 
 cmd_status() {
-  local state
+  local state word
   _state; state="$REPLY"
-  echo "claude settings: $state ($(anfs_display "$FILE"))"
-  _why "$state"
-  [[ -n "$REPLY" ]] || return 0
-  warn "$REPLY"
-  return 1
+  _tstate
+  word="$state"
+  case "$state:$TSTATE" in
+    invalid:*|refused:*) ;;
+    *:invalid|*:refused) word="$TSTATE" ;;
+    ok:ok|missing:ok) ;;
+    *) word=outdated ;;
+  esac
+  echo "claude settings: $word ($(anfs_display "$FILE"), $(anfs_display "$CLAUDE_JSON"))"
+  _why "$state"; [[ -z "$REPLY" ]] || warn "$REPLY"
+  _twhy "$TSTATE"; [[ -z "$REPLY" ]] || warn "$REPLY"
+  case "$word" in ok|missing) return 0 ;; *) return 1 ;; esac
+}
+
+# `settings __plan` (plumbing: the package's install_check, for ppm install -n): what install would
+# change, a line each; read-only
+cmd___plan() {
+  local state k f
+  _state; state="$REPLY"
+  f=$(anfs_display "$FILE")
+  case "$state" in
+    missing) echo "Claude Code: anfs's and agm's hooks and the status line into $f (ppm remove anfs/claude takes them out)" ;;
+    outdated) echo "Claude Code: anfs's and agm's hooks in $f brought up to date" ;;
+  esac
+  case "$RC_SET" in
+    on) echo "Claude Code: Remote Control at every session's start (remoteControlAtStartup in $f: agm's ANFS_AGM_REMOTE is on; ppm remove anfs/claude sets it back)" ;;
+    off) echo "Claude Code: Remote Control at start set back as it was (agm's ANFS_AGM_REMOTE is off)" ;;
+  esac
+  _tstate
+  f=$(anfs_display "$CLAUDE_JSON")
+  while IFS= read -r k; do
+    [[ -z "$k" ]] || echo "Claude Code: trust $(anfs_display "$k") ($f; ppm remove anfs/claude gives it back)"
+  done <<< "$TADD"
+  while IFS= read -r k; do
+    [[ -z "$k" ]] || echo "Claude Code: give back the trust of $(anfs_display "$k") ($f: no longer anfs's)"
+  done <<< "$TUNDO"
+  return 0
+}
+
+# `settings __callback <callback> <id>...` (plumbing: wsm's space.installed and space.removed,
+# registered by the package's install.sh): the folders' trust (and the rest) as install writes it
+cmd___callback() {
+  cli_guard host "claude-anfs install" || return 1
+  _install >/dev/null
 }
 
 cli_dispatch "$@"

@@ -65,7 +65,7 @@ handlers() {
   [[ "$output" == "claude settings: up to date"* ]]
   [ "$(cksum < "$S")" = "$sum" ]
   run settings status
-  [ "$status" -eq 0 ] && [ "$output" = "claude settings: ok (~/.claude/settings.json)" ]
+  [ "$status" -eq 0 ] && [ "$output" = "claude settings: ok (~/.claude/settings.json, ~/.claude.json)" ]
 }
 
 @test "a person's settings are kept: keys, their own hooks, their handlers first in our events; remove takes only ours" {
@@ -106,7 +106,7 @@ EOF
   [ "$(cat "$HOME/.claude/settings.local.json")" = "$before_local" ]
   # without our hooks: nothing to warn about, nothing to remove
   run settings status
-  [ "$status" -eq 0 ] && [ "$output" = "claude settings: missing (~/.claude/settings.json)" ]
+  [ "$status" -eq 0 ] && [ "$output" = "claude settings: missing (~/.claude/settings.json, ~/.claude.json)" ]
   local sum
   sum=$(cksum < "$S")
   run settings remove
