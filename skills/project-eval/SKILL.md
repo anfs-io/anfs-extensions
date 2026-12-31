@@ -94,7 +94,7 @@ recommendations. State `draft`. Its body, in this order:
   - **Sources**: every primary link read, with the date read.
 - When the research runs past about 80 lines, put it in a typed attachment: `dsm doc create
   --attach research <id> "<the verdict in one sentence>"` writes `items/<id>-<slug>.research.md`
-  with its front matter (`type: research`, `date`, the `description`: what it concluded, which the
+  with its front matter (`type: document`, `kind: research`, `created_at`, the `description`: what it concluded, which the
   ui lists); under it a heading naming the item, the sources and the baseline. Keep the item, at
   most about 130 lines, to the verdict, table, ideas, recommendations and links. (A source still
   in format 2, without `--attach`: the same file by hand, the same front matter.)
