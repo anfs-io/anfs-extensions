@@ -160,6 +160,7 @@ pi ANTHROPIC_API_KEY" ]
   : > "$st/daemon/abc-fnoxd.sock"
   echo '[providers.a]' > "$st/imports.d/vsm.toml"
   echo audit > "$st/audit.log"
+  mkdir -p "$st/org"; printf '1\nGH_TOKEN\n1\n' > "$st/org/anfs+technical@gh"
   printf '#!/bin/sh\necho "fnox $* dir=$FNOX_DAEMON_SOCKET_DIR" >> "%s"\n' "$T/fnox.calls" > "$STUB/fnox"
   chmod +x "$STUB/fnox"
   PATH="$STUB:$PATH" run in_install post_remove
@@ -232,7 +233,7 @@ nosuch: none" ] || { echo "under $sh: $output"; false; }
   done
 }
 
-@test "stack's packages: gh, pi and opencode are declared, as the plan's table says" {
+@test "stack's packages: gh, pi, opencode and claude are declared, as the plan's table says" {
   decl() { yq -r ".meta.fnox.wrap.$2 // [] | join(\" \")" "$STACK/packages/$1/package.yml"; }
   [ "$(decl git gh)" = GH_TOKEN ]
   # avante's key is the package's that ships avante (a content package, anfs-k0ski): anfs/nvim has no plugin
@@ -241,16 +242,19 @@ nosuch: none" ] || { echo "under $sh: $output"; false; }
     [[ " $(decl pi pi) " == *" $v "* ]]
     [[ " $(decl opencode opencode) " == *" $v "* ]]
   done
+  # claude: only a key declared for it (CLAUDE__ANTHROPIC_API_KEY), anfs-2sdwe
+  [ "$(decl claude claude)" = ANTHROPIC_API_KEY ]
   # And they pass the rebuild's checks: no warning
-  for p in git pi opencode; do
+  for p in git pi opencode claude; do
     pkg "anfs/$p" "$(yq '{"meta": {"fnox": .meta.fnox}}' "$STACK/packages/$p/package.yml")"
   done
   run in_install fnox_wraps_build
   [ "$status" -eq 0 ] && [ -z "$output" ]
-  [ "$(sed 1d "$WRAPS" | cut -d' ' -f1 | tr '\n' ' ')" = "gh opencode pi " ]
-  # opencode signs in by subscription: only a key the person declares for it (OPENCODE__<VAR>)
+  [ "$(sed 1d "$WRAPS" | cut -d' ' -f1 | tr '\n' ' ')" = "claude gh opencode pi " ]
+  # opencode and claude sign in by subscription: only a key the person declares for each (<CMD>__<VAR>)
   [ "$(grep '^opencode ' "$WRAPS" | cut -d' ' -f2)" = --own ]
-  [ "$(grep -c -- --own "$WRAPS")" -eq 1 ]
+  [ "$(grep '^claude ' "$WRAPS")" = "claude --own ANTHROPIC_API_KEY" ]
+  [ "$(grep -c -- --own "$WRAPS")" -eq 2 ]
 }
 
 @test "stack's packages: no *-secrets.sh, and no shell file outside fnox calls fnox_wrap on fnox.loaded" {

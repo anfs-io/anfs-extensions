@@ -34,6 +34,15 @@
 #    In a session agm started (ANFS_AGM_SESSION_NAME), or where ANFS_FNOX_WRAP_TIMEOUT is set, fnox
 #    is bounded and never prompts: a store that does not answer is said, and the command starts.
 #
+#    The organisation first (anfs-2sdwe): with ANFS_SPACE set, the session's organisation (its first
+#    segment) is asked before the person's files, in one call for every name, through anfs's secrets
+#    contract (`anfs secret export <CMD>__<VAR> <VAR>...`, no <VAR> under --own). Its value wins:
+#    <CMD>__<VAR>, then <VAR>. None there (1) is quiet; unavailable or locked (69, 77) is said once.
+#    Either way the person's files answer the rest, as above. An answer with no value is not asked
+#    again for ANFS_FNOX_ORG_TTL seconds (default 60; 0: every call asks), remembered in
+#    $XDG_STATE_HOME/fnox/org/ (names only), so an organisation with no secrets here costs a file
+#    read. No ANFS_SPACE, or no anfs on PATH: nothing of this runs.
+#
 # 3. The declared wraps: a package lists what its command reads in its package.yml,
 #      meta: { fnox: { wrap: { pi: [ANTHROPIC_API_KEY, NVIDIA_API_KEY] } } }
 #    and this package's install.sh (a ppm callback) keeps $XDG_STATE_HOME/fnox/wraps from every
@@ -167,15 +176,25 @@ _fnox_wrap_limit() {
   case $_fw_limit in '' | 0 | *[!0-9]*) _fw_limit='' ;; esac
 }
 
-# fnox, with nothing to read on stdin; within _fw_limit seconds when it is set: fnox's own deadline
-# (get --timeout), and a watcher that ends a fnox still running 2s past it (status 143)
+# fnox; within _fw_limit seconds when it is set, with nothing to read on stdin and never a prompt:
+# fnox's own deadline (get --timeout), and _fnox_wrap_bounded's watcher
 _fnox_wrap_fnox() {
   if [ -z "${_fw_limit-}" ]; then
     command fnox "$@"
     return
   fi
+  _fnox_wrap_bounded command fnox --non-interactive "$@"
+}
+
+# <cmd...> with nothing to read on stdin; when _fw_limit is set, a watcher ends it if it is still
+# running 2s past it (status 143)
+_fnox_wrap_bounded() {
+  if [ -z "${_fw_limit-}" ]; then
+    "$@" </dev/null
+    return
+  fi
   (
-    command fnox --non-interactive "$@" </dev/null &
+    "$@" </dev/null &
     _fw_p=$!
     # the watcher's stdout is not the caller's pipe, so a command substitution never waits for it
     ( trap 'kill "$_fw_s" 2>/dev/null; exit 0' TERM
@@ -190,6 +209,81 @@ _fnox_wrap_fnox() {
   )
 }
 
+# The organisation's values of <name>... (ANFS_SPACE's organisation, through anfs's secrets contract:
+# `anfs secret export`, NAME=value and a NUL each) into _fw_org, the caller's, one `NAME=value` each;
+# one call for every name. 0 with them; else none (1 quiet; 69, 77 or another said once per shell),
+# and that answer remembered for ANFS_FNOX_ORG_TTL seconds in $XDG_STATE_HOME/fnox/org/<space>@<cmd>
+# (the time, the names asked, the exit; never a value), so the next call within it asks nothing.
+# Usage: _fnox_wrap_org <command> <name>...
+_fnox_wrap_org() {
+  local _fo_cmd=$1 _fo_ttl=${ANFS_FNOX_ORG_TTL-60} _fo_key _fo_memo='' _fo_now='' _fo_t='' _fo_asked=''
+  local _fo_rc='' _fo_rec _fo_why
+  shift
+  case $_fo_ttl in '' | *[!0-9]*) _fo_ttl=60 ;; esac
+  _fo_key=${ANFS_SPACE//\//+}
+  case $_fo_key in '' | *[!A-Za-z0-9_+-]*) _fo_key='' ;; esac
+  if [ "$_fo_ttl" -gt 0 ] && [ -n "$_fo_key" ]; then
+    [ -z "${ZSH_VERSION-}" ] || zmodload zsh/datetime 2>/dev/null
+    _fo_now=${EPOCHSECONDS-}
+    [ -z "$_fo_now" ] || _fo_memo="${XDG_STATE_HOME:-$HOME/.local/state}/fnox/org/$_fo_key@$_fo_cmd"
+  fi
+  if [ -n "$_fo_memo" ] && [ -f "$_fo_memo" ]; then
+    { IFS= read -r _fo_t; IFS= read -r _fo_asked; } < "$_fo_memo"
+    case $_fo_t in '' | *[!0-9]*) _fo_t=0 ;; esac
+    if [ "$_fo_asked" = "$*" ] && [ "$_fo_now" -ge "$_fo_t" ] && [ $((_fo_now - _fo_t)) -lt "$_fo_ttl" ]; then
+      return 1
+    fi
+  fi
+  # the values come through a pipe, never argv or a file; the exit after them, a record of its own
+  while IFS= read -r -d '' _fo_rec; do
+    case $_fo_rec in
+      -rc=*) _fo_rc=${_fo_rec#-rc=} ;;
+      [A-Za-z_]*=*) _fw_org+=("$_fo_rec") ;;
+    esac
+  done < <(
+    [ -z "${_fw_limit-}" ] || export ANFS_SECRETS_TIMEOUT="$_fw_limit"
+    _fnox_wrap_bounded command anfs secret export "$@" 2>/dev/null
+    printf '%s\0' "-rc=$?"
+  )
+  _fo_rec=''
+  case $_fo_rc in 0) ;; 124 | 143) _fo_rc=77 ;; '' | *[!0-9]*) _fo_rc=69 ;; esac
+  if [ "$_fo_rc" -eq 0 ] && [ ${#_fw_org[@]} -gt 0 ]; then
+    [ -z "$_fo_memo" ] || [ ! -f "$_fo_memo" ] || rm -f "$_fo_memo"
+    return 0
+  fi
+  _fw_org=()
+  [ "$_fo_rc" -ne 0 ] || _fo_rc=1
+  if [ "$_fo_rc" -ne 1 ]; then
+    case " ${_fnox_wrap_warned-} " in
+      *" $_fo_cmd:@org "*) ;;
+      *)
+        _fnox_wrap_warned="${_fnox_wrap_warned-} $_fo_cmd:@org"
+        case $_fo_rc in
+          69) _fo_why='are unavailable here' ;;
+          77) _fo_why='are locked (no key here, or no answer in time)' ;;
+          *) _fo_why="could not be read (exit $_fo_rc)" ;;
+        esac
+        echo "fnox: ${ANFS_SPACE%%/*}'s secrets $_fo_why; $_fo_cmd gets yours alone (anfs secret export $1 says why)" >&2
+        ;;
+    esac
+  fi
+  if [ -n "$_fo_memo" ]; then
+    { [ -d "${_fo_memo%/*}" ] || mkdir -p "${_fo_memo%/*}"; } 2>/dev/null &&
+      printf '%s\n%s\n%s\n' "$_fo_now" "$*" "$_fo_rc" > "$_fo_memo.$$" 2>/dev/null &&
+      mv -f "$_fo_memo.$$" "$_fo_memo" 2>/dev/null || rm -f "$_fo_memo.$$" 2>/dev/null
+  fi
+  return "$_fo_rc"
+}
+
+# The organisation's value of <name> into _fw_val, from _fw_org; 1 when it has none
+_fnox_wrap_org_has() {
+  local _fo_rec
+  for _fo_rec in "${_fw_org[@]}"; do
+    case $_fo_rec in "$1="*) _fw_val=${_fo_rec#*=}; return 0 ;; esac
+  done
+  return 1
+}
+
 # _fnox_wrap_run <command> <prefix> [--own] <VAR>... -- <args>: what a wrapped command runs.
 # --own: only <prefix>__<VAR> counts, the value the person declared for this command; a shared
 # <VAR> is never fetched for it (a harness that signs in by subscription asks for no API key).
@@ -200,21 +294,40 @@ _fnox_wrap_run() {
   [ -z "${ZSH_VERSION-}" ] || emulate -L zsh
   local _fw_cmd=$1 _fw_pre=$2 _fw_var _fw_name _fw_val _fw_rv _fw_rp _fw_decl='' _fw_own='' _fw_nl='
 '
-  local _fw_limit='' _fw_stuck='' _fw_rc _fw_t
-  local -a _fw_env=() _fw_get=()
+  local _fw_limit='' _fw_stuck='' _fw_rc _fw_t _fw_listed=''
+  local -a _fw_env=() _fw_get=() _fw_org=() _fw_names=()
   shift 2
   if [ "${1-}" = --own ]; then _fw_own=1; shift; fi
   _fnox_wrap_limit
   [ -z "$_fw_limit" ] || _fw_get=(--timeout "$_fw_limit")
-  if command -v fnox >/dev/null 2>&1; then
-    _fw_decl=$(_fnox_wrap_fnox --no-color list --sources 2>/dev/null)
-    # past the deadline listing what is declared: fnox is not answering; nothing is asked of it
-    [ "$?" -ne 143 ] || _fw_stuck=' (listing them)'
-    _fw_decl="$_fw_nl$(printf '%s\n' "$_fw_decl" | _fnox_wrap_declared)$_fw_nl"
+  # The session's organisation first: every name in one call (<PREFIX>__<VAR>, then <VAR> unless --own)
+  if [ -n "${ANFS_SPACE-}" ] && command -v anfs >/dev/null 2>&1; then
+    for _fw_var in "$@"; do
+      [ "$_fw_var" != -- ] || break
+      _fw_names+=("${_fw_pre}__$_fw_var")
+      [ -n "$_fw_own" ] || _fw_names+=("$_fw_var")
+    done
+    _fnox_wrap_org "$_fw_cmd" "${_fw_names[@]}" || :
   fi
   while [ $# -gt 0 ] && [ "$1" != -- ]; do
     _fw_var=$1
     shift
+    # The organisation's value wins over the person's files: <PREFIX>__<VAR>, then <VAR>
+    if [ ${#_fw_org[@]} -gt 0 ] && { _fnox_wrap_org_has "${_fw_pre}__$_fw_var" ||
+      { [ -z "$_fw_own" ] && _fnox_wrap_org_has "$_fw_var"; }; }; then
+      _fw_env+=("$_fw_var=$_fw_val")
+      continue
+    fi
+    # What the person's config declares: listed once, for the first name the organisation lacks
+    if [ -z "$_fw_listed" ]; then
+      _fw_listed=1
+      if command -v fnox >/dev/null 2>&1; then
+        _fw_decl=$(_fnox_wrap_fnox --no-color list --sources 2>/dev/null)
+        # past the deadline listing what is declared: fnox is not answering; nothing is asked of it
+        [ "$?" -ne 143 ] || _fw_stuck=' (listing them)'
+        _fw_decl="$_fw_nl$(printf '%s\n' "$_fw_decl" | _fnox_wrap_declared)$_fw_nl"
+      fi
+    fi
     # Each name's scope, or nothing when no file declares it
     _fw_rv='' _fw_rp=''
     if [ -z "$_fw_own" ]; then
@@ -267,7 +380,7 @@ _fnox_wrap_run() {
     [ "$_fw_stuck" != ' (listing them)' ] || _fw_stuck=' its secrets'
     echo "fnox: the secrets store did not answer within ${_fw_limit}s; $_fw_cmd starts without$_fw_stuck (an approval or unlock may be waiting on this computer's screen; fnox check says why)" >&2
   fi
-  _fw_val=''
+  _fw_val='' _fw_org=()
   if [ ${#_fw_env[@]} -eq 0 ]; then
     "_fnox_next_$_fw_cmd" "$@"
   else

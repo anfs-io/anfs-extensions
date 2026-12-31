@@ -266,6 +266,45 @@ vsm_store_get() {
   out=""
 }
 
+# The values of <name>... that <org>'s store holds, for a command's wrapper (anfs secret export):
+# `NAME=value` and a NUL each on stdout, in the order asked, a name it does not hold left out. 0 when
+# one was printed; 1 (VSM_WHY) when none is here: the organisation's source or store is not on this
+# host, it holds none of them, this host is not one of its readers, or none decrypts; 69 or 77 (and
+# VSM_WHY) as get's, only once it holds one of them, so an organisation with none stays quiet. The
+# store is read once; one fnox per name it holds. --trace is the caller's to turn off. Usage:
+# vsm_store_export <org> <name>...
+vsm_store_export() {
+  local org="$1" f k pub out name n=0 rc=0
+  shift
+  VSM_WHY=""
+  vsm_store_file "$org" || { VSM_WHY="no secrets of $org here: $VSM_WHY"; return 1; }
+  f=$REPLY
+  [[ -f "$f" ]] || { VSM_WHY="$org has no secrets here ($(anfs_display "$f") is not there)"; return 1; }
+  local -A held=()
+  while IFS= read -r k; do [[ -z "$k" ]] || held[$k]=1; done < <(vsm_store_names "$f")
+  local -a want=()
+  for name in "$@"; do
+    vsm_store_key "$name"
+    [[ -z "${held[$REPLY]+x}" ]] || want+=("$name")
+  done
+  (( ${#want[@]} )) || { VSM_WHY="none of them in $org's store"; return 1; }
+  vsm_fnox_ok || return
+  vsm_key_pub || { rc=$?; (( rc == 77 )) && VSM_WHY="this host has no key to read $org's secrets with (vsm key create)" || VSM_WHY="no age-keygen to read this host's key with (ppm install anfs/age)"; return "$rc"; }
+  pub=$REPLY
+  vsm_store_readers "$f"
+  vsm_store_this "$pub" || { VSM_WHY="this host is not one of $org's readers (on a reader: anfs secret reader add $org $pub --name $(vsm_host_name; printf %s "$REPLY"))"; return 1; }
+  for name in "${want[@]}"; do
+    vsm_store_key "$name"; k=$REPLY
+    rc=0
+    out=$(vsm_store_fnox "$f" --if-missing error get "$k" </dev/null 2>/dev/null) || rc=$?
+    (( rc == 0 )) || continue
+    printf '%s=%s\0' "$name" "${out%$'\n'}"
+    n=$(( n + 1 ))
+  done
+  out=""
+  (( n )) || { VSM_WHY="none of them could be decrypted with this host's key: encrypted before this host was a reader? (a reader runs anfs secret reader add $org again)"; return 1; }
+}
+
 # The person's own secret <name> (their fnox values file, through fnox's generated config) into
 # _VSM_VALUE; the contract's exit and VSM_WHY when it cannot. Usage: vsm_own_get <name>
 vsm_own_get() {

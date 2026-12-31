@@ -288,6 +288,74 @@ no_value_anywhere() {
   [ -z "$(git -C "$ORG" status --porcelain)" ]
 }
 
+# vsm (or the adapter) <args...>: stdout raw into $OUT with each NUL as |, the exit in $status
+export_raw() {
+  OUT="$BATS_TEST_TMPDIR/out"
+  run --separate-stderr bash -c 'o=$1; shift; "$@" > "$o.bin"; rc=$?; tr "\\0" "|" < "$o.bin" > "$o"; rm -f "$o.bin"; exit "$rc"' _ "$OUT" "$@"
+}
+
+@test "export: the values rws holds of the names asked, NAME=value and a NUL each, in order; the store read once" {
+  "$VSM" secret init rws </dev/null >/dev/null 2>&1
+  printf %s "$VALUE" | "$VSM" secret set rws/gh-token >/dev/null 2>&1
+  printf '%s\nline two' "$VALUE" | "$VSM" secret set rws/pi__anthropic_api_key >/dev/null 2>&1
+  : > "$STUBLOG"
+  export_raw "$VSM" secret export rws PI__ANTHROPIC_API_KEY NOPE GH_TOKEN </dev/null
+  [ "$status" -eq 0 ]
+  [ "$(cat "$OUT")" = "PI__ANTHROPIC_API_KEY=$VALUE
+line two|GH_TOKEN=$VALUE|" ]
+  [ -z "$stderr" ]
+  # one source path; one fnox get per name it holds, never one for a name it does not
+  [ "$(grep -c '^anfs source path' "$STUBLOG")" -eq 1 ]
+  [ "$(grep -c '^fnox .* get ' "$STUBLOG")" -eq 2 ]
+  not grep -q NOPE "$STUBLOG"
+  no_value_anywhere
+}
+
+@test "export's exits: 1 quietly when none is here (no source, no store, none held, not a reader); 77 no key; 64" {
+  export_raw "$VSM" secret export nosuch GH_TOKEN </dev/null
+  [ "$status" -eq 1 ]
+  [ ! -s "$OUT" ]
+  export_raw "$VSM" secret export rws GH_TOKEN </dev/null
+  [ "$status" -eq 1 ]
+  "$VSM" secret init rws </dev/null >/dev/null 2>&1
+  printf %s "$VALUE" | "$VSM" secret set rws/gh-token >/dev/null 2>&1
+  export_raw "$VSM" secret export rws NOPE OTHER </dev/null
+  [ "$status" -eq 1 ]
+  [[ "$stderr" == *"none of them in rws's store"* ]]
+  # none held: no key needed, nothing decrypted, so a host without one stays quiet
+  mv "$KEY" "$KEY.away"
+  : > "$STUBLOG"
+  export_raw "$VSM" secret export rws NOPE </dev/null
+  [ "$status" -eq 1 ]
+  not grep -q '^fnox' "$STUBLOG"
+  export_raw "$VSM" secret export rws GH_TOKEN </dev/null
+  [ "$status" -eq 77 ]
+  [[ "$stderr" == *"vsm key create"* ]]
+  mv "$KEY.away" "$KEY"
+  other_key
+  as_other bash -c 'o=$1; shift; "$@" > "$o"' _ "$BATS_TEST_TMPDIR/out" "$VSM" secret export rws GH_TOKEN
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"not one of rws's readers"* ]]
+  [ ! -s "$BATS_TEST_TMPDIR/out" ]
+  run "$VSM" secret export rws 'two words' </dev/null
+  [ "$status" -eq 64 ]
+  run "$VSM" secret export 'Not An Org' GH_TOKEN </dev/null
+  [ "$status" -eq 64 ]
+  no_value_anywhere
+}
+
+@test "export through the adapter: anfs.d/vsm/secret's export word is vsm secret export" {
+  ln -s "$VSM" "$STUB/vsm"
+  A="$VSM_PKG/home/.local/lib/anfs.d/vsm/secret"
+  "$VSM" secret init rws </dev/null >/dev/null 2>&1
+  printf %s "$VALUE" | "$VSM" secret set rws/gh-token >/dev/null 2>&1
+  export_raw "$A" export rws GH_TOKEN NOPE </dev/null
+  [ "$status" -eq 0 ]
+  [ "$(cat "$OUT")" = "GH_TOKEN=$VALUE|" ]
+  export_raw "$A" export rws NOPE </dev/null
+  [ "$status" -eq 1 ]
+}
+
 @test "the adapter: anfs.d/vsm/secret answers the contract's words through vsm; another word is 64" {
   ln -s "$VSM" "$STUB/vsm"
   A="$VSM_PKG/home/.local/lib/anfs.d/vsm/secret"

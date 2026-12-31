@@ -63,7 +63,8 @@ script() {
     printf 'hooks=%q; fnox_sh=%q; . %q\n' "$HOOKS" "$FNOX_SH" "$SHELL_LIB"
     printf 'export HOME=%q XDG_CONFIG_HOME=%q XDG_STATE_HOME=%q XDG_DATA_HOME=%q XDG_CACHE_HOME=%q\n' \
       "$T/home" "$T/config" "$T/state" "$T/data" "$T/cache"
-    printf 'unset FNOX_CONFIG_DIR FNOX_DAEMON_SOCKET_DIR GH_TOKEN ANFS_AGM_SESSION_NAME ANFS_FNOX_WRAP_TIMEOUT\n'
+    # no session's organisation (tests/org.bats has it): the real anfs on PATH is never asked
+    printf 'unset FNOX_CONFIG_DIR FNOX_DAEMON_SOCKET_DIR GH_TOKEN ANFS_AGM_SESSION_NAME ANFS_FNOX_WRAP_TIMEOUT ANFS_SPACE\n'
     cat
   } > "$S"
 }

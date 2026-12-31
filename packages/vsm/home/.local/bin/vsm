@@ -260,6 +260,17 @@ variable: its name upper-cased, - as _, or VAR=NAME. One that cannot be
 read stops it, with get's exit; then the exit is CMD's" \
   --passthrough --arg "name...: Each secret, or VAR=<name>" --arg "[cmd...]: The command, after --" \
   --grant terminal --example "vsm secret exec rws/github-app-private-key -- ./mint"
+cli_cmd "secret export" "Print an organisation's secrets of these names, for a program
+
+For each NAME ORG's store holds and this host can read: NAME=value and a
+NUL byte on stdout, in the order asked; a name it does not hold is left
+out. The store is read once. Exits 0 (one or more), 1 none of them here
+(ORG's source or store is not here, it holds none of them, or this host
+is not one of its readers), 64 usage, 69 unavailable, 77 locked (no key
+here), the last two only once it holds one of them. Never asks. anfs
+secret export is the same, through anfs's secrets contract" \
+  --arg "org" --arg "name...: Each secret's name in the organisation (GH_TOKEN)" --grant terminal \
+  --result text --example "vsm secret export rws GH_TOKEN PI__ANTHROPIC_API_KEY"
 cli_cmd "secret update" "Set an organisation's secret, encrypted to its readers
 
 The value from stdin when it is piped, else a hidden prompt at a terminal
@@ -1798,6 +1809,19 @@ cmd_exec() {
   done
   _VSM_VALUE=""
   exec "${cmd[@]}"
+}
+
+cmd_export() {
+  local org="$1" name rc=0
+  shift
+  [[ "$org" =~ $VSM_ORG_RE ]] || cli_usage_err "'$org' is not an organisation's name"
+  for name in "$@"; do
+    [[ "$name" =~ $VSM_SNAME_RE ]] ||
+      cli_usage_err "'$name' is not a secret's name in an organisation: letters, digits, - and _ (a letter or _ first)"
+  done
+  { set +x; } 2>/dev/null
+  vsm_store_export "$org" "$@" || rc=$?
+  (( rc == 0 )) || anfs_fail "$rc" "$VSM_WHY"
 }
 
 # <org>'s store for a write: VSM_S_FILE, VSM_S_ORG; dies with the contract's code

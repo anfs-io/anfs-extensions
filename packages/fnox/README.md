@@ -64,6 +64,15 @@ fnox: the secrets store did not answer within 10s; opencode starts without OPENC
 
 Set `ANFS_FNOX_WRAP_TIMEOUT` in any shell to bound it there too.
 
+**In one of an organisation's spaces** (`ANFS_SPACE` set: an agent's session, `wsm exec`), a
+wrapped command takes the organisation's secrets first, then yours: for `claude` and
+`ANTHROPIC_API_KEY`, the organisation's `CLAUDE__ANTHROPIC_API_KEY`, else its `ANTHROPIC_API_KEY`
+(not for an `own` command such as claude or opencode), else what your files give. One call asks the
+organisation for them all (`anfs secret export`). An organisation with none of them here is quiet
+and is not asked again for a minute (`ANFS_FNOX_ORG_TTL`, seconds; `0` asks every time); one whose
+secrets cannot be read here (no key on this computer, no answer in time) is said once, in one line,
+and the command gets yours.
+
 Every secret names its `provider`, and has `env = "exec"`: a secret with no provider resolves
 through neither when two providers are configured, and one without `env = "exec"` is fetched by
 fnox's prompt hook whenever you `cd` into where it applies.

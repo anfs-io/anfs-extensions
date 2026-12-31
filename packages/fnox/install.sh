@@ -38,6 +38,11 @@ post_remove() {
     rmdir "$dir/daemon" 2>/dev/null || true
   fi
   rm -f "$dir/wraps" "$dir"/wraps.* "$dir/config.toml" "$dir"/config.toml.*
+  # fnox.sh's memo of the organisations' answers (names only)
+  if [[ -d "$dir/org" ]]; then
+    rm -f "$dir"/org/*
+    rmdir "$dir/org" 2>/dev/null || true
+  fi
   rmdir "$dir/imports.d" 2>/dev/null || true
   rmdir "$dir" 2>/dev/null || true
 }

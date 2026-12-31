@@ -163,6 +163,7 @@ reader`). The person's guide is core's `docs/guides/secrets.md`.
 | `vsm key show`, `vsm key list` | The public half (never the private one); no key: 77 |
 | `vsm secret init <org>` | What a host's setup needs once: this host's key and the organisation's store, this host its first reader; each only when it is not there |
 | `vsm secret get <org>/<name>\|<name>` | The value alone on stdout. A bare name is the person's own (their values file through anfs/fnox's generated config, `--timeout ANFS_VSM_TIMEOUT`) |
+| `vsm secret export <org> <name>...` | The values the store holds of these names, `NAME=value` and a NUL each, in the order asked (anfs secret export's): the store read once, a fnox per name it holds. 1 when none is here (no source or store here, none held, not a reader), quietly; 69 and 77 only once it holds one |
 | `vsm secret exec <name>... -- <cmd>` | Each in a variable (its fnox name, or `VAR=<name>`); one unreadable stops it first; then the exit is CMD's |
 | `vsm secret set <org>/<name>` | The value from stdin, or a hidden prompt at a terminal (twice); empty: 1. Encrypted with the readers' public keys alone. A bare name: 64 (`vsm secret create` is the person's) |
 | `vsm reader list <org>` | `HOST KEY CURRENT` (`yes` for this host's key) |

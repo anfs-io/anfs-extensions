@@ -1,4 +1,4 @@
-version: 0.13.0
+version: 0.14.0
 author: rjayroach
 description: "Claude Code (mise), its anfs and agm hooks, MCP servers, claude-import"
 categories: [ai]
@@ -17,6 +17,14 @@ meta:
   keeps: {state: [claude-anfs]}
   # its layer (anfs-k61py; ppm validate checks it against what it depends on)
   layer: agents-extensions
+  # anfs/fnox wraps claude (its AGENTS.md, "Declared wraps"; anfs-2sdwe): own, so it signs in by
+  # subscription unless a key is declared for it, CLAUDE__ANTHROPIC_API_KEY (the session's
+  # organisation's first, through anfs secret export, then the person's fnox files); a shared
+  # ANTHROPIC_API_KEY (pi's) is never fetched for it
+  fnox:
+    own: [claude]
+    wrap:
+      claude: [ANTHROPIC_API_KEY]
   # core's `anfs migrate` (anfs-384f5): Claude Code's projects, .claude.json's keys and the
   # prompts' history follow the directories the tools moved (agm.d/claude/migrate), after them all
   migrate: {order: 90, run: ["~/.local/lib/agm.d/claude/migrate"]}

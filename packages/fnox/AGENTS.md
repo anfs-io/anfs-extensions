@@ -14,6 +14,8 @@ home/.config/sh/20-tools/fnox.sh     the generated config (with imports.d/), fno
                                      fnox.loaded; fnox activate $ANFS_CLI_SHELL, its completion, fconf (bash and zsh)
 home/.config/mise/conf.d/fnox-tool.toml   fnox from mise (latest); not fnox.toml (Precedence 5)
 tests/wrap.bats                      fnox.sh under bash 5.2+ and zsh, with a stub fnox
+tests/org.bats                       the organisation first (ANFS_SPACE, anfs secret export), bash and zsh,
+                                     with a stub anfs and fnox
 tests/wraps.bats                     the declared wraps: install.sh's rebuild and callback (a fake tracker
                                      and sources), fnox.sh reading the file, stack's declarations
 tests/scope.bats                     fnox_wrap's prefix against a project's value, with the real fnox
@@ -213,6 +215,19 @@ a profile no file names is an error.
 
 The wrapper, per call:
 
+0. **The session's organisation first** (anfs-2sdwe): with `ANFS_SPACE` set and `anfs` on PATH,
+   one `anfs secret export <PREFIX>__<VAR> <VAR>...` for every name (no `<VAR>` under `--own`),
+   core's secrets contract: the organisation is the active space's, ANFS_SPACE's first segment (a
+   space id resolved by core). Its values win over the person's files, `<PREFIX>__<VAR>` then
+   `<VAR>`; they come through a pipe as `NAME=value` and a NUL each, never argv or a file. What it
+   lacks goes on to the steps below, which run only for those names (no listing when it had them
+   all). None there (1) is quiet; 69, 77 or another exit is one line, once per shell, and the
+   person's files answer. An answer with no value is remembered for `ANFS_FNOX_ORG_TTL` seconds
+   (default 60; 0 asks every call) in `$XDG_STATE_HOME/fnox/org/<space>@<command>` (the time, the
+   names asked, the exit: never a value), so an organisation with no secrets here costs the first
+   call in a minute (`anfs`, its adapter and vsm: about half a second) and a file read after it. Bounded
+   (step 4), the call gets `ANFS_SECRETS_TIMEOUT` the wrapper's limit and the same watcher. No
+   `ANFS_SPACE`: none of this runs.
 1. `fnox list --sources` (no provider is called): which names are declared, and the file each
    comes from. A file is the global scope when it is the generated config or one it imports
    (read from the generated config, no fnox), else a project's, ranked by its directory (nearer
@@ -263,7 +278,8 @@ linked directory. A service account cannot read a Private vault, so a secret in 
 avante's key) resolves on the workstation only; the wrapper warns once and runs the command
 without it.
 
-**An organisation's store** (sardine anfs-ftkl4; anfs/vsm's `store.sh`) is no layer of this model:
+**An organisation's store** (sardine anfs-ftkl4; anfs/vsm's `store.sh`) is no layer of this model
+(the wrapper asks it through core's contract before the model, step 0 above):
 `secrets/secrets.toml` in the organisation's `.anfs`, a fnox config of its own (one `age` provider,
 `readers`, its recipients the hosts' public keys; each value inline as ciphertext), read through
 core's `anfs secret` with the host's own key. vsm runs fnox on it isolated (every `FNOX_*` unset,
