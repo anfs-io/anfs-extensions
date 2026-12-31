@@ -7,6 +7,7 @@
 #     fnox:
 #       wrap:
 #         pi: [ANTHROPIC_API_KEY, NVIDIA_API_KEY, OPENAI_API_KEY]
+#       own: [opencode]      # these take only <CMD>__<VAR>, the value the person declares for them
 #
 # fnox listens to ppm (lib/anfs/callbacks.sh): after every install or remove run it rebuilds the
 # file from every installed package, so a package's declaration comes and goes with the package.
@@ -75,6 +76,31 @@ _fnox_wraps_metas() {
   FNOX_WRAPS_JSON="{$out}"
 }
 
+# The commands that take only a value declared for them (`meta.fnox.own: [<command>...]`: a
+# harness that signs in by subscription, opencode), into FNOX_OWN, " <command> " each: their line
+# in the wraps file carries --own (fnox_wrap's), so a shared <VAR> is never fetched for them, only
+# <CMD>__<VAR>. A bad entry is a warning naming the package
+FNOX_OWN=" "
+_fnox_wraps_owns() {
+  local q v c
+  FNOX_OWN=" "
+  declare -F ppm_installed_meta >/dev/null || return 0
+  while IFS=$'\t' read -r q v; do
+    [[ -n "$q" && -n "$v" ]] || continue
+    if [[ "$(yq -p json -r 'tag' <<< "$v" 2>/dev/null)" != "!!seq" ]]; then
+      _fnox_wraps_warn "$q: meta.fnox.own is not a list of commands; skipped"
+      continue
+    fi
+    while IFS= read -r c; do
+      if [[ ! "$c" =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]]; then
+        _fnox_wraps_warn "$q: meta.fnox.own: '$c' is not a command name (letters, digits, - and _); skipped"
+        continue
+      fi
+      FNOX_OWN+="$c "
+    done < <(yq -p json -r '.[] | select(tag == "!!str") // "?"' <<< "$v" 2>/dev/null)
+  done < <(ppm_installed_meta fnox.own)
+}
+
 # `<org>/<pkg> TAB c:<command> TAB v:<variable>` per declared variable (the prefixes keep an empty
 # field a field: tabs run together in read), `v:?` for one that is not a string, and `<org>/<pkg>
 # TAB ! TAB !` when its meta.fnox.wrap is not a map
@@ -90,6 +116,7 @@ fnox_wraps_build() {
   local file out pkg cmd var warned=" "
   file=$(_fnox_wraps_file)
   _fnox_wraps_metas || return 1
+  _fnox_wraps_owns
   out=$(yq -p json -N -r "$_FNOX_WRAPS_YQ" <<< "$FNOX_WRAPS_JSON" 2>/dev/null) || out=""
   mkdir -p "${file%/*}" || return 1
   {
@@ -112,6 +139,8 @@ fnox_wraps_build() {
         continue
       fi
       printf '%s %s\n' "$cmd" "$var"
+      # (--own sorts before every variable: the line is `<command> --own <VAR>...`)
+      [[ "$FNOX_OWN" != *" $cmd "* ]] || printf '%s --own\n' "$cmd"
     done <<< "$out" | LC_ALL=C sort -u |
       awk '$1 != c { if (c != "") print line; c = $1; line = $1 } { line = line " " $2 } END { if (c != "") print line }'
   } > "$file.$$" && mv -f "$file.$$" "$file" || { rm -f "$file.$$"; return 1; }

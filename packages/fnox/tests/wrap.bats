@@ -22,15 +22,18 @@ setup() {
   mkdir -p "$STUB" "$T/config/fnox" "$T/state" "$T/home" "$T/data" "$T/cache"
   echo '[daemon]' > "$T/config/fnox/config.toml"
   # fnox: `--if-missing error get VAR` prints VAR's line of $FNOX_VALUES (VAR=value), else fails;
-  # `list` prints a table of $FNOX_DECLARED's names. Each call is logged.
+  # `list` prints a table of $FNOX_DECLARED's names. Each call is logged. FNOX_HANG=<get|list>:
+  # that command never answers (its pid in $FNOX_HUNG), as a store waiting on an approval would.
   cat > "$STUB/fnox" <<'EOF'
 #!/bin/sh
 echo "fnox $*" >> "$FNOX_LOG"
 while :; do
-  case $1 in --if-missing) shift 2 ;; --no-color) shift ;; *) break ;; esac
+  case $1 in --if-missing) shift 2 ;; --no-color | --non-interactive) shift ;; *) break ;; esac
 done
+if [ "$1" = "${FNOX_HANG:-}" ]; then echo $$ >> "$FNOX_HUNG"; exec sleep 300; fi
 case $1 in
   get)
+    [ "$2" != --timeout ] || shift 2
     line=$(grep "^$2=" "$FNOX_VALUES" 2>/dev/null) || { echo "Error: $2 not found" >&2; exit 1; }
     printf '%s\n' "${line#*=}" ;;
   list)
@@ -45,7 +48,7 @@ echo "gh: $* token=${GH_TOKEN-unset}"
 exit "${GH_STATUS:-0}"
 EOF
   chmod +x "$STUB/fnox" "$STUB/gh"
-  export FNOX_LOG="$BATS_TEST_TMPDIR/fnox.log" FNOX_VALUES="$BATS_TEST_TMPDIR/values"
+  export FNOX_LOG="$BATS_TEST_TMPDIR/fnox.log" FNOX_VALUES="$BATS_TEST_TMPDIR/values" FNOX_HUNG="$BATS_TEST_TMPDIR/hung"
   export FNOX_DECLARED=GH_TOKEN
   echo 'GH_TOKEN=tok en' > "$FNOX_VALUES"
   : > "$FNOX_LOG"
@@ -60,7 +63,7 @@ script() {
     printf 'hooks=%q; fnox_sh=%q; . %q\n' "$HOOKS" "$FNOX_SH" "$SHELL_LIB"
     printf 'export HOME=%q XDG_CONFIG_HOME=%q XDG_STATE_HOME=%q XDG_DATA_HOME=%q XDG_CACHE_HOME=%q\n' \
       "$T/home" "$T/config" "$T/state" "$T/data" "$T/cache"
-    printf 'unset FNOX_CONFIG_DIR FNOX_DAEMON_SOCKET_DIR GH_TOKEN\n'
+    printf 'unset FNOX_CONFIG_DIR FNOX_DAEMON_SOCKET_DIR GH_TOKEN ANFS_AGM_SESSION_NAME ANFS_FNOX_WRAP_TIMEOUT\n'
     cat
   } > "$S"
 }
@@ -220,6 +223,85 @@ SH
   expect </dev/null
   both
   [ "$(cat "$FNOX_LOG")" = "$(printf 'fnox --no-color list --sources\nfnox --if-missing error get GH_TOKEN\n%.0s' 1 2)" ]
+}
+
+@test "in a session agm started, a fnox that never answers: the command starts within the bound, saying what it lacks" {
+  printf 'GH_TOKEN=tok\nGH_HOST=host\n' > "$FNOX_VALUES"
+  export FNOX_DECLARED="GH_TOKEN GH_HOST" FNOX_HANG=get
+  script <<'SH'
+. "$hooks"; . "$fnox_sh"
+export ANFS_AGM_SESSION_NAME=acmeid-abcd ANFS_FNOX_WRAP_TIMEOUT=1
+fnox_wrap gh GH_TOKEN GH_HOST
+s=$SECONDS
+gh x
+[ $((SECONDS - s)) -le 5 ] && echo "within the bound"
+SH
+  expect <<'OUT'
+fnox: the secrets store did not answer within 1s; gh starts without GH_TOKEN GH_HOST (an approval or unlock may be waiting on this computer's screen; fnox check says why)
+gh: x token=unset
+within the bound
+OUT
+  both
+  # never prompting, asked once: the second name is not asked of a store that does not answer
+  [ "$(grep -c ' get ' "$FNOX_LOG")" -eq 2 ]
+  grep -q '^fnox --non-interactive --if-missing error get --timeout 1 GH_TOKEN$' "$FNOX_LOG"
+  # the fnox it waited on is ended, not left waiting
+  local p; for p in $(cat "$FNOX_HUNG"); do ! kill -0 "$p" 2>/dev/null; done
+}
+
+@test "in a session agm started, a fnox whose listing never answers: the command starts without its secrets" {
+  export FNOX_HANG=list
+  script <<'SH'
+. "$hooks"; . "$fnox_sh"
+export ANFS_AGM_SESSION_NAME=acmeid-abcd ANFS_FNOX_WRAP_TIMEOUT=1
+fnox_wrap gh GH_TOKEN
+gh x
+SH
+  expect <<'OUT'
+fnox: the secrets store did not answer within 1s; gh starts without its secrets (an approval or unlock may be waiting on this computer's screen; fnox check says why)
+gh: x token=unset
+OUT
+  both
+  ! grep -q ' get ' "$FNOX_LOG"
+}
+
+@test "in a session agm started, a fnox that fails fast: warns once, the command runs; a value it has is used" {
+  printf 'GH_HOST=host\n' > "$FNOX_VALUES"
+  export FNOX_DECLARED="GH_TOKEN GH_HOST"
+  script <<'SH'
+. "$hooks"; . "$fnox_sh"
+gh() { echo "gh: token=${GH_TOKEN-unset} host=${GH_HOST-unset}"; }
+fnox_wrap gh GH_TOKEN GH_HOST
+ANFS_AGM_SESSION_NAME=acmeid-abcd gh
+SH
+  expect <<'OUT'
+fnox: GH_TOKEN did not resolve; gh runs without it (fnox check says why)
+gh: token=unset host=host
+OUT
+  both
+  # the default bound, 10s, and no prompt
+  grep -q '^fnox --non-interactive --if-missing error get --timeout 10 GH_HOST$' "$FNOX_LOG"
+}
+
+@test "--own: only <CMD>__<VAR> is asked for, never the shared <VAR>; wrapping again keeps it" {
+  printf 'GH_TOKEN=shared\nGH_HOST=shared host\nGH__GH_HOST=its host\n' > "$FNOX_VALUES"
+  export FNOX_DECLARED="GH_TOKEN GH_HOST GH__GH_HOST"
+  script <<'SH'
+. "$hooks"; . "$fnox_sh"
+gh() { echo "gh: token=${GH_TOKEN-unset} host=${GH_HOST-unset}"; }
+fnox_wrap gh --own GH_TOKEN
+gh
+fnox_wrap gh GH_HOST
+gh
+typeset -f gh | grep -o '_fnox_wrap_run.*--'
+SH
+  expect <<'OUT'
+gh: token=unset host=unset
+gh: token=unset host=its host
+_fnox_wrap_run gh GH --own GH_TOKEN GH_HOST --
+OUT
+  both
+  ! grep -q 'get GH_TOKEN$' "$FNOX_LOG"
 }
 
 @test "without fnox on PATH the command runs as it is" {

@@ -136,6 +136,12 @@ meta:
 - A command is letters, digits, `-` and `_` (it becomes a shell function); a variable is
   `[A-Z_][A-Z0-9_]*` with no `__` (the prefix's separator). Anything else is a warning naming the
   package, and that entry is left out.
+- `meta.fnox.own: [<command>...]`: the command takes only `<PREFIX>__<VAR>`, a value the person
+  declares for it, in any scope; a shared `<VAR>` is never fetched for it. For a harness that signs
+  in by subscription (anfs/opencode): a key declared for pi does not make every launch of it wait
+  on the store. Its line in the wraps file is `<command> --own <VAR>...`, and `fnox_wrap <command>
+  --own <VAR>...` the wrapper (`_fnox_wrap_run <cmd> <prefix> --own <VAR>... --`); wrapping it again
+  keeps `--own`. Not a list, or a bad command name: a warning naming the package.
 - `install.sh` registers `fnox_ppm_changed` with ppm (`anfs_callback_register ppm`), which after
   every `ppm install` and `ppm remove` run rebuilds `$XDG_STATE_HOME/fnox/wraps` from every
   installed layer's `meta.fnox.wrap` as ppm gives it (`ppm_installed_meta fnox.wrap`, ppm's
@@ -221,6 +227,15 @@ The wrapper, per call:
    function, and its status cannot tell fnox failing from the command failing. A declared name
    that fails warns once per shell (`fnox check` says why) and the command runs without it;
    without fnox on PATH the command runs as it is.
+4. **Bounded where nobody can answer** (anfs-ecylx): in a session agm started
+   (`ANFS_AGM_SESSION_NAME`, the session host's contract: Launch agent in the ui, an agent's
+   session and every command it runs), or wherever `ANFS_FNOX_WRAP_TIMEOUT` is set, each fnox call
+   has `--non-interactive` and nothing on stdin, `get` has `--timeout <s>` (default 10; `0` turns the
+   bound off), and a watcher ends a fnox still running 2s past it. A call past the deadline means the
+   store is not answering (an approval or unlock on the screen, a daemon stuck): the names left are
+   not asked for, one line says what the command starts without (`fnox check` says why), and the
+   command starts. A fnox that fails fast is the usual warning. `tests/wrap.bats` holds both with a
+   stub fnox (one that never answers, one that fails).
 
 Cost (fnox 1.52, plain values, 10 runs × 2): a command wrapped with two VARs starts in about
 50 ms, about 15 ms each for the `list` and the two `get`s; a prefixed name costs nothing more,

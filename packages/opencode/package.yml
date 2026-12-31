@@ -1,4 +1,4 @@
-version: 0.5.3
+version: 0.5.4
 author: rjayroach
 description: opencode, the coding agent, installed by mise
 categories: [ai]
@@ -46,7 +46,13 @@ meta:
   # wrapper, and restarts one started elsewhere (the desktop app, `command opencode`) once, saying
   # so; $XDG_STATE_HOME/opencode/fnox-service.pid records the one it started. A changed key
   # reaches the service after `opencode service restart` (through the wrapper).
+  #
+  # own: opencode signs in by subscription (its own sign-in, `opencode auth login`), so it asks for
+  # no key the person shares with other commands: only OPENCODE__<VAR>, one declared for it
+  # (anfs/fnox's AGENTS.md, "Declared wraps"). A shared ANTHROPIC_API_KEY (pi's) is never fetched
+  # for it, so a launched session never waits on the secrets store for a key it does not use.
   fnox:
+    own: [opencode]
     wrap:
       opencode: [ANTHROPIC_API_KEY, OPENAI_API_KEY, DEEPSEEK_API_KEY, NVIDIA_API_KEY, GEMINI_API_KEY,
           MISTRAL_API_KEY, GROQ_API_KEY, CEREBRAS_API_KEY, XAI_API_KEY, OPENROUTER_API_KEY,

@@ -47,6 +47,23 @@ _my_secrets() { fnox_wrap terraform TF_TOKEN; }
 anfs_hook_add fnox.loaded _my_secrets
 ```
 
+A command that signs in by itself (a coding agent on a subscription: opencode) is declared
+`own: [<command>]` beside `wrap:`: it gets only a value you declare for it, `<CMD>__<VAR>`
+(`OPENCODE__ANTHROPIC_API_KEY`), never the one you share with other commands, so it asks the store
+for nothing until you give it a key of its own.
+
+**In a session agm started** (Launch agent in the ui, an agent's session: `ANFS_AGM_SESSION_NAME`
+is set), nobody is at its terminal to approve 1Password or unlock it. There the wrapper waits at
+most `ANFS_FNOX_WRAP_TIMEOUT` seconds (default 10; `0`: no limit), fnox never prompts
+(`--non-interactive`), and a store that does not answer in time is said in the agent's screen,
+with what the command starts without, and the command starts anyway:
+
+```
+fnox: the secrets store did not answer within 10s; opencode starts without OPENCODE__ANTHROPIC_API_KEY (an approval or unlock may be waiting on this computer's screen; fnox check says why)
+```
+
+Set `ANFS_FNOX_WRAP_TIMEOUT` in any shell to bound it there too.
+
 Every secret names its `provider`, and has `env = "exec"`: a secret with no provider resolves
 through neither when two providers are configured, and one without `env = "exec"` is fetched by
 fnox's prompt hook whenever you `cd` into where it applies.

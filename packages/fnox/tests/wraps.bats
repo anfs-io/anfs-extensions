@@ -17,7 +17,7 @@ setup() {
   [[ -f "$LIB/resolve.sh" && -f "$LIB/sources.sh" ]] || skip "anfs's libraries are not installed at $LIB"
   [[ -f "$LIB/../ppm/installed.sh" ]] || skip "ppm's library (lib/ppm/installed.sh) is not beside $LIB"
   SRC="$T/data/anfs/sources"
-  TRACK="$T/state/ppm/installed"
+  TRACK="$T/state/anfs/tools/ppm/installed"   # ppm's trackers (lib/ppm/installed.sh, ANFS_PPM_STATE_HOME)
   WRAPS="$T/state/fnox/wraps"
   STUB="$T/bin"
   mkdir -p "$T/home" "$T/config/fnox" "$T/config/anfs" "$T/state" "$T/data" "$T/cache" "$TRACK" "$SRC" "$STUB"
@@ -80,6 +80,18 @@ pi ANTHROPIC_API_KEY NVIDIA_API_KEY OPENAI_API_KEY" ]
   [[ "$output" == *"me/pi: meta.fnox.wrap.tool: '?' is not a variable name"* ]]
   [[ "$output" == *"me/odd: meta.fnox.wrap is not a map"* ]]
   [ "$(sed 1d "$WRAPS")" = "pi ANTHROPIC_API_KEY" ]
+}
+
+@test "rebuild: meta.fnox.own marks a command's line --own (only <CMD>__<VAR>); a bad entry is a warning" {
+  pkg anfs/opencode 'meta: {fnox: {wrap: {opencode: [OPENAI_API_KEY, ANTHROPIC_API_KEY]}, own: [opencode, "b@d"]}}'
+  pkg anfs/pi 'meta: {fnox: {wrap: {pi: [ANTHROPIC_API_KEY]}}}'
+  pkg me/odd 'meta: {fnox: {own: opencode}}'
+  run in_install fnox_wraps_build
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"anfs/opencode: meta.fnox.own: 'b@d' is not a command name"* ]]
+  [[ "$output" == *"me/odd: meta.fnox.own is not a list of commands"* ]]
+  [ "$(sed 1d "$WRAPS")" = "opencode --own ANTHROPIC_API_KEY OPENAI_API_KEY
+pi ANTHROPIC_API_KEY" ]
 }
 
 @test "rebuild: no declaration anywhere gives the header alone; a package whose package.yml yq cannot read is named" {
@@ -189,16 +201,18 @@ shell() {
 @test "fnox.sh: each line of the wraps file is a wrapper, in bash and zsh; a command not found is not" {
   printf '#!/bin/sh\n' > "$STUB/pi"; printf '#!/bin/sh\n' > "$STUB/gh"; chmod +x "$STUB/pi" "$STUB/gh"
   mkdir -p "${WRAPS%/*}"
-  printf '%s\n' "# generated" "gh GH_TOKEN" "nosuch X_KEY" "pi ANTHROPIC_API_KEY NVIDIA_API_KEY" > "$WRAPS"
+  printf '#!/bin/sh\n' > "$STUB/opencode"; chmod +x "$STUB/opencode"
+  printf '%s\n' "# generated" "gh GH_TOKEN" "nosuch X_KEY" "opencode --own ANTHROPIC_API_KEY" "pi ANTHROPIC_API_KEY NVIDIA_API_KEY" > "$WRAPS"
   for sh in bash zsh; do
     run shell "$sh" '. "$1"; . "$2"
-      for c in pi gh nosuch; do
+      for c in pi gh opencode nosuch; do
         if typeset -f "$c" >/dev/null; then echo "$c: $(typeset -f "$c" | grep -o "_fnox_wrap_run.*--")"; else echo "$c: none"; fi
       done
       case $- in *f*) [ -n "${ZSH_VERSION-}" ] || echo "noglob leaked" ;; esac'
     [ "$status" -eq 0 ]
     [ "$output" = "pi: _fnox_wrap_run pi PI ANTHROPIC_API_KEY NVIDIA_API_KEY --
 gh: _fnox_wrap_run gh GH GH_TOKEN --
+opencode: _fnox_wrap_run opencode OPENCODE --own ANTHROPIC_API_KEY --
 nosuch: none" ] || { echo "under $sh: $output"; false; }
   done
 }
@@ -234,6 +248,9 @@ nosuch: none" ] || { echo "under $sh: $output"; false; }
   run in_install fnox_wraps_build
   [ "$status" -eq 0 ] && [ -z "$output" ]
   [ "$(sed 1d "$WRAPS" | cut -d' ' -f1 | tr '\n' ' ')" = "gh opencode pi " ]
+  # opencode signs in by subscription: only a key the person declares for it (OPENCODE__<VAR>)
+  [ "$(grep '^opencode ' "$WRAPS" | cut -d' ' -f2)" = --own ]
+  [ "$(grep -c -- --own "$WRAPS")" -eq 1 ]
 }
 
 @test "stack's packages: no *-secrets.sh, and no shell file outside fnox calls fnox_wrap on fnox.loaded" {

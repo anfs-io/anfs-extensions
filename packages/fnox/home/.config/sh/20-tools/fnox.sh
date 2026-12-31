@@ -28,7 +28,11 @@
 #    A VAR no config declares is skipped quietly (the command runs as if unwrapped); one that is
 #    declared but does not resolve warns once per shell and the command runs without it. Without
 #    fnox on PATH at call time the command runs unwrapped. Wrapping again adds the VARs it does
-#    not have yet: two packages can each give one command a variable.
+#    not have yet: two packages can each give one command a variable. `fnox_wrap <cmd> --own ...`
+#    (meta.fnox.own): only <CMD>__<VAR> counts for it, never the shared <VAR>.
+#
+#    In a session agm started (ANFS_AGM_SESSION_NAME), or where ANFS_FNOX_WRAP_TIMEOUT is set, fnox
+#    is bounded and never prompts: a store that does not answer is said, and the command starts.
 #
 # 3. The declared wraps: a package lists what its command reads in its package.yml,
 #      meta: { fnox: { wrap: { pi: [ANTHROPIC_API_KEY, NVIDIA_API_KEY] } } }
@@ -77,15 +81,18 @@ $imports]"
 
 fnox_wrap() {
   [ -z "${ZSH_VERSION-}" ] || emulate -L zsh
-  local cmd=${1-} def var vars='' pre old
+  local cmd=${1-} def var vars='' pre old own='' was=''
   if [ $# -lt 2 ]; then
-    echo "usage: fnox_wrap <command> <VAR>..." >&2
+    echo "usage: fnox_wrap <command> [--own] <VAR>..." >&2
     return 2
   fi
   shift
   case $cmd in
     '' | -* | *[!A-Za-z0-9_.-]*) echo "fnox_wrap: '$cmd' is not a command name" >&2; return 2 ;;
   esac
+  # --own: the command takes only a value declared for it (<CMD>__<VAR>), never the shared one
+  if [ "${1-}" = --own ]; then own=--own; shift; fi
+  [ $# -gt 0 ] || { echo "usage: fnox_wrap <command> [--own] <VAR>..." >&2; return 2; }
   for var in "$@"; do
     case $var in
       '' | [0-9]* | *[!A-Za-z0-9_]*) echo "fnox_wrap: '$var' is not a variable name" >&2; return 2 ;;
@@ -99,11 +106,12 @@ fnox_wrap() {
   if typeset -f "$cmd" >/dev/null 2>&1; then def=$(typeset -f "$cmd"); fi
   case $def in
     *_fnox_wrap_run*)
-      # Wrapped already: keep its VARs (`_fnox_wrap_run <cmd> <prefix> <VAR>... --`), add the new
+      # Wrapped already: keep its VARs (`_fnox_wrap_run <cmd> <prefix> [--own] <VAR>... --`), add the new
       old=${def#*_fnox_wrap_run }
-      old=${old%% --*}
+      old=${old%% -- *}
       old=${old#* }
       old=" ${old#* } "
+      case $old in ' --own '*) own=--own was=--own; old=" ${old# --own } " ;; esac
       vars=$old
       ;;
     '') eval "function _fnox_next_$cmd { command $cmd \"\$@\"; }" ;;
@@ -112,17 +120,17 @@ fnox_wrap() {
   for var in "$@"; do
     case " $vars " in *" $var "*) ;; *) vars="$vars $var" ;; esac
   done
-  [ "$vars" != "${old-}" ] || return 0
+  [ "$vars" != "${old-}" ] || [ "$own" != "$was" ] || return 0
   # `function` keeps an alias of the same name from expanding in the definition
-  eval "function $cmd { _fnox_wrap_run $cmd $pre $vars -- \"\$@\"; }"
+  eval "function $cmd { _fnox_wrap_run $cmd $pre${own:+ $own}$vars -- \"\$@\"; }"
 }
 
-# What the config here declares, one `<name> <scope>` line per secret, from `fnox list --sources`.
+# What the config here declares, one `<name> <scope>` line per secret, from `fnox list --sources`
+# on stdin.
 # The scope ranks the file that declares it: 0 for the generated global config and what it imports
 # (the person's files, other sources', imports.d/), else the length of the project directory's
 # path (fnox.toml, .config/fnox.toml, fnox.local.toml), so a nearer directory ranks higher.
 _fnox_wrap_declared() {
-  command fnox --no-color list --sources 2>/dev/null |
     awk -v gen="${FNOX_CONFIG_DIR-}/config.toml" '
       BEGIN {
         global[gen] = 1
@@ -148,27 +156,72 @@ _fnox_wrap_declared() {
       }'
 }
 
-# _fnox_wrap_run <command> <prefix> <VAR>... -- <args>: what a wrapped command runs.
+# How long a wrapped command waits for fnox, in seconds, into _fw_limit; empty: as long as it takes.
+# A session agm started (ANFS_AGM_SESSION_NAME: launched from the ui, or for an agent) has nobody
+# at its terminal to approve or unlock the secrets store, so there it is bounded:
+# ANFS_FNOX_WRAP_TIMEOUT (default 10; 0: unbounded), and fnox never prompts (--non-interactive).
+# ANFS_FNOX_WRAP_TIMEOUT set in any shell bounds it there too.
+_fnox_wrap_limit() {
+  _fw_limit=${ANFS_FNOX_WRAP_TIMEOUT-}
+  if [ -z "$_fw_limit" ] && [ -n "${ANFS_AGM_SESSION_NAME-}" ]; then _fw_limit=10; fi
+  case $_fw_limit in '' | 0 | *[!0-9]*) _fw_limit='' ;; esac
+}
+
+# fnox, with nothing to read on stdin; within _fw_limit seconds when it is set: fnox's own deadline
+# (get --timeout), and a watcher that ends a fnox still running 2s past it (status 143)
+_fnox_wrap_fnox() {
+  if [ -z "${_fw_limit-}" ]; then
+    command fnox "$@"
+    return
+  fi
+  (
+    command fnox --non-interactive "$@" </dev/null &
+    _fw_p=$!
+    # the watcher's stdout is not the caller's pipe, so a command substitution never waits for it
+    ( trap 'kill "$_fw_s" 2>/dev/null; exit 0' TERM
+      sleep "$((_fw_limit + 2))" & _fw_s=$!
+      wait "$_fw_s"
+      kill "$_fw_p" 2>/dev/null ) >/dev/null 2>&1 </dev/null &
+    _fw_w=$!
+    wait "$_fw_p"
+    _fw_rc=$?
+    kill "$_fw_w" 2>/dev/null
+    exit "$_fw_rc"
+  )
+}
+
+# _fnox_wrap_run <command> <prefix> [--own] <VAR>... -- <args>: what a wrapped command runs.
+# --own: only <prefix>__<VAR> counts, the value the person declared for this command; a shared
+# <VAR> is never fetched for it (a harness that signs in by subscription asks for no API key).
 # A function the wrapper chains to (a package's, defined before this file) can tell it runs under
 # the wrapper with at least one value exported: $_fnox_wrapping is the command's name there, set in
 # the subshell only. anfs/opencode's starts its background service so.
 _fnox_wrap_run() {
   [ -z "${ZSH_VERSION-}" ] || emulate -L zsh
-  local _fw_cmd=$1 _fw_pre=$2 _fw_var _fw_name _fw_val _fw_rv _fw_rp _fw_decl='' _fw_nl='
+  local _fw_cmd=$1 _fw_pre=$2 _fw_var _fw_name _fw_val _fw_rv _fw_rp _fw_decl='' _fw_own='' _fw_nl='
 '
-  local -a _fw_env=()
+  local _fw_limit='' _fw_stuck='' _fw_rc _fw_t
+  local -a _fw_env=() _fw_get=()
   shift 2
+  if [ "${1-}" = --own ]; then _fw_own=1; shift; fi
+  _fnox_wrap_limit
+  [ -z "$_fw_limit" ] || _fw_get=(--timeout "$_fw_limit")
   if command -v fnox >/dev/null 2>&1; then
-    _fw_decl="$_fw_nl$(_fnox_wrap_declared)$_fw_nl"
+    _fw_decl=$(_fnox_wrap_fnox --no-color list --sources 2>/dev/null)
+    # past the deadline listing what is declared: fnox is not answering; nothing is asked of it
+    [ "$?" -ne 143 ] || _fw_stuck=' (listing them)'
+    _fw_decl="$_fw_nl$(printf '%s\n' "$_fw_decl" | _fnox_wrap_declared)$_fw_nl"
   fi
   while [ $# -gt 0 ] && [ "$1" != -- ]; do
     _fw_var=$1
     shift
     # Each name's scope, or nothing when no file declares it
     _fw_rv='' _fw_rp=''
-    case $_fw_decl in *"$_fw_nl$_fw_var "*)
-      _fw_rv=${_fw_decl#*"$_fw_nl$_fw_var "}; _fw_rv=${_fw_rv%%"$_fw_nl"*} ;;
-    esac
+    if [ -z "$_fw_own" ]; then
+      case $_fw_decl in *"$_fw_nl$_fw_var "*)
+        _fw_rv=${_fw_decl#*"$_fw_nl$_fw_var "}; _fw_rv=${_fw_rv%%"$_fw_nl"*} ;;
+      esac
+    fi
     case $_fw_decl in *"$_fw_nl${_fw_pre}__$_fw_var "*)
       _fw_rp=${_fw_decl#*"$_fw_nl${_fw_pre}__$_fw_var "}; _fw_rp=${_fw_rp%%"$_fw_nl"*} ;;
     esac
@@ -180,23 +233,40 @@ _fnox_wrap_run() {
     else
       continue
     fi
-    if _fw_val=$(command fnox --if-missing error get "$_fw_name" 2>/dev/null); then
-      _fw_env+=("$_fw_var=$_fw_val")
-    else
-      case " ${_fnox_wrap_warned-} " in
-        *" $_fw_cmd:$_fw_name "*) ;;
-        *)
-          _fnox_wrap_warned="${_fnox_wrap_warned-} $_fw_cmd:$_fw_name"
-          if [ "$_fw_name" = "$_fw_var" ]; then
-            echo "fnox: $_fw_var did not resolve; $_fw_cmd runs without it (fnox check says why)" >&2
-          else
-            echo "fnox: $_fw_name did not resolve; $_fw_cmd runs without $_fw_var (fnox check says why)" >&2
-          fi
-          ;;
-      esac
+    # the store did not answer: the rest are not asked for, and said at the end
+    if [ -n "$_fw_stuck" ]; then
+      _fw_stuck="$_fw_stuck $_fw_name"
+      continue
     fi
+    _fw_t=$SECONDS
+    _fw_val=$(_fnox_wrap_fnox --if-missing error get "${_fw_get[@]}" "$_fw_name" 2>/dev/null)
+    _fw_rc=$?
+    if [ "$_fw_rc" -eq 0 ]; then
+      _fw_env+=("$_fw_var=$_fw_val")
+      continue
+    fi
+    # past the deadline (fnox's, or the watcher's): the store is not answering
+    if [ -n "$_fw_limit" ] && { [ "$_fw_rc" -eq 143 ] || [ $((SECONDS - _fw_t)) -ge "$_fw_limit" ]; }; then
+      _fw_stuck=" $_fw_name"
+      continue
+    fi
+    case " ${_fnox_wrap_warned-} " in
+      *" $_fw_cmd:$_fw_name "*) ;;
+      *)
+        _fnox_wrap_warned="${_fnox_wrap_warned-} $_fw_cmd:$_fw_name"
+        if [ "$_fw_name" = "$_fw_var" ]; then
+          echo "fnox: $_fw_var did not resolve; $_fw_cmd runs without it (fnox check says why)" >&2
+        else
+          echo "fnox: $_fw_name did not resolve; $_fw_cmd runs without $_fw_var (fnox check says why)" >&2
+        fi
+        ;;
+    esac
   done
   shift
+  if [ -n "$_fw_stuck" ]; then
+    [ "$_fw_stuck" != ' (listing them)' ] || _fw_stuck=' its secrets'
+    echo "fnox: the secrets store did not answer within ${_fw_limit}s; $_fw_cmd starts without$_fw_stuck (an approval or unlock may be waiting on this computer's screen; fnox check says why)" >&2
+  fi
   _fw_val=''
   if [ ${#_fw_env[@]} -eq 0 ]; then
     "_fnox_next_$_fw_cmd" "$@"
