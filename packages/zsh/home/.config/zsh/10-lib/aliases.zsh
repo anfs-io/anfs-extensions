@@ -1,7 +1,7 @@
 # 10-lib/aliases.zsh — zsrc, zsh's reload (anfs/zsh)
 #
-# The XDG/_BIN_DIR exports, Homebrew on PATH, ensure_path and ANFS_CLI_SHELL are .base.zsh's, which
-# sets them before it sources any snippet. The helpers every snippet may call as it loads
+# The XDG exports, Homebrew on PATH, ensure_path and ANFS_CLI_SHELL are core's anfs shell init's
+# (lib/anfs/shell.sh: anfs_shell_start), set before any snippet loads. The helpers every snippet may call as it loads
 # (anfs_complete, os, load_conf) are anfs/core's ~/.config/sh/10-lib/anfs-shell.sh, in both shells;
 # xt is anfs/cli's. $_PPM_FPATH, where anfs_complete writes in zsh, is set and put on fpath in
 # 00-env/zsh.zsh.
@@ -22,11 +22,9 @@ zsrc() {
   done
   shift $((OPTIND - 1)) # Remove the parsed flag, leaving extra arguments in $@
 
-  # Re-source every snippet, in .zshrc's order: core's loader, which anfs's line defined, over the
-  # roots that line loads (the package root's .config first, when the packages are there)
-  local roots=${XDG_CONFIG_HOME:-$HOME/.config}
-  [[ -z $ANFS_PACKAGE_ROOT || $ANFS_PACKAGE_ROOT == $HOME ]] || roots=$ANFS_PACKAGE_ROOT/.config:$roots
-  (( $+functions[anfs_shell_load] )) && anfs_shell_load "$roots" zsh
+  # Re-source every snippet, in the start's order: core's loader, which anfs's line defined, over the
+  # roots the start read (ANFS_SHELL_ROOTS: the package root's .config first, when the packages are there)
+  (( $+functions[anfs_shell_load] )) && anfs_shell_load "${ANFS_SHELL_ROOTS:-${XDG_CONFIG_HOME:-$HOME/.config}}" zsh
 
   # If -c was passed, regenerate the completion file: zsrc -c <cmd> [generator args...]
   if (( run_compinit && $# > 0 )); then

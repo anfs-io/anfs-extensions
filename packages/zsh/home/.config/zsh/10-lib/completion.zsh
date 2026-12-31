@@ -1,8 +1,8 @@
 # 10-lib/completion.zsh — the completion system, with no framework (anfs/zsh)
 #
 # What a framework set before (oh-my-zsh's lib/completion.zsh), kept: the menu, case-insensitive
-# and partial-word matching, the cache. compinit itself is _zsh_compinit, which .zshrc runs once,
-# after every snippet; $_PPM_FPATH is on fpath from 00-env/zsh.zsh.
+# and partial-word matching, the cache. compinit itself is _zsh_compinit, which 30-ui/compinit.zsh
+# runs once, after the tools' snippets; $_PPM_FPATH is on fpath from 00-env/zsh.zsh.
 
 zmodload -i zsh/complist
 

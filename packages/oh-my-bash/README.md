@@ -12,10 +12,10 @@ for interactive bash only: the login shell is not changed (`ppm_login_shell` sta
 | --- | --- |
 | `pins` | the checkout and the commit it is held at |
 | `install.sh` | `post_install` clones oh-my-bash into `$XDG_DATA_HOME/omb` and checks out its pin, detached; a checkout already at its pin is left alone, a moved pin is fetched and checked out. `post_remove` removes the checkout and its cache (`$XDG_CACHE_HOME/oh-my-bash`) |
-| `~/.config/bash/10-lib/oh-my-bash.bash` | sets `OSH`, the theme, the plugins and the aliases when nothing earlier set them (oh-my-bash's template's: `font`, `git bashmarks`, `general`; a content package sets its own in the `00-env` band, anfs-k0ski) and the completions (`git ssh`, only where nothing else completes the command), turns oh-my-bash's updater off, puts its cache in `$XDG_CACHE_HOME/oh-my-bash` and `OSH_CUSTOM` in `~/.config/oh-my-bash`, and sources `oh-my-bash.sh`, once per shell. Returns at once when the checkout is not there |
+| `~/.config/bash/10-lib/oh-my-bash.bash` | sets `OSH`, the theme, the plugins and the aliases when nothing earlier set them (oh-my-bash's template's: `font`, `git bashmarks`, `general`; a content package sets its own in the `00-env` band, anfs-k0ski) and the completions (`git ssh`, only where nothing else completes the command), turns oh-my-bash's updater off, puts its cache in `$XDG_CACHE_HOME/oh-my-bash` and `OSH_CUSTOM` in the `oh-my-bash/` beside its own tree (core's loader's `ANFS_SHELL_ROOT`: `~/.config`, or a package root's `.config` on a new machine; anfs-6pqzc) unless one was set earlier, and sources `oh-my-bash.sh`, once per shell. Returns at once when the checkout is not there |
 | `~/.config/oh-my-bash/lib/bourne-shell.sh` | in place of oh-my-bash's own (a copy of Debian's `.bashrc`, which loads bash-completion a second time) |
 
-Your own oh-my-bash plugins, aliases, themes and `*.sh` go in `~/.config/oh-my-bash/` (`OSH_CUSTOM`).
+A content package's oh-my-bash plugins, aliases, themes and `*.sh` go in its `home/.config/oh-my-bash/`, placed beside this package's (`OSH_CUSTOM`): `~/.config/oh-my-bash/`, or the package root's on a new machine. A directory of your own is yours to name: `OSH_CUSTOM=<dir>` in a `bash/00-env/` file (copy `lib/bourne-shell.sh` into it to keep the package's override).
 
 ## How it sits on anfs/bash
 

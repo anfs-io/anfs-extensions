@@ -296,3 +296,34 @@ at() { git -C "$XDG_DATA_HOME/omb" rev-parse HEAD; }
   grep -q "^sourced theme=font plugins=git bashmarks aliases=general " "$OMB_LOG"
 }
 
+
+@test "both layouts, bash -i and bash -l -i: oh-my-bash's custom dir is the tree the package is in, its lib/bourne-shell.sh the one loaded, bash-completion once, the theme's prompt (anfs-6pqzc)" {
+  local l f custom
+  for l in home root; do
+    for f in -i "-l -i"; do
+      layout "$l"
+      lay_pkg "$STACK/packages/bash"
+      lay_pkg "$PKG"
+      person_rc bash <<<"PS1='person> '"
+      stub_omb
+      : > "$OMB_LOG"
+      custom="$HOME/.config/oh-my-bash"
+      [ "$l" = home ] || custom="$T/root/.config/oh-my-bash"
+      shrun bash "$f" "$prompt; echo \"prompt \$PS1 custom \$OSH_CUSTOM completion \$(grep -c . '$T/bc.log')\""
+      [ "$status" -eq 0 ] && [ -z "$stderr" ] || { echo "$l $f: $stderr"; false; }
+      [ "${lines[-1]}" = "prompt stub>  custom $custom completion 1" ] || { echo "$l $f: $output"; false; }
+      grep -q "custom=$custom\$" "$OMB_LOG"
+      ! grep -q "upstream bourne-shell" "$OMB_LOG" || { cat "$OMB_LOG"; false; }
+      grep -q "delayed alias ls" "$OMB_LOG"
+    done
+  done
+}
+
+@test "an OSH_CUSTOM set earlier (a content package's 00-env file, or yours) is kept" {
+  stub_omb
+  mkdir -p "$T/mine"
+  tier_snippet bash 00-env mine.bash <<<"OSH_CUSTOM='$T/mine'"
+  brun 'echo "$OSH_CUSTOM"'
+  [ "$status" -eq 0 ]
+  [ "$output" = "$T/mine" ]
+}

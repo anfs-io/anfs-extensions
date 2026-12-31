@@ -35,7 +35,7 @@ setup() {
   [ "${lines[0]}" = bash ]
   [ "${lines[1]}" = 0 ]
   # an exported one from a parent shell is not passed on either
-  run env -i HOME="$HOME" TERM=dumb PATH=/usr/bin:/bin HOMEBREW_PREFIX="$T/no-homebrew" ANFS_CLI_SHELL=zsh \
+  run env -i HOME="$HOME" TERM=dumb PATH=/usr/bin:/bin HOMEBREW_PREFIX="$T/no-homebrew" ANFS_CLI_SHELL=zsh ANFS_LIB="$TEST_ANFS_LIB" \
     "$BASH_BIN" --rcfile "$HOME/.bashrc" -i -c 'echo "$ANFS_CLI_SHELL"; env | grep -c "^ANFS_CLI_SHELL=" || true' </dev/null
   [ "${lines[-2]}" = bash ]
   [ "${lines[-1]}" = 0 ]
@@ -77,14 +77,13 @@ lrun() {
 
 @test "a non-interactive login shell gets the environment: ~/.local/bin, brew, XDG, the 00-env band (anfs-l64j)" {
   mkdir -p "$HOME/.local/bin" "$T/brew/bin"
-  # anfs: its shell init, the line the rc evals, as core's prints it (the loader from ANFS_LIB)
-  printf '#!/bin/sh\n[ "$1 $2" = "shell init" ] || exit 1\necho ". \\"\\$ANFS_LIB/shell.sh\\" && anfs_shell_load \\"\\$XDG_CONFIG_HOME\\" $3"\n' > "$HOME/.local/bin/anfs"
+  # anfs: its shell init, the line the rc evals, as core's prints it (the start from ANFS_LIB, with
+  # the brew it found: $T/brew's)
+  printf '#!/bin/sh\n[ "$1 $2" = "shell init" ] || exit 1\necho ". \\"\\$ANFS_LIB/shell.sh\\" && anfs_shell_start $3 \\"\\${XDG_CONFIG_HOME:-\\$HOME/.config}\\" %s/brew/bin/brew"\n' "$T" > "$HOME/.local/bin/anfs"
   printf '#!/bin/sh\necho yq\n' > "$T/brew/bin/yq"
-  # brew shellenv, as Homebrew prints it, for a prefix found at the rc's places: stubbed by name
+  # brew shellenv, as Homebrew prints it
   printf '#!/bin/sh\necho "export HOMEBREW_PREFIX=%s; export PATH=%s/bin:\\$PATH"\n' "$T/brew" "$T/brew" > "$T/brew/bin/brew"
   chmod +x "$HOME/.local/bin/anfs" "$T/brew/bin/yq" "$T/brew/bin/brew"
-  sed "s|/opt/homebrew /home/linuxbrew/.linuxbrew|$T/brew|" "$STACK/packages/bash/home/.bashrc" > "$T/bashrc"
-  rm "$HOME/.bashrc" && cp "$T/bashrc" "$HOME/.bashrc"
   tier_snippet sh 00-env e.sh <<<'export T_ENV=env'
   tier_snippet sh 20-tools t.sh <<<'export T_TOOLS=tools'
   lrun 'command -v anfs; command -v yq; echo "$XDG_STATE_HOME"; echo "${T_ENV:-none} ${T_TOOLS:-none}"'
@@ -95,4 +94,48 @@ lrun() {
   [ "${lines[2]}" = "$HOME/.local/state" ]
   # the interactive rest (tools, completion, the prompt) is not loaded
   [ "${lines[3]}" = "env none" ]
+}
+
+# The layout's bash: anfs/bash placed; in the root, the person's rc sets its own prompt
+layout_bash() {
+  layout "$1"
+  lay_pkg "$STACK/packages/bash"
+  person_rc bash <<<"PS1='person> '"
+  tier_snippet sh 20-tools t.sh <<<'T_TOOLS=tools'
+}
+
+bash_checks='echo "completion $(grep -c . "$T_BC") ${BASH_COMPLETION_VERSINFO[0]-none}"
+echo "tools ${T_TOOLS:-none} cli $ANFS_CLI_SHELL ensure_path $(type -t ensure_path)"
+echo "path ${PATH%%:*} brew $HOMEBREW_PREFIX"
+echo "prompt $PS1"
+. ~/.bashrc; echo "reload $(grep -c . "$T_BC")"'
+
+@test "both layouts, bash -i and bash -l -i: bash-completion once (a reload too), the snippets, PATH, the prompt the rc's (anfs-6pqzc)" {
+  local l f
+  for l in home root; do
+    for f in -i "-l -i"; do
+      layout_bash "$l"
+      shrun bash "$f" "T_BC='$T/bc.log'; $bash_checks"
+      [ "$status" -eq 0 ] || { echo "$l $f: $status $stderr"; false; }
+      [ -z "$stderr" ] || { echo "$l $f: $stderr"; false; }
+      [ "${lines[0]}" = "completion 1 2" ] || { echo "$l $f: $output"; false; }
+      [ "${lines[1]}" = "tools tools cli bash ensure_path function" ] || { echo "$l $f: $output"; false; }
+      [ "${lines[2]}" = "path $HOME/.local/bin brew $T/brew" ] || { echo "$l $f: $output"; false; }
+      # anfs/bash sets no prompt: bash's own (a login shell's: the system's /etc/profile's), the person's
+      if [ "$l" = home ]; then [ "$f" = "-l -i" ] || [ "${lines[3]}" = 'prompt \s-\v\$ ' ] || { echo "$l $f: $output"; false; }
+      else [ "${lines[3]}" = "prompt person> " ] || { echo "$l $f: $output"; false; }; fi
+      [ "${lines[4]}" = "reload 1" ] || { echo "$l $f: $output"; false; }
+    done
+  done
+}
+
+@test "bash -l -c in both layouts: the environment and the 00-env band, no bash-completion" {
+  local l
+  for l in home root; do
+    layout_bash "$l"
+    tier_snippet sh 00-env e.sh <<<'T_ENV=env'
+    shrun bash -l "echo \"\${T_ENV:-none} \${T_TOOLS:-none} \$(grep -c . '$T/bc.log') \${PATH%%:*}\""
+    [ "$status" -eq 0 ] && [ -z "$stderr" ] || { echo "$l: $stderr"; false; }
+    [ "$output" = "env none 0 $HOME/.local/bin" ] || { echo "$l: $output"; false; }
+  done
 }

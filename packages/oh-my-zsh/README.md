@@ -19,7 +19,8 @@ plugins=(git docker kubectl)
 
 powerlevel10k's own configuration (`p10k configure` writes it) goes in a `30-ui/` file of the same
 package, and its instant prompt in `~/.config/zsh/.early.zsh`, which anfs/zsh's `.zshrc`
-sources first when a package ships it.
+sources first when a package ships it (on a package root's machine, whose `~/.zshrc` is yours,
+anfs/zsh's `00-env/early.zsh` does, before the frameworks load).
 
 ## What it ships
 
@@ -32,8 +33,8 @@ sources first when a package ships it.
 ## How it sits on anfs/zsh
 
 - **compinit runs once.** oh-my-zsh runs its own, after putting its plugins' directories on
-  `fpath`; `$_PPM_FPATH` is on `fpath` before it (anfs/zsh's `00-env/zsh.zsh`). `.zshrc` then
-  calls anfs/zsh's `_zsh_compinit`, which sees compinit has run (`$_comps`) and only replays
+  `fpath`; `$_PPM_FPATH` is on `fpath` before it (anfs/zsh's `00-env/zsh.zsh`). anfs/zsh's
+  `30-ui/compinit.zsh` then calls its `_zsh_compinit`, which sees compinit has run (`$_comps`) and only replays
   any `compdef` queued before it.
 - **The prompt.** The snippet sets `ZSH_PROMPT_OWNER=oh-my-zsh` when a theme is set, and
   anfs/zsh's `30-ui/prompt.zsh` then sets nothing.

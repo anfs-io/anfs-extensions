@@ -1,4 +1,4 @@
-version: 0.6.1
+version: 0.7.0
 author: rjayroach
 description: "zsh, plain and complete: completion, history, options, keys, a prompt, aliases"
 categories: [pde]

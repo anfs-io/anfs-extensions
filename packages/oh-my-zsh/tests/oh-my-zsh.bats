@@ -98,7 +98,7 @@ Z
   [ "${lines[3]}" = "rp rs unaliased" ]
 }
 
-@test "compinit is not run twice: oh-my-zsh's, and .zshrc's is skipped" {
+@test "compinit is not run twice: oh-my-zsh's, and anfs/zsh's (30-ui/compinit.zsh) is skipped" {
   stub_omz
   zrun 'print -r -- $_comps[fakeplugin] $_comps[git]'
   [ "$status" -eq 0 ]
@@ -262,4 +262,27 @@ at() { git -C "$XDG_DATA_HOME/omz/$1" rev-parse HEAD; }
   [[ "${lines[0]}" =~ ^\.\ +https://github\.com/ohmyzsh/ohmyzsh\.git\ +[0-9a-f]{40}$ ]]
   [[ "${lines[1]}" =~ ^custom/themes/powerlevel10k\ +https://[^\ ]+\ +[0-9a-f]{40}$ ]]
   [[ "${lines[2]}" =~ ^custom/plugins/zsh-history-substring-search\ +https://[^\ ]+\ +[0-9a-f]{40}$ ]]
+}
+
+@test "both layouts, zsh -i and zsh -l -i: oh-my-zsh loaded once, its compinit the one run, a tool's compdef made, the theme's prompt (anfs-6pqzc)" {
+  local l f
+  for l in home root; do
+    for f in -i "-l -i"; do
+      layout "$l"
+      lay_pkg "$STACK/packages/zsh"
+      lay_pkg "$PKG"
+      person_rc zsh <<<'T_PERSON=1'
+      count_compinit
+      : > "$COMPINIT_LOG"
+      : > "$OMZ_LOG"
+      tier_snippet zsh 20-tools t.zsh <<<'compdef _files t-tool'
+      stub_omz
+      shrun zsh "$f" 'print -r -- "prompt $PROMPT owner $ZSH_PROMPT_OWNER t-tool ${_comps[t-tool]-none} fake ${_comps[fakeplugin]-none}"'
+      [ "$status" -eq 0 ] && [ -z "$stderr" ] || { echo "$l $f: $stderr"; false; }
+      [ "$output" = "prompt stub>  owner oh-my-zsh t-tool _files fake _fakeplugin" ] || { echo "$l $f: $output"; false; }
+      [ "$(compinit_runs)" -eq 1 ] || { cat "$COMPINIT_LOG"; false; }
+      grep -q "compinit -i -d $HOME/.cache/oh-my-zsh/zcompdump-" "$COMPINIT_LOG"
+      [ "$(grep -c '^sourced' "$OMZ_LOG")" -eq 1 ]
+    done
+  done
 }

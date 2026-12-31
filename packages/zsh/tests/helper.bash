@@ -161,3 +161,63 @@ link_all_sources() {
 }
 
 compinit_runs() { grep -c '^compinit' "$COMPINIT_LOG" || true; }
+
+# --- The two layouts (anfs-6pqzc) --------------------------------------------------------------
+# home: every package linked into the home, its rc files the home's (the old layout); root: a
+# package root's (a new machine's, anfs-u2r9o), the packages under $T/root and the home's rc the
+# person's own, with anfs's line as install.sh writes it (a marked block at its end, anfs-ly8tf),
+# so no rc file of a package is read. Either way the shell starts through core's anfs shell init:
+# this checkout's anfs, run by path, Homebrew a fake at $T/brew (its shellenv, and a
+# bash-completion that logs each load to $T/bc.log). layout <home|root> makes a fresh $HOME.
+layout() {
+  LAYOUT=$1
+  FB="$T/brew"
+  ANFS="$T/anfs-bin/anfs"
+  mkdir -p "$FB/bin" "$FB/etc/profile.d" "$T/anfs-bin"
+  printf '#!/bin/sh\necho "export HOMEBREW_PREFIX=%s; export PATH=%s/bin:\\$PATH"\n' "$FB" "$FB" > "$FB/bin/brew"
+  printf '[ -n "${BASH_COMPLETION_VERSINFO:-}" ] && return 0\nBASH_COMPLETION_VERSINFO=(2 12)\necho loaded >> "%s/bc.log"\n' "$T" \
+    > "$FB/etc/profile.d/bash_completion.sh"
+  printf '#!/bin/sh\nHOMEBREW_PREFIX=%s ANFS_LOG=off ANFS_EVENT_LOG=off exec %s/distro/bin/anfs "$@"\n' "$FB" "$CORE" > "$ANFS"
+  chmod +x "$FB/bin/brew" "$ANFS"
+  : > "$T/bc.log"
+  [ "$HOME" = "$T/home" ] || return 1
+  rm -rf "$HOME" "$T/root"
+  mkdir -p "$HOME/.config/anfs" "$T/root"
+  case "$LAYOUT" in
+    home) mkdir -p "$HOME/.local/bin" && ln -s "$ANFS" "$HOME/.local/bin/anfs" ;;
+    root) printf 'ANFS_PACKAGE_ROOT=%s\n' "$T/root" > "$HOME/.config/anfs/anfs.local.env" ;;
+  esac
+}
+
+# A package's home/, as ppm places it in the layout: into the home, or into the root
+lay_pkg() {
+  if [ "$LAYOUT" = root ]; then (HOME="$T/root" link_pkg "$1" 3>/dev/null); else link_pkg "$1" 3>/dev/null; fi
+}
+
+# Root only: the person's rc, its own lines (stdin) then anfs's block. bash: its login file too,
+# sourcing ~/.bashrc, as install.sh writes it on macOS
+person_rc() {
+  local sh="$1" rc
+  [ "$LAYOUT" = root ] || return 0
+  case "$sh" in zsh) rc="$HOME/.zshrc" ;; bash) rc="$HOME/.bashrc" ;; esac
+  cat > "$rc"
+  printf '\n# >>> anfs >>>\nif [ -x %s ]; then eval "$(%s shell init %s)"; fi\n# <<< anfs <<<\n' "$ANFS" "$ANFS" "$sh" >> "$rc"
+  [ "$sh" = bash ] || return 0
+  printf '# >>> anfs >>>\n[ -r ~/.bashrc ] && . ~/.bashrc\n# <<< anfs <<<\n' > "$HOME/.bash_profile"
+}
+
+# A shell as a terminal starts it, in the layout's home: shrun <zsh|bash> <flags> <script>. No
+# XDG_*, no ZDOTDIR, no HOMEBREW_PREFIX (what the rcs and anfs shell init give it); $output and
+# $lines stdout, $stderr stderr (bash's no-terminal lines out)
+shrun() {
+  local sh="$1" flags="$2" bin outf="$BATS_TEST_TMPDIR/stdout" errf="$BATS_TEST_TMPDIR/stderr" l
+  case "$sh" in zsh) bin="$ZSH_BIN" ;; bash) bin="$BASH_BIN" ;; esac
+  status=0
+  env -i HOME="$HOME" USER="${USER:-test}" LOGNAME="${USER:-test}" TERM=dumb LANG=C.UTF-8 \
+    PATH="$STUB:/usr/bin:/bin:/usr/sbin:/sbin" COMPINIT_LOG="$COMPINIT_LOG" \
+    timeout 60 "$bin" $flags -c "$3" </dev/null >"$outf" 2>"$errf" || status=$?
+  output="$(cat "$outf")"
+  stderr="$(grep -v -e 'cannot set terminal process group' -e 'no job control in this shell' "$errf" || true)"
+  lines=()
+  while IFS= read -r l; do lines+=("$l"); done < "$outf"
+}

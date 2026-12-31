@@ -1,4 +1,4 @@
-version: 0.3.4
+version: 0.4.0
 author: rjayroach
 description: bash, with its rc files and completion
 categories: [pde]
@@ -7,7 +7,7 @@ depends: [cli]
 # No entries for bash itself, on purpose: bash ships with every supported Linux, and on macOS
 # install.sh brews bash 5 as an untracked bootstrap formula (macOS ships 3.2). Declaring it
 # here would let `ppm remove bash` uninstall the bash ppm's own scripts run on.
-# bash-completion is .bashrc's: brew's @2 needs bash 4.2+, which is what macOS gets from install.sh
+# bash-completion is bash/00-env/bash-completion.bash's: brew's @2 needs bash 4.2+, which is what macOS gets from install.sh
 system:
   linux: [bash-completion]
 brew:

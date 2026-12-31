@@ -1,97 +1,35 @@
-# ~/.config/zsh/.base.zsh — zsh's base environment and anfs's line (anfs/zsh)
+# ~/.config/zsh/.base.zsh — anfs's line (anfs/zsh)
 #
-# What every shell that loads snippets needs first, sourced by .zshrc (an interactive shell) and
-# .zprofile (a login shell that is not interactive: `zsh -l -c`, pmm exec, an agent's or a
-# script's login shell; anfs-ugcc): XDG, PATH, ensure_path, Homebrew, then anfs's line (the
-# bands, through core's loader: 00-env in every shell, the rest in an interactive one). Nothing
-# here prints on stdout. Not a band file: core's loader never loads a file at a tier's top.
-
-export ZSH_CONFIG="$HOME/.config/zsh"
-# Portable snippets shared with bash (see the shell-integration tiers in ppm's AGENTS.md)
-export _SH_CONFIG="$HOME/.config/sh"
-
-# XDG directories: the spec's defaults, where the environment has none (a value set is kept)
-export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache}
-export XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
-export XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share}
-export XDG_STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
-
-# non XDG directories
-export _BIN_DIR=$HOME/.local/bin
-export _LIB_DIR=$HOME/.local/lib
-
-# Which shell is loading the snippets: a ~/.config/sh/ file's one-word difference
-# (`mise activate $ANFS_CLI_SHELL`, core's anfs_complete). A shell variable, not exported: a child
-# shell of the other kind sets its own, and scripts never see a stale one. anfs's line below sets
-# it too (for a shell with no package of its own)
-ANFS_CLI_SHELL=zsh
-typeset +x ANFS_CLI_SHELL
-
-# The base environment lives here, not in a snippet, because the snippets guard on
-# `command -v <tool>`: PATH must already be complete when the first one loads. anfs/bash's
-# .bashrc does the same.
-
-# Put $target first on PATH, removing any existing occurrence so repeats can't duplicate it.
-# Packages call this from their snippets (anfs/ruby, anfs/go), and anfs/bash's
-# .bashrc defines the same helper, so a portable ~/.config/sh/ snippet can call it in either
-# shell. Defined before the Homebrew block because that block calls it too.
-ensure_path() {
-  local target="$1"
-  # Strip target from start, middle, and end of PATH
-  local clean_path=":$PATH:"
-  clean_path="${clean_path//:$target:/:}"
-  clean_path="${clean_path#:}"
-  clean_path="${clean_path%:}"
-
-  export PATH="$target${clean_path:+:$clean_path}"
+# Sourced by .zshrc (an interactive shell) and .zprofile (a login shell that is not interactive:
+# `zsh -l -c`, pmm exec, an agent's or a script's login shell; anfs-ugcc). Everything the shell
+# gets at its start (XDG, ANFS_CLI_SHELL, Homebrew, PATH, ensure_path, then the bands: 00-env in
+# every shell, the rest in an interactive one) is core's `anfs shell init zsh` (lib/anfs/shell.sh,
+# anfs_shell_start) and the packages' band snippets, this package's included: never this file's,
+# so a package-root machine, whose home's ~/.zshrc is the person's with anfs's line in it and
+# reads none of this package's rc files, starts the same (anfs-6pqzc). Nothing here prints on
+# stdout. Not a band file: core's loader never loads a file at a tier's top.
+#
+# anfs is found by path when it is not on PATH yet (a login shell's PATH before Homebrew's): the
+# home's bin, then the shell's Homebrew (HOMEBREW_PREFIX), else the usual prefixes. When it cannot run, the library is sourced itself (ANFS_LIB,
+# else the installed anfs's, <prefix>/lib/anfs beside its bin/anfs), so the shell keeps its
+# snippets. No anfs at all: no snippets, said.
+# Its locals are prefixed: the snippets load inside this function, and a name of theirs is not
+# to meet one of its.
+() {
+  local _azb_anfs=${commands[anfs]:-} _azb_p _azb_init _azb_lib
+  if [[ -z $_azb_anfs ]]; then
+    # the shell's Homebrew when it has one (HOMEBREW_PREFIX), else the usual prefixes'
+    local -a _azb_dirs=($HOME/.local/bin /opt/homebrew/bin /usr/local/bin /home/linuxbrew/.linuxbrew/bin)
+    [[ -z ${HOMEBREW_PREFIX:-} ]] || _azb_dirs=($HOME/.local/bin $HOMEBREW_PREFIX/bin)
+    for _azb_p in $_azb_dirs; do
+      [[ -x $_azb_p/anfs ]] && { _azb_anfs=$_azb_p/anfs; break; }
+    done
+  fi
+  if [[ -n $_azb_anfs ]] && _azb_init=$($_azb_anfs shell init zsh) && [[ -n $_azb_init ]]; then
+    eval "$_azb_init"
+  elif _azb_lib=${ANFS_LIB:-${_azb_anfs:+${_azb_anfs:A:h:h}/lib/anfs}} && [[ -n $_azb_lib && -r $_azb_lib/shell.sh ]]; then
+    source "$_azb_lib/shell.sh" && anfs_shell_start zsh "${XDG_CONFIG_HOME:-$HOME/.config}"
+  else
+    print -u2 "~/.config/zsh/.base.zsh: no shell loader (anfs's lib/anfs/shell.sh): no snippets loaded; install anfs (brew install anfs-io/tap/anfs-agents)"
+  fi
 }
-
-# Find Homebrew, wherever it is installed. `brew shellenv` forks, and everything it exports but
-# PATH survives being inherited ($HOMEBREW_*, FPATH, INFOPATH), so it stays behind this guard
-# and runs once per session rather than once per nested shell.
-if [[ -z $HOMEBREW_PREFIX ]]; then
-  for _brew_prefix in /opt/homebrew /home/linuxbrew/.linuxbrew; do
-    if [[ -x $_brew_prefix/bin/brew ]]; then
-      eval "$($_brew_prefix/bin/brew shellenv zsh)"
-      break
-    fi
-  done
-  unset _brew_prefix
-fi
-
-# PATH is the one thing shellenv sets that does NOT survive, so re-assert it on every run, guard
-# or no guard: macOS runs /usr/libexec/path_helper from /etc/zprofile in EVERY login shell,
-# including nested ones (tmux starts one by default, as do `zsh -l`, ssh to self, and an editor's
-# or agent's shell), and it rebuilds PATH with the /etc/paths entries in front. A nested login
-# shell inherits $HOMEBREW_PREFIX, so the guard above skips shellenv and path_helper's demotion
-# would stand: /opt/homebrew/bin below /bin, i.e. `bash` resolving to Apple's 3.2.57 instead of
-# brew's 5.x. sbin is prepended first so bin lands ahead of it, the order `brew shellenv`
-# produces, and $_BIN_DIR goes on last so ~/.local/bin stays first overall.
-if [[ -n $HOMEBREW_PREFIX ]]; then
-  [[ -d $HOMEBREW_PREFIX/sbin ]] && ensure_path "$HOMEBREW_PREFIX/sbin"
-  [[ -d $HOMEBREW_PREFIX/bin ]] && ensure_path "$HOMEBREW_PREFIX/bin"
-fi
-
-ensure_path "$_BIN_DIR"
-
-# The snippets: anfs's line, which core's anfs setup prints and this package carries
-# (anfs writes into no rc). It runs core's shell loader (lib/anfs/shell.sh, anfs_shell_load: the
-# one place the band order is written, ADR anfs-001 and its 2026-12-12 addendum): band by band,
-# each band's portable files and then its zsh-only ones, sh/00-env, zsh/00-env, sh/10-lib,
-# zsh/10-lib, sh/20-tools, ... The band says when a file loads, whichever tier it is in, so an
-# alias in sh/20-tools/ still comes after a framework in zsh/10-lib/, and mise, activated in
-# 00-env/, is on PATH for every 20-tools/ guard. zsrc reloads through the same loader. After PATH
-# is complete: the snippets guard on `command -v <tool>`. A shell that is not interactive gets
-# the 00-env band alone (the loader's rule), its environment too, as anfs/bash's .bashrc does.
-# When anfs cannot run (not on PATH yet, or failing), the loader is sourced from the library
-# itself, where every tool finds it (ANFS_LIB, else the installed anfs's, <prefix>/lib/anfs beside
-# its bin/anfs), so the shell keeps its snippets. No anfs at all: no snippets, said.
-setopt extended_glob   # for the snippets' patterns (zsh's #, ~ and ^)
-if (( $+commands[anfs] )) && _anfs_init=$(anfs shell init zsh) && [[ -n $_anfs_init ]]; then
-  eval "$_anfs_init"
-elif _anfs_init=${ANFS_LIB:-${${commands[anfs]:-}:+${commands[anfs]:A:h:h}/lib/anfs}} && [[ -r $_anfs_init/shell.sh ]]; then
-  source "$_anfs_init/shell.sh" && anfs_shell_load "${XDG_CONFIG_HOME:-$HOME/.config}" zsh
-else
-  print -u2 "~/.config/zsh/.base.zsh: no shell loader (anfs's lib/anfs/shell.sh): no snippets loaded; install anfs (brew install anfs-io/tap/anfs-agents)"
-fi
-unset _anfs_init

@@ -185,18 +185,18 @@ login_run() {
   while IFS= read -r l; do lines+=("$l"); done <<< "$output"
 }
 
-# anfs at ~/.local/bin, as core's prints its shell init (the loader from ANFS_LIB); brew at
-# $T/brew (the rcs copied, .base.zsh's prefixes pointed there); a file in 00-env and in 20-tools
+# anfs at ~/.local/bin, as core's prints its shell init (the start from ANFS_LIB, with the brew it
+# found: $T/brew's); the rcs copied; a file in 00-env and in 20-tools
 login_home() {
   mkdir -p "$HOME/.local/bin" "$T/brew/bin"
-  printf '#!/bin/sh\n[ "$1 $2" = "shell init" ] || exit 1\necho ". \\"\\$ANFS_LIB/shell.sh\\" && anfs_shell_load \\"\\$XDG_CONFIG_HOME\\" $3"\n' > "$HOME/.local/bin/anfs"
+  printf '#!/bin/sh\n[ "$1 $2" = "shell init" ] || exit 1\necho ". \\"\\$ANFS_LIB/shell.sh\\" && anfs_shell_start $3 \\"\\${XDG_CONFIG_HOME:-\\$HOME/.config}\\" %s/brew/bin/brew"\n' "$T" > "$HOME/.local/bin/anfs"
   printf '#!/bin/sh\necho yq\n' > "$T/brew/bin/yq"
   printf '#!/bin/sh\necho "export HOMEBREW_PREFIX=%s; export PATH=%s/bin:\\$PATH"\n' "$T/brew" "$T/brew" > "$T/brew/bin/brew"
   chmod +x "$HOME/.local/bin/anfs" "$T/brew/bin/yq" "$T/brew/bin/brew"
   # copies, not links: the rcs source the .base.zsh beside their real path
   local f
   for f in .zshrc .zprofile .base.zsh; do
-    sed "s|/opt/homebrew /home/linuxbrew/.linuxbrew|$T/brew|" "$STACK/packages/zsh/home/.config/zsh/$f" > "$T/$f"
+    cp "$STACK/packages/zsh/home/.config/zsh/$f" "$T/$f"
     rm "$ZDOTDIR/$f" && cp "$T/$f" "$ZDOTDIR/$f"
   done
   tier_snippet sh 00-env e.sh <<<'export T_ENV=env; print -r -- "env $$" >> "$HOME/env.log"'
@@ -260,6 +260,58 @@ login_home() {
   [ -d "$HOME/.local/state/zsh" ] && [ -d "$HOME/.local/share/zsh/completions" ]
   # zsrc: the root's bands, again
   [ "$(wc -l < "$HOME/root-band.log" | tr -d ' ')" = 2 ]
+}
+
+# The layout's zsh: anfs/zsh and anfs/cli placed, compinit counted, a tool's compdef (queued: it
+# loads before compinit), the early hook the layout's place has
+layout_zsh() {
+  layout "$1"
+  lay_pkg "$STACK/packages/zsh"
+  person_rc zsh <<<'T_PERSON=1'
+  count_compinit
+  : > "$COMPINIT_LOG"
+  tier_snippet zsh 20-tools t.zsh <<<'compdef _files t-tool'
+  local early="$HOME/.config/zsh"
+  [ "$LAYOUT" = home ] || early="$T/root/.config/zsh"
+  printf 'print -r -- "early $+functions[_zsh_compinit]"\n' > "$early/.early.zsh"
+}
+
+zsh_checks='print -r -- "compinit $(grep -c "^compinit" $COMPINIT_LOG) t-tool ${_comps[t-tool]-none}"
+[[ -o extendedglob ]] && print -r -- extended_glob
+print -r -- "prompt $PROMPT"
+print -r -- "path ${PATH%%:*} brew $HOMEBREW_PREFIX cli $ANFS_CLI_SHELL ensure_path $+functions[ensure_path]"
+print -r -- "person ${T_PERSON:-none} zdotdir ${ZDOTDIR:-none}"'
+
+@test "both layouts, zsh -i and zsh -l -i: compinit once after the tools' compdefs, extended_glob, anfs/zsh's prompt, PATH, the early hook before 10-lib (anfs-6pqzc)" {
+  local l f
+  for l in home root; do
+    for f in -i "-l -i"; do
+      layout_zsh "$l"
+      shrun zsh "$f" "$zsh_checks"
+      [ "$status" -eq 0 ] || { echo "$l $f: $status $stderr"; false; }
+      [ -z "$stderr" ] || { echo "$l $f: $stderr"; false; }
+      [ "${lines[0]}" = "early 0" ] || { echo "$l $f: $output"; false; }
+      [ "${lines[1]}" = "compinit 1 t-tool _files" ] || { echo "$l $f: $output"; false; }
+      [ "${lines[2]}" = extended_glob ]
+      [[ "${lines[3]}" == "prompt "*"%F{blue}%~%f"* ]] || { echo "$l $f: $output"; false; }
+      [ "${lines[4]}" = "path $HOME/.local/bin brew $T/brew cli zsh ensure_path 1" ] || { echo "$l $f: $output"; false; }
+      if [ "$l" = home ]; then [ "${lines[5]}" = "person none zdotdir $HOME/.config/zsh" ]
+      else [ "${lines[5]}" = "person 1 zdotdir none" ] || { echo "$l $f: $output"; false; }; fi
+    done
+  done
+}
+
+@test "both layouts: zsrc reloads the bands the start read (the root's too) and runs compinit again" {
+  local l
+  for l in home root; do
+    layout_zsh "$l"
+    mkdir -p "$T/root/.config/zsh/90-local"
+    [ "$l" = home ] || printf 'print -r -- root-band >> "$HOME/root-band.log"\n' > "$T/root/.config/zsh/90-local/t.zsh"
+    shrun zsh -i 'zsrc; print -r -- "compinit $(grep -c "^compinit" $COMPINIT_LOG)"'
+    [ "$status" -eq 0 ] && [ -z "$stderr" ] || { echo "$l: $stderr"; false; }
+    [ "${lines[-1]}" = "compinit 2" ] || { echo "$l: $output"; false; }
+    [ "$l" = home ] || [ "$(wc -l < "$HOME/root-band.log" | tr -d ' ')" = 2 ]
+  done
 }
 
 @test "anfs/zsh's code names no framework (comments may)" {

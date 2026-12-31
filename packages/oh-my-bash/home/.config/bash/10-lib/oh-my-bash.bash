@@ -18,9 +18,12 @@ DISABLE_AUTO_UPDATE=true
 # Its cache in XDG cache, not in the checkout
 OSH_CACHE_DIR=$XDG_CACHE_HOME/oh-my-bash
 [[ -d $OSH_CACHE_DIR ]] || mkdir -p "$OSH_CACHE_DIR"
-# The package's own overrides (lib/bourne-shell.sh: no second bash-completion), and the person's
-# custom plugins, aliases and themes, beside them
-OSH_CUSTOM=$XDG_CONFIG_HOME/oh-my-bash
+# The package's own overrides (lib/bourne-shell.sh: no second bash-completion), and a content
+# package's custom plugins, aliases and themes, beside them: oh-my-bash/ in the tree this file is
+# in (core's loader says which: ANFS_SHELL_ROOT, ~/.config or a package root's .config; anfs-6pqzc),
+# never a layout's path. One set earlier (a content package's 00-env file, or yours) is kept: your
+# own directory, with the package's overrides copied into it if you want them.
+OSH_CUSTOM=${OSH_CUSTOM:-${ANFS_SHELL_ROOT:-$XDG_CONFIG_HOME}/oh-my-bash}
 
 # The theme, the plugins and the aliases: oh-my-bash's own defaults (its bashrc template's), unless
 # a content package (or you) set them earlier, in the 00-env band (anfs-k0ski):
