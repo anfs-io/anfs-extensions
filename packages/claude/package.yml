@@ -1,4 +1,4 @@
-version: 0.12.0
+version: 0.12.1
 author: rjayroach
 description: "Claude Code (mise), its anfs and agm hooks, MCP servers, claude-import"
 categories: [ai]
@@ -43,12 +43,18 @@ meta:
     # where no space and no ANFS_AGM_COORDINATOR_HARNESS chooses (agm help coordinators)
     contracts: [coordinate]
     priority: 20
-    # how a coordinator is started at a terminal (mx: a tmux window per space), as argv words;
-    # {name} is the space's path. remote_control: its Remote Control session named {name}, and
-    # the local title the same; continue: resume the directory's last conversation
+    # how a session is started (agm session create; mx: a tmux window per space), as argv words;
+    # {name} is the space's Remote Control name, agm's rule (its path, each slash a '-':
+    # anfs/technical is anfs-technical). remote_control: its Remote Control session named {name}
+    # (on by default for the session taking its space's coordinator), and the local title the
+    # same; continue: resume the directory's last conversation
     start:
       remote_control: [--remote-control, "{name}", -n, "{name}"]
       continue: [--continue]
+    # Remote Control as a person reads of it (the ui's Launch agent: its checkbox and help)
+    remote_control:
+      title: "Remote Control (use it from your phone or claude.ai)"
+      help: "Needs a Claude subscription sign-in. The first time, Claude asks in the agent's screen to turn it on and to trust this folder: answer it in the message box."
     # its sign-in, as argv words after its command (agm harness login claude: in a terminal
     # window, the browser does the rest); the adapter's auth check says whether it is needed
     login: [auth, login]

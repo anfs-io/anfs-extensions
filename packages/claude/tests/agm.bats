@@ -62,6 +62,9 @@ setup() {
   [ "$status" -eq 0 ]
   [ "$output" = '{"remote_control":["--remote-control","{name}","-n","{name}"],"continue":["--continue"]}' ]
   [ "$(yq -r '.meta.harness.command' "$PKG/package.yml")" = claude ]
+  # the ui's words for it: a title and a help, the subscription sign-in and the first run's questions said
+  [ "$(yq -r '.meta.harness.remote_control.title' "$PKG/package.yml")" = "Remote Control (use it from your phone or claude.ai)" ]
+  [[ "$(yq -r '.meta.harness.remote_control.help' "$PKG/package.yml")" == "Needs a Claude subscription sign-in."*"message box." ]]
 }
 
 @test "auth check: claude auth status's loggedIn alone: signed in 0, signed out 1, nothing said 69; never its email" {
