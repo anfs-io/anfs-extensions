@@ -1,4 +1,4 @@
-version: 0.2.0
+version: 0.2.1
 author: rjayroach
 description: "mx: coordinator sessions in tmux, a window per space"
 categories: [pde]

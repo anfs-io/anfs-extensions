@@ -77,8 +77,9 @@ cli_cmd "session create" "A window per space, its coordinator harness started in
 
 A tmux session per organisation (named by it), a window per space (named by
 its path), started in the space's directory, running the space's coordinator
-harness (agm coordinator show <space>) with Remote Control named by the space, as
-the harness's package declares (meta.harness.start). A space with a window is
+harness (agm coordinator show <space>) with Remote Control named by agm's rule
+(its remote_control_name: anfs/technical is anfs-technical), as the harness's
+package declares (meta.harness.start). A space with a window is
 left alone; one whose coordinator is live gets none (where it is, said). New
 by default; --continue resumes each space's last conversation. Everything after
 -- goes to the harness unchanged, after ANFS_MX_HARNESS_ARGS.
@@ -118,7 +119,7 @@ anfs_config_declare
 cli_standard
 
 US=$'\x1f'
-declare -A MX_HARNESS=()
+declare -A MX_HARNESS=() MX_RCNAME=()
 
 # --- what wsm, agm, ppm and tmux say -----------------------------------------------------------
 
@@ -148,7 +149,8 @@ _mx_spaces() {
 _mx_installed() { [[ -n "${MX_DIR[$1]:-}" && "${MX_STATE[$1]:-}" != "not installed" ]]; }
 _mx_live() { [[ "${MX_LEASE[$1]:-}" == live ]]; }
 
-# Each space's coordinator harness as agm names it, into MX_HARNESS (space -> name; "" none), the
+# Each space's coordinator harness as agm names it, into MX_HARNESS (space -> name; "" none), and
+# its Remote Control's name, agm's rule (remote_control_name: anfs-technical), into MX_RCNAME; the
 # spaces asked side by side. Asked from / so a path is read whole, never relative to a space.
 _mx_harnesses() {
   local d i=0 s h
@@ -170,6 +172,7 @@ _mx_harnesses() {
     h=$(yq -p json -r '.harness // ""' "$d/$i" 2>/dev/null) || h=""
     [[ "$h" != none && "$h" != null ]] || h=""
     MX_HARNESS[$s]="$h"
+    MX_RCNAME[$s]=$(yq -p json -r '.remote_control_name // ""' "$d/$i" 2>/dev/null) || MX_RCNAME[$s]=""
     i=$((i + 1))
   done
   rm -rf -- "$d"
@@ -429,8 +432,9 @@ _mx_argv() {
   [[ -n "$MX_H_CMD" ]] || { MX_WHY="$MX_H_PKG declares no command (meta.harness.command)"; return 1; }
   MX_ARGV=("$MX_H_CMD")
   if (( ${#MX_H_RC[@]} )); then
-    for w in "${MX_H_RC[@]}"; do MX_ARGV+=("${w//\{name\}/$s}"); done
-    MX_RC_NAME="$s"
+    [[ -n "${MX_RCNAME[$s]:-}" ]] || { MX_WHY="agm gives no Remote Control name for $s (agm coordinator show $s)"; return 1; }
+    for w in "${MX_H_RC[@]}"; do MX_ARGV+=("${w//\{name\}/${MX_RCNAME[$s]}}"); done
+    MX_RC_NAME="${MX_RCNAME[$s]}"
   fi
   if ${CLI_OPT[continue]:-false}; then
     (( ${#MX_H_CONT[@]} )) || { MX_WHY="$MX_H_PKG declares no continue (meta.harness.start.continue)"; return 1; }

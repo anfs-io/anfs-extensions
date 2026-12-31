@@ -77,7 +77,8 @@ SH
 echo "agm $* (in $PWD)" >> "$FAKE/calls"
 [[ "$1 $2 $4" == "coordinator show --json" ]] || { echo "fake agm: $*" >&2; exit 2; }
 h="\"${FAKE_HARNESS:-acme}\""; [[ "$3" != lgat/orig ]] || h=null
-printf '{"space":"%s","harness":%s,"status":"free"}\n' "$3" "$h"
+# the Remote Control name is agm's rule (anfs/technical: anfs-technical), never mx's own
+printf '{"space":"%s","harness":%s,"remote_control_name":"%s","status":"free"}\n' "$3" "$h" "$(tr '/A-Z' '-a-z' <<< "$3")"
 exit 1
 SH
   cat > "$T/bin/ppm" <<'SH'
@@ -154,8 +155,9 @@ windows() { awk -F'\t' '{ print $1 ":" $3 " " $4 " " $5 }' "$T/tmux/windows" 2>/
   [ "$(windows)" = $'lgat:0 lgat/next lgat/next\nlgat:1 lgat/orig lgat/orig' ]
   grep -qxF "new-session|-d|-P|-F|#{window_id}|-s|lgat|-n|lgat/next|-c|$S/lgat/next" "$T/tmux.log"
   grep -qxF "new-window|-d|-P|-F|#{window_id}|-t|=lgat:|-n|lgat/orig|-c|$S/lgat/orig" "$T/tmux.log"
-  # the harness acme with Remote Control named by the space, through its declaration
-  grep -qxF "send-keys|-t|@1|-l|acme-agent --rc lgat/next --title=lgat/next" "$T/tmux.log"
+  # the harness acme with Remote Control named by agm (coordinator show's remote_control_name), through its declaration
+  grep -qxF "send-keys|-t|@1|-l|acme-agent --rc lgat-next --title=lgat-next" "$T/tmux.log"
+  grep -qxF "set-option|-w|-t|@1|@mx_remote|lgat-next" "$T/tmux.log" || { cat "$T/tmux.log"; false; }
   grep -qxF "send-keys|-t|@1|Enter" "$T/tmux.log"
   # lgat/orig's coordinator harness is none: a shell, nothing sent
   ! grep -q "send-keys|-t|@2" "$T/tmux.log"
@@ -230,7 +232,7 @@ windows() { awk -F'\t' '{ print $1 ":" $3 " " $4 " " $5 }' "$T/tmux/windows" 2>/
 @test "-n: the plan, nothing made" {
   run mx session create lgat/ -n
   [ "$status" -eq 0 ]
-  [[ "$output" == *"lgat/next"*create*plan*"tmux lgat: acme-agent --rc lgat/next --title=lgat/next"* ]]
+  [[ "$output" == *"lgat/next"*create*plan*"tmux lgat: acme-agent --rc lgat-next --title=lgat-next"* ]]
   [[ "$output" == *"nothing is changed (-n)"* ]]
   ! grep -q '^new-\|^send-keys' "$T/tmux.log"
   run mx session create lgat/ -n --json
@@ -242,7 +244,7 @@ windows() { awk -F'\t' '{ print $1 ":" $3 " " $4 " " $5 }' "$T/tmux/windows" 2>/
   echo 'ANFS_MX_HARNESS_ARGS=--model big' > "$XDG_CONFIG_HOME/anfs/tools/mx/mx.local.env"
   run mx session create lgat/next --continue -- --dangerously-skip-permissions --append "two words" '$HOME'
   [ "$status" -eq 0 ]
-  grep -qxF 'send-keys|-t|@1|-l|acme-agent --rc lgat/next --title=lgat/next --resume-last --model big --dangerously-skip-permissions --append two\ words \$HOME' "$T/tmux.log"
+  grep -qxF 'send-keys|-t|@1|-l|acme-agent --rc lgat-next --title=lgat-next --resume-last --model big --dangerously-skip-permissions --append two\ words \$HOME' "$T/tmux.log"
   # an option of the harness's before -- is a usage error
   run mx session create lgat/orig --dangerously-skip-permissions
   [ "$status" -eq 64 ]
@@ -272,7 +274,7 @@ windows() { awk -F'\t' '{ print $1 ":" $3 " " $4 " " $5 }' "$T/tmux/windows" 2>/
   window other @41 0 scratch
   run mx session list
   [ "$status" -eq 0 ]
-  [ "${lines[0]}" = $'lgat/next\tfree\tlgat:0\tacme\tlgat/next' ]
+  [ "${lines[0]}" = $'lgat/next\tfree\tlgat:0\tacme\tlgat-next' ]
   [ "${lines[1]}" = $'anfs\tlive\tanfs:2\tacme\t-' ]
   [ "${lines[2]}" = $'rws/technical\tlive\t-\tacme\t-' ]
   (( ${#lines[@]} == 3 ))
@@ -293,7 +295,7 @@ windows() { awk -F'\t' '{ print $1 ":" $3 " " $4 " " $5 }' "$T/tmux/windows" 2>/
   [ "${lines[0]}" = "Name: lgat/next" ]
   [ "${lines[1]}" = "Status: free" ]
   [ "${lines[2]}" = "Tmux: lgat:0" ]
-  [[ "$output" == *"Remote control: lgat/next"* ]]
+  [[ "$output" == *"Remote control: lgat-next"* ]]
   run mx session show nope
   [ "$status" -eq 1 ]
   [ "${lines[1]}" = "next: mx list" ]

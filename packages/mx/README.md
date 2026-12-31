@@ -34,7 +34,7 @@ lease) and never reads `machine.yml` or another tool's files.
 The space's coordinator harness as agm names it (`agm coordinator show <space> --json`, asked from `/`
 so a path is read whole), started as its package declares in `meta.harness` (read through `ppm
 list --all --meta harness --json`): `command`, then `start.remote_control` (Remote Control named
-`{name}`, the space's path), then `start.continue` under `--continue`, then `ANFS_MX_HARNESS_ARGS`, then
+`{name}`: agm's name for the space, its `remote_control_name`, the path with its slashes as `-`), then `start.continue` under `--continue`, then `ANFS_MX_HARNESS_ARGS`, then
 everything after `--`, unchanged. mx names no harness: anfs/claude's declaration is
 
 ```yaml
@@ -47,7 +47,7 @@ meta:
 ```
 
 so `mx create lgat/next --continue -- --dangerously-skip-permissions` types `claude
---remote-control lgat/next -n lgat/next --continue --dangerously-skip-permissions` in the window.
+--remote-control lgat-next -n lgat-next --continue --dangerously-skip-permissions` in the window.
 The line is typed into the window's shell (tmux `send-keys -l`, each word quoted for the shell), so
 the shell's PATH finds the harness and the window stays a shell when it exits. A space whose
 coordinator harness is none gets a shell; a harness not installed, or `--continue` for one that
