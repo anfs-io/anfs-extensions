@@ -360,7 +360,13 @@ line two|GH_TOKEN=$VALUE|" ]
   ln -s "$VSM" "$STUB/vsm"
   A="$VSM_PKG/home/.local/lib/anfs.d/vsm/secret"
   [ -x "$A" ]
-  "$VSM" secret init rws </dev/null >/dev/null 2>&1
+  # init (anfs secret setup): this host's key and the organisation's store, then nothing to do
+  run "$A" init rws </dev/null
+  [ "$status" -eq 0 ]
+  [ -f "$ORG/secrets/secrets.toml" ]
+  run "$A" init rws </dev/null
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"there already"* ]]
   run bash -c 'printf %s "$1" | "$2" set rws/x' _ "$VALUE" "$A"
   [ "$status" -eq 0 ]
   run "$A" get rws/x </dev/null
