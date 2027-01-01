@@ -1,4 +1,4 @@
-version: 0.14.2
+version: 0.14.3
 author: rjayroach
 description: "Claude Code (mise), its anfs and agm hooks, MCP servers, claude-import"
 categories: [ai]

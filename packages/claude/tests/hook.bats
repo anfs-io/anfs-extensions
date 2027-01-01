@@ -327,7 +327,7 @@ emit() { ANFS_ACTOR=shell:other bash -c 'source "$HOME/.anfs-lib/bash.sh"; for l
   hook a session-start SessionStart source=startup
   local claim
   claim=$(lease_field claim)
-  # a stub agm as the hook finds it: $_ANFS_BIN_DIR's (the test HOME's ~/.local/bin), else PATH's
+  # a stub agm as the hook finds it: ~/.local/bin's (the test HOME's), else the package root's, else PATH's
   rm -f "$HOME/.local/bin/agm"
   printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" > "%s"\necho "the batch" >&2\nexit 2\n' "$T/agm.args" > "$HOME/.local/bin/agm"
   chmod +x "$HOME/.local/bin/agm"
@@ -349,6 +349,29 @@ emit() { ANFS_ACTOR=shell:other bash -c 'source "$HOME/.anfs-lib/bash.sh"; for l
   rm "$T/bin/agm"
   hook a "listen --max 60" Stop
   [ "$HRC" -eq 0 ] && [ -z "$HERR" ]
+}
+
+@test "under a package root, no agm in ~/.local/bin: the messages line and listen run the root's (anfs-walj8)" {
+  local root="$HOME/.local/share/anfs/extensions" claim
+  session a
+  hook a session-start SessionStart source=startup
+  claim=$(lease_field claim)
+  # agm only in the root's bin, the root anfs.local.env's (as anfs setup writes it), none on PATH
+  mkdir -p "$root/.local/bin"
+  mv "$HOME/.local/bin/agm" "$root/.local/bin/agm"
+  [ -z "$(type -P agm)" ]
+  echo "ANFS_PACKAGE_ROOT=$root" >> "$ANFS_CONFIG_HOME/anfs.local.env"
+  # the messages line: the root's agm (core's) reads anfsd's summary
+  summary '{"v":1,"total":1,"spaces":{"cnfs234567":{"space":"cnfs","approvals":1,"unhandled":0,"oldest":"2026-10-24T10:00:00.000Z","items":["push core: origin main"]}}}'
+  hook a prompt UserPromptSubmit prompt=x
+  [ "$HOUT" = "agm message: 1 waiting in other spaces: agm message ls --to person" ] || { echo "$HOUT $HERR"; false; }
+  # listen: the root's agm, a stub
+  rm "$root/.local/bin/agm"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" > "%s"\necho "the batch" >&2\nexit 2\n' "$T/agm.args" > "$root/.local/bin/agm"
+  chmod +x "$root/.local/bin/agm"
+  hook a "listen --max 60" Stop
+  [ "$HRC" -eq 2 ] && [ "$HERR" = "the batch" ]
+  [ "$(cat "$T/agm.args")" = "__listen --hook --max 60s --claim $claim" ]
 }
 
 # bats test_tags=timing

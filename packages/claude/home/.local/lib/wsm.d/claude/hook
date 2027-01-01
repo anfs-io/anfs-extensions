@@ -128,6 +128,14 @@ for _hook_l in paths log files events lease; do
 done
 
 HOOK_MESSAGE_EVERY=1800
+
+# agm, into REPLY: where its package is placed, ~/.local/bin's or the package root's bin (paths.sh's
+# anfs_tool_bin, as agm.d/claude/hook finds it; anfs-walj8), else PATH's; 1 when there is none
+_hook_agm() {
+  anfs_tool_bin agm
+  [[ ! -x "$REPLY" ]] || return 0
+  REPLY=$(command -v agm 2>/dev/null) && [[ -x "$REPLY" ]]
+}
 HOOK_DIR="$ANFS_STATE_HOME/claude"
 
 # --- the input --------------------------------------------------------------------------------
@@ -270,8 +278,8 @@ _hook_messages() {
   [[ "${ANFS_AGM_MESSAGE_HINT:-on}" != off ]] || return 0
   local line total here=0 else items="" n=0 s
   # anfsd's summary of what waits, one compact line (agm message count --json: agm's fast path)
-  [[ -x "$_ANFS_BIN_DIR/agm" ]] || return 0
-  line=$("$_ANFS_BIN_DIR/agm" message count --json </dev/null 2>/dev/null) || return 0
+  _hook_agm || return 0
+  line=$("$REPLY" message count --json </dev/null 2>/dev/null) || return 0
   [[ "$line" =~ ^\{\"v\":1,\"total\":([0-9]+), ]] || return 0
   total="${BASH_REMATCH[1]}"
   if (( total == 0 )); then _hook_session_drop messages; return 0; fi
@@ -369,8 +377,8 @@ _hook_listen() {
   else
     return 0
   fi
-  agm="$_ANFS_BIN_DIR/agm"
-  [[ -x "$agm" ]] || agm=$(command -v agm) || { _anfs_log warn "listen: no agm"; return 0; }
+  _hook_agm || { _anfs_log warn "listen: no agm"; return 0; }
+  agm="$REPLY"
   cd -- "$HOOK_SDIR" || return 0
   # The hook's timeout (Claude Code enforces it on asyncRewake) ends the listener with it
   "$agm" __listen --hook --max "${max}s" --claim "$claim" < /dev/null &
