@@ -1,7 +1,7 @@
 # bash
 
 # bash's rc paths are fixed, so a distro's own ~/.bashrc (Debian and Fedora both ship one) sits
-# exactly where this package links. Move it aside, beside it as .pre-ppm: otherwise the install
+# exactly where this package links. Move it aside, beside it as .pre-anfs: otherwise the install
 # stops on it as a conflict, and -f would only move it to ppm's backup. The user keeps the file
 # and can copy anything they want into their own repo.
 # ~/.profile is left alone, but note that shipping ~/.bash_profile stops bash login shells from
@@ -28,24 +28,24 @@ pre_install() {
   [[ -z "$moved" ]] || user_message "Moved your existing bash config aside: $moved"
 }
 
-# The backups of ~/<f> this package made, oldest first: <f>.pre-ppm, then <f>.pre-ppm.<n> by n
+# The backups of ~/<f> this package made, oldest first: <f>.pre-anfs, then <f>.pre-anfs.<n> by n
 _bash_backups() {
   local f="$1" b
-  [[ ! -e "$HOME/$f.pre-ppm" ]] || printf '%s\n' "$HOME/$f.pre-ppm"
-  for b in "$HOME/$f.pre-ppm."*; do
+  [[ ! -e "$HOME/$f.pre-anfs" ]] || printf '%s\n' "$HOME/$f.pre-anfs"
+  for b in "$HOME/$f.pre-anfs."*; do
     [[ -e "$b" && "${b##*.}" =~ ^[0-9]+$ ]] || continue
     printf '%s\t%s\n' "${b##*.}" "$b"
   done | sort -n | cut -f2
 }
 
-# Where the next backup of ~/<f> goes: <f>.pre-ppm, else one past the newest
+# Where the next backup of ~/<f> goes: <f>.pre-anfs, else one past the newest
 _bash_backup_next() {
   local f="$1" newest n
   newest=$(_bash_backups "$f" | tail -n 1)
-  if [[ -z "$newest" ]]; then printf '%s\n' "$HOME/$f.pre-ppm"; return 0; fi
-  n=${newest##*.pre-ppm}
+  if [[ -z "$newest" ]]; then printf '%s\n' "$HOME/$f.pre-anfs"; return 0; fi
+  n=${newest##*.pre-anfs}
   n=${n#.}
-  printf '%s\n' "$HOME/$f.pre-ppm.$(( ${n:-0} + 1 ))"
+  printf '%s\n' "$HOME/$f.pre-anfs.$(( ${n:-0} + 1 ))"
 }
 
 # macOS only: on macOS the bash you want as a login shell is brew's 5.x — /bin/bash is 3.2.57 and
@@ -69,8 +69,8 @@ post_install() {
   ppm_login_shell bash "$prefix/bin/bash"
 }
 
-# Each rc of the home's that is not there: its newest backup put back (the highest .pre-ppm.<n>,
-# else .pre-ppm), the older ones left
+# Each rc of the home's that is not there: its newest backup put back (the highest .pre-anfs.<n>,
+# else .pre-anfs), the older ones left
 _bash_restore() {
   local f newest
   for f in .bashrc .bash_profile .bash_login; do
@@ -82,7 +82,7 @@ _bash_restore() {
   done
 }
 
-# Put back the most recent backup (the highest .pre-ppm.<n>, else .pre-ppm) if this package's link
+# Put back the most recent backup (the highest .pre-anfs.<n>, else .pre-anfs) if this package's link
 # is gone, so removing anfs/bash leaves a working shell on a machine whose distro rc we moved aside;
 # the older backups stay where they are.
 #

@@ -1,7 +1,12 @@
-version: 0.7.0
+version: 0.8.0
 author: rjayroach
 description: "zsh, plain and complete: completion, history, options, keys, a prompt, aliases"
 categories: [pde]
+# anfs setup offers it (the packages step, unchecked: anfs-h8y1b Q3), naming what it takes over;
+# install.sh --shell installs it (the login shell's), ppm install anfs/zsh any time. Your
+# ~/.zshenv, ~/.zprofile and ~/.zshrc are kept aside (<file>.pre-anfs: install.sh's hooks)
+onboard:
+  offer: "anfs's whole zsh, in place of yours: its ZDOTDIR and .zshrc, its prompt, aliases, completion and command-line tools (your files kept aside)"
 # The command-line tools (bat, fzf, ...) and their config come from anfs/cli, shared with anfs/bash.
 # A framework (oh-my-zsh, with powerlevel10k) is a package of its own, anfs/oh-my-zsh. A person's
 # keys and helpers are a content package's, in a band (anfs-k0ski).

@@ -1,7 +1,12 @@
-version: 0.4.0
+version: 0.5.0
 author: rjayroach
 description: bash, with its rc files and completion
 categories: [pde]
+# anfs setup offers it (the packages step, unchecked: anfs-h8y1b Q3), naming what it takes over;
+# install.sh --shell installs it (the login shell's), ppm install anfs/bash any time. Your
+# ~/.bashrc, ~/.bash_profile and ~/.bash_login are kept aside (<file>.pre-anfs: install.sh's hooks)
+onboard:
+  offer: "anfs's whole bash, in place of yours: its .bashrc and .bash_profile, its completion and command-line tools (your files kept aside)"
 # The command-line tools (bat, fzf, ...) and their config come from anfs/cli, shared with anfs/zsh
 depends: [cli]
 # No entries for bash itself, on purpose: bash ships with every supported Linux, and on macOS
