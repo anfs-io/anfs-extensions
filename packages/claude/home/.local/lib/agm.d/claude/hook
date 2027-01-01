@@ -43,9 +43,11 @@
 # hookSpecificOutput with hookEventName; PreToolUse's permissionDecision deny and its reason on
 # exit 0; additionalContext beside it. "allow" would skip the permission prompt: never sent.
 #
-# Cheap where it does nothing: only the bash floor is sourced (lib/anfs/bash.sh); before-edit exits 0 before running agm
+# Cheap where it does nothing: only the bash floor is sourced (lib/anfs/bash.sh; paths.sh too when
+# PATH has no agm or wsm); before-edit exits 0 before running agm
 # unless agm's guard cache lists a repository (or there is none yet) and the path is in a git work
-# tree (a walk up for .git, no fork). No agm on PATH: nothing. The input is read with bash patterns
+# tree (a walk up for .git, no fork). No agm on PATH, in ~/.local/bin or in the package root's bin:
+# nothing. The input is read with bash patterns
 # (no jq). Bash commands are not inspected.
 #
 # Every entry exits 0 whatever happens (a hook must not break the session): an EXIT trap turns any
@@ -74,8 +76,18 @@ fi
 # shellcheck source=/dev/null
 source "$_anfs_lib/bash.sh"
 
-HOOK_AGM=$(command -v agm 2>/dev/null) || HOOK_AGM="$HOME/.local/bin/agm"
-HOOK_WSM=$(command -v wsm 2>/dev/null) || HOOK_WSM="$HOME/.local/bin/wsm"
+# agm and wsm: PATH's, else where their packages are placed, ~/.local/bin's or the package root's
+# (paths.sh's anfs_tool_bin; anfs-walj8). paths.sh is sourced only when PATH lacks one; it reads
+# anfs.local.env, where a new machine's ANFS_PACKAGE_ROOT is
+HOOK_AGM=$(command -v agm 2>/dev/null) || HOOK_AGM=""
+HOOK_WSM=$(command -v wsm 2>/dev/null) || HOOK_WSM=""
+if [ -z "$HOOK_AGM" ] || [ -z "$HOOK_WSM" ]; then
+  # shellcheck source=/dev/null
+  if source "$_anfs_lib/paths.sh" 2>/dev/null; then
+    [ -n "$HOOK_AGM" ] || { anfs_tool_bin agm; HOOK_AGM=$REPLY; }
+    [ -n "$HOOK_WSM" ] || { anfs_tool_bin wsm; HOOK_WSM=$REPLY; }
+  fi
+fi
 HOOK_CACHE="${ANFS_AGM_CACHE_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/anfs/tools/agm}/guard.tsv"
 
 # Whether agm's guard may cover something here: its cache lists a repository, or there is no

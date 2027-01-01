@@ -2,7 +2,8 @@
 # The coordinator's hooks fail open (anfs-k61py, task 0): lib/wsm.d/claude/hook and
 # lib/agm.d/claude/hook exit 0 with no decision on any internal error (a missing tool, a library
 # that does not load, a crash, output that is not the runner's); agm's hook denies only on the
-# runner's deliberate decision (deny, its exit 1, its whole object). Stubs stand in for agm and for
+# runner's deliberate decision (deny, its exit 1, its whole object); agm and wsm off PATH are found
+# where their packages are placed, the package root's bin too. Stubs stand in for agm and for
 # core's libraries; the HOME and every XDG_* directory are the test's (claude_setup).
 # Run: timeout 120 bats packages/claude/tests/failsafe.bats </dev/null
 
@@ -90,6 +91,35 @@ DENY='{"event":"before-edit","space":"acme","decision":"deny","reason":"r","text
   stub_agm 69 ""
   run "$AHOOK" start < <(edit_input "$HOME/repo/a")
   [ "$status" -eq 0 ] && [ -z "$output" ]
+}
+
+@test "agm hook: agm and wsm off PATH: ~/.local/bin's, else the package root's bin, the root anfs.local.env's (anfs-walj8)" {
+  local root="$HOME/.local/share/anfs/extensions" t calls="$BATS_TEST_TMPDIR/calls"
+  rm -f "$HOME/.local/bin/agm" "$HOME/.local/bin/wsm" "$BATS_TEST_TMPDIR/bin/agm" "$BATS_TEST_TMPDIR/bin/wsm"
+  [ -z "$(type -P agm)" ] && [ -z "$(type -P wsm)" ]
+  mkdir -p "$root/.local/bin"
+  for t in agm wsm; do
+    printf '#!/usr/bin/env bash\necho "root %s $*" >> "%s"\n' "$t" "$calls" > "$root/.local/bin/$t"
+    chmod +x "$root/.local/bin/$t"
+  done
+  # a new machine's root: anfs setup writes it in anfs.local.env, not the environment
+  unset ANFS_PACKAGE_ROOT
+  echo "ANFS_PACKAGE_ROOT=$root" >> "$ANFS_CONFIG_HOME/anfs.local.env"
+  run "$AHOOK" start < <(edit_input "$HOME/repo/a")
+  [ "$status" -eq 0 ]
+  grep -q '^root wsm exec$' "$calls" || { cat "$calls"; false; }
+  grep -q "^root agm hook run start --json --dir $HOME" "$calls"
+  : > "$calls"
+  run "$AHOOK" before-edit < <(edit_input "$HOME/repo/a")
+  [ "$status" -eq 0 ]
+  grep -q "^root agm hook run before-edit --json -- $HOME/repo/a$" "$calls" || { cat "$calls"; false; }
+  # the home's bin wins over the root's
+  printf '#!/usr/bin/env bash\necho "home agm $*" >> "%s"\n' "$calls" > "$HOME/.local/bin/agm"
+  chmod +x "$HOME/.local/bin/agm"
+  : > "$calls"
+  run "$AHOOK" before-edit < <(edit_input "$HOME/repo/a")
+  [ "$status" -eq 0 ]
+  [ "$(cat "$calls")" = "home agm hook run before-edit --json -- $HOME/repo/a" ] || { cat "$calls"; false; }
 }
 
 @test "agm hook: start's text only from the runner's whole object" {
