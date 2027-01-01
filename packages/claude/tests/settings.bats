@@ -68,6 +68,41 @@ handlers() {
   [ "$status" -eq 0 ] && [ "$output" = "claude settings: ok (~/.claude/settings.json, ~/.claude.json)" ]
 }
 
+# Every command settings.json keeps (the hooks' and the statusLine's), one per line, and whether it
+# is there: "<path> yes|no"
+commands() {
+  jq -r '[.hooks[][].hooks[].command] + [.statusLine.command | capture("^.(?<p>[^\u0027]*)\u0027 statusline$").p] | unique | .[]' "$S" |
+    while IFS= read -r c; do if [[ -x "$c" ]]; then echo "$c yes"; else echo "$c no"; fi; done
+}
+
+@test "the hooks and the statusLine name where the adapters are: the home's, else the package root's (anfs-20z3d)" {
+  # the home layout (no ANFS_PACKAGE_ROOT): both adapters linked into ~/.local/lib, as ppm links them
+  mkdir -p "$HOME/.local/lib/agm.d"
+  ln -s "$PKG/home/.local/lib/agm.d/claude" "$HOME/.local/lib/agm.d/claude"
+  run env -u ANFS_PACKAGE_ROOT "$SET" install
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$(commands)" = "$HOME/.local/lib/agm.d/claude/hook yes"$'\n'"$HOME/.local/lib/wsm.d/claude/hook yes" ] || { commands; false; }
+  # a package root (Cherry's: install.sh --dev): the package's files under it, nothing of it in
+  # ~/.local/lib but anfs/; the writer run from the root's copy
+  rm "$HOME/.local/lib/agm.d/claude" "$HOME/.local/lib/wsm.d/claude"
+  local root="$HOME/.local/share/anfs/extensions"
+  mkdir -p "$root/.local/lib/wsm.d" "$root/.local/lib/agm.d"
+  ln -s "$PKG/home/.local/lib/wsm.d/claude" "$root/.local/lib/wsm.d/claude"
+  ln -s "$PKG/home/.local/lib/agm.d/claude" "$root/.local/lib/agm.d/claude"
+  run env ANFS_PACKAGE_ROOT="$root" "$root/.local/lib/wsm.d/claude/settings" install
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  [ "$(commands)" = "$root/.local/lib/agm.d/claude/hook yes"$'\n'"$root/.local/lib/wsm.d/claude/hook yes" ] || { commands; false; }
+  [ "$(jq -r .statusLine.command "$S")" = "'$root/.local/lib/wsm.d/claude/hook' statusline" ]
+  run env ANFS_PACKAGE_ROOT="$root" "$root/.local/lib/wsm.d/claude/settings" status
+  [ "$status" -eq 0 ] || { echo "$output"; false; }
+  # install.sh's callback for wsm: the root's writer too
+  ANFS_PACKAGE_ROOT="$root" run bash -c 'source "$ANFS_LIB/bash.sh"; source "$ANFS_LIB/paths.sh"; source "$ANFS_LIB/log.sh"; source "$ANFS_LIB/callbacks.sh"
+    ppm_fail() { echo "FAIL $*"; }; _PPM_CURRENT_PACKAGE=anfs/claude; source "$1/install.sh"; post_install' _ "$PKG"
+  [ "$status" -eq 0 ] && [[ "$output" != *FAIL* ]] || { echo "$output"; false; }
+  [ "$(commands)" = "$root/.local/lib/agm.d/claude/hook yes"$'\n'"$root/.local/lib/wsm.d/claude/hook yes" ] || { commands; false; }
+  grep -qF "$root/.local/lib/wsm.d/claude/settings __callback" "$ANFS_STATE_HOME/callbacks/wsm.yml" || { cat "$ANFS_STATE_HOME/callbacks/wsm.yml"; false; }
+}
+
 @test "a person's settings are kept: keys, their own hooks, their handlers first in our events; remove takes only ours" {
   mkdir -p "$HOME/.claude"
   cat > "$S" <<'EOF'

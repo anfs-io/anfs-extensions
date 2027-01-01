@@ -16,9 +16,9 @@
 # The file is user scope: one place, every session on the machine. This package owns its own
 # hooks there and nothing else: the person's keys and hooks (herdr's too) are kept; the file is
 # merged, never overwritten (Claude Code writes it too: /config). Its own are the handlers whose
-# command is the adapter beside this script, ~/.local/lib/wsm.d/claude/hook (absolute: JSON does
-# not expand ~; exec form, args, no shell): each write takes every one of them out and puts these
-# back at the end of each event's list:
+# command ends in the adapter's /wsm.d/claude/hook, written where it is installed (~/.local/lib's,
+# or the package root's; absolute: JSON does not expand ~; exec form, args, no shell): each write
+# takes every one of them out and puts these back at the end of each event's list:
 #
 #   SessionStart       hook session-start (sync, 10 s) and hook listen (asyncRewake, a day: the
 #                      listener; --max a minute less)
@@ -72,12 +72,14 @@ done
 CLI_TOOL=claude-anfs
 
 HOOK_TIMEOUT=86400
-# the adapters' installed place, ~/.local/lib/<tool>.d (paths.sh's _ANFS_LIB_LOCAL until weasel's
-# adapters question, anfs-3bcqh, is settled): the path settings.json keeps, never a job's
-HOOK="$_ANFS_LIB_LOCAL/wsm.d/claude/hook"
+# the adapters' installed place, the path settings.json keeps (never a job's: no job mapping):
+# ~/.local/lib/<tool>.d/claude when the home has it (the home layout, linked), else the package
+# root's, <ANFS_PACKAGE_ROOT>/.local/lib/<tool>.d/claude (core's anfs_lib_dir; anfs-20z3d)
+_installed() { _ANFS_JOB_DIR='' anfs_lib_dir "$1"; }
+HOOK="$(_installed wsm.d/claude)/hook"
 # agm's lifecycle hooks (anfs-1msga: start, and before-edit's guard): its own script, for every session wherever it is (the coordinator's
 # hook exits at once outside the spaces), its handlers ours too
-GUARD="$_ANFS_LIB_LOCAL/agm.d/claude/hook"
+GUARD="$(_installed agm.d/claude)/hook"
 GUARD_TIMEOUT=5
 START_TIMEOUT=15
 EDIT_TOOLS="Edit|Write|MultiEdit|NotebookEdit"
@@ -95,7 +97,8 @@ cli_standard
 cli_help_epilogue() {
   cat <<'EOF'
 claude-anfs is ~/.local/lib/wsm.d/claude/settings (anfs/claude), run by the package's install.sh.
-The hooks it writes run ~/.local/lib/wsm.d/claude/hook; whether they act in a space is the space's
+The hooks it writes run wsm.d/claude/hook where it is installed (~/.local/lib, or the package
+root's: ANFS_PACKAGE_ROOT); whether they act in a space is the space's
 anfs: (else ANFS_WSM_ANFS: wsm config).
 EOF
 }

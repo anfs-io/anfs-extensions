@@ -22,9 +22,9 @@ install_check() { _claude_settings __plan 2>/dev/null; }
 post_install() {
   _claude_settings install || ppm_fail "anfs/claude could not write its Claude Code hooks (above): fix that, then ppm install anfs/claude" || true
   # the spaces wsm installs and removes later: their folders trusted and given back (the installed
-  # writer: the path settings.json's hooks keep too)
+  # writer, the home's or the package root's, never a job's: the place settings.json's hooks keep too)
   ! declare -F anfs_callback_register >/dev/null ||
-    anfs_callback_register wsm "$_PPM_CURRENT_PACKAGE" "${_ANFS_LIB_LOCAL:-$HOME/.local/lib}/wsm.d/claude/settings __callback" \
+    anfs_callback_register wsm "$_PPM_CURRENT_PACKAGE" "$(_ANFS_JOB_DIR='' anfs_lib_dir wsm.d/claude)/settings __callback" \
       --on space.installed --on space.removed
 }
 
