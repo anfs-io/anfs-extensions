@@ -64,8 +64,14 @@ if [ "${ANFS_CLI_SHELL:-}" = zsh ]; then
       _files
     fi
   }
-  compdef _hc_complete hc
-  compdef _precommand hca
+  # compdef is compinit's, or anfs/zsh's queue for it (its 10-lib, a band before this one; the
+  # queued calls are made after its compinit). With neither, as in a fresh user's zsh without
+  # anfs/zsh (the agents door installs this package, not that one), there is no compdef yet:
+  # hc goes without completion, as anfs_complete's tools do without anfs/zsh (anfs-5y0ck)
+  if (( $+functions[compdef] )); then
+    compdef _hc_complete hc
+    compdef _precommand hca
+  fi
 elif [ "${ANFS_CLI_SHELL:-}" = bash ]; then
   _hc_complete() {
     local cur="${COMP_WORDS[COMP_CWORD]}" subs

@@ -87,6 +87,17 @@ insh() {
   grep -qx "compdef _precommand hca" "$STATE/complete"
 }
 
+@test "zsh with no compdef (compinit not run, no anfs/zsh: a fresh user) loads it silently; after compinit it registers (anfs-5y0ck)" {
+  need_zsh
+  # a real zsh, compdef not stubbed: as a fresh user's shell sources it
+  run zsh -fc 'ANFS_CLI_SHELL=zsh; source "$1"; print -r -- "hc ${_comps[hc]-none}"' _ "$SNIPPET"
+  [ "$status" -eq 0 ] && [ "$output" = "hc none" ] || { echo "$output"; false; }
+  # compinit already run (a person's own, or a framework's): the real compdef
+  run zsh -fc 'autoload -Uz compinit; compinit -D -d "$HOME/zcd"; ANFS_CLI_SHELL=zsh; source "$1"
+    print -r -- "hc ${_comps[hc]-none} hca ${_comps[hca]-none}"' _ "$SNIPPET"
+  [ "$status" -eq 0 ] && [ "$output" = "hc _hc_complete hca _precommand" ] || { echo "$output"; false; }
+}
+
 @test "bash completion: commands, then a group's subcommands" {
   run insh bash 'COMP_WORDS=(hc se); COMP_CWORD=1; _hc_complete; echo "${COMPREPLY[*]}"'
   [[ "${lines[-1]}" == "send server" ]]
