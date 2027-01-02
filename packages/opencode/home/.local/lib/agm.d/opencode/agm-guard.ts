@@ -3,7 +3,7 @@
  * OpenCode's plugin hooks into `agm hook run before-edit` (agm's runner: its guard); the rules are agm's. The package's agm adapter
  * (hooks sync: agm apply runs it) links it as ~/.config/opencode/plugins/agm-guard.ts (OpenCode
  * loads every .ts and .js file in its global config directory's plugins/, through Bun), so it is
- * in every OpenCode session on the machine. A session's start is agm's start hook (cxm's
+ * in every OpenCode session on the machine. A session's start is agm's start hook (the space's
  * CONTEXT.md, anfs-rcld0), not this plugin's.
  *
  * Written against OpenCode 2.5.1's plugin API (@opencode/plugin 2.5.1): a default export {id,

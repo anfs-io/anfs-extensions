@@ -3,7 +3,7 @@
  * events into `agm hook run before-edit` (agm's runner: its guard); the rules are agm's. The package's agm adapter (hooks sync: agm
  * sync runs it) links it as ~/.pi/agent/extensions/agm-guard.ts (Pi loads every .ts there, through
  * jiti), so it is in every Pi session on the machine. A session's start is agm's start hook
- * (cxm's CONTEXT.md, anfs-rcld0), not this extension's.
+ * (the space's CONTEXT.md, anfs-rcld0), not this extension's.
  *
  *   tool_call     write and edit (input.path, relative to ctx.cwd, `@` and `~` as Pi reads them)
  *                 to `agm hook run before-edit --json`. block: {block: true, reason}; warn, or a change a

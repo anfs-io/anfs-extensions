@@ -13,7 +13,7 @@
 #                      completes it as its wsm.on_enter says; ask, the default, makes the links and
 #                      names the rest), and `agm hook run start --json --dir <cwd> --pid <Claude
 #                      Code's process>`: what wsm said, then the runner's text, as the session's
-#                      additionalContext (the space's context: cxm's CONTEXT.md, by default). The
+#                      additionalContext (the space's context: its CONTEXT.md, by default). The
 #                      pid lets agm list a session it did not start (agm session ls, HOST
 #                      terminal) while that process lives: the first ancestor whose command is
 #                      claude, or a node running @anthropic-ai/claude-code's cli.js, within six
