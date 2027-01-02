@@ -2,7 +2,7 @@
 # unbind — pcm dependency hook for postgres
 #
 # Run by pcm (from this directory) during `pcm remove <service>` for each service that
-# declares postgres in x-pcm.depends_on, after that service is down and while postgres
+# declares postgres in container.yml's depends_on, after that service is down and while postgres
 # is running:
 #
 #   unbind [database=<name>] [extensions=...]

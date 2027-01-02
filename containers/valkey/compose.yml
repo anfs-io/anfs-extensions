@@ -1,6 +1,6 @@
 # Valkey — shared pcm key-value store (Redis-compatible, https://valkey.io).
 #
-# pcm service: dependents declare it in x-pcm.depends_on and get their own
+# pcm service: dependents declare it in container.yml's depends_on and get their own
 # logical database from ./bind, injected as ANFS_PCM_VALKEY_URL — the same model
 # as the shared postgres. Every variable, with its default, lives in .env.schema.
 

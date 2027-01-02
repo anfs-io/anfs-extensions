@@ -2,7 +2,7 @@
 # bind — pcm dependency hook for glitchtip
 #
 # Run by pcm (from this directory) once glitchtip's web container is healthy, for
-# each service that declares it in x-pcm.depends_on:
+# each service that declares it in container.yml's depends_on:
 #
 #   bind project=<slug> [org=<slug>] [platform=<name>] [token=read] [webhook=<url>]
 #

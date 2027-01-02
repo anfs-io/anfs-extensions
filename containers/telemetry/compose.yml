@@ -11,19 +11,6 @@
 # points at a project's (provider dashboards).
 # Every published port binds TELEMETRY_LISTEN (dev: 127.0.0.1; a site: its management address).
 
-x-pcm:
-  allow_mounts:
-    # Dashboard JSON, possibly from a project dir outside pcm's volumes
-    - ${GRAFANA_DASHBOARDS_DIR}
-  # Grafana's listener: its published port (false, the default), or a unix socket and no port
-  # (true: README.md, "On a unix socket"). Compose cannot take a port away by a variable, so
-  # the port lives in grafana-socket.false.yml, not here (pcm 0.18: x-pcm.overrides)
-  overrides:
-    - grafana-socket.${GRAFANA_SOCKET}.yml
-    # The alert rules and their webhook (README.md, "Alerts"): grafana-alerts.true.yml, or
-    # nothing (.false.yml). On by itself once anfsd's webhook receiver is (TELEMETRY_ALERTS)
-    - grafana-alerts.${TELEMETRY_ALERTS}.yml
-
 services:
   # Trace storage. Receives OTLP from the collector on :4317 (in-network only),
   # serves the query API on :3200 for Grafana. No host ports published.

@@ -7,11 +7,11 @@
 
 CONTAINERS="$BATS_TEST_DIRNAME/../.."
 
-# The containers here whose x-pcm.depends_on names $1 (the map form or the list form)
+# The containers here whose container.yml's depends_on names $1 (the map form or the list form)
 dependents_of() {
   local f
-  for f in "$CONTAINERS"/*/compose.yml; do
-    yq -e '.["x-pcm"].depends_on // {} | ((select(tag == "!!map") | keys) // .) | .[] | select(. == "'"$1"'")' \
+  for f in "$CONTAINERS"/*/container.yml; do
+    yq -e '.depends_on // {} | ((select(tag == "!!map") | keys) // .) | .[] | select(. == "'"$1"'")' \
       "$f" >/dev/null 2>&1 && basename "$(dirname "$f")"
   done
   return 0
@@ -41,7 +41,7 @@ check_dependents() {
       echo "$name: reads a $dep value under a name pcm does not export (it exports $prefix<KEY>)"
       return 1
     fi
-    settings=$(yq -r '.["x-pcm"].depends_on.'"$dep"' // {} | select(tag == "!!map") | to_entries | .[] | .key + "=" + .value' "$compose")
+    settings=$(yq -r '.depends_on.'"$dep"' // {} | select(tag == "!!map") | to_entries | .[] | .key + "=" + .value' "$CONTAINERS/$name/container.yml")
     # shellcheck disable=SC2086 # the settings are key=value words
     out=$(ANFS_PCM_DEPENDENT="$name" "$CONTAINERS/$dep/bind" $settings 2>/dev/null) || { echo "$name: $dep's bind failed"; return 1; }
     (

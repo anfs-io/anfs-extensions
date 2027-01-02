@@ -6,11 +6,6 @@
 # Adapted from n8n-io/n8n-hosting docker-compose/withPostgres: the bundled postgres
 # and its init-data.sh are replaced by the shared pcm postgres.
 
-x-pcm:
-  depends_on:
-    postgres:
-      database: n8n
-
 services:
   n8n:
     image: ${N8N_IMAGE}:${N8N_TAG}

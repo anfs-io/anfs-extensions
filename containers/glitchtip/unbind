@@ -2,7 +2,7 @@
 # unbind — pcm dependency hook for glitchtip
 #
 # Run by pcm (from this directory) during `pcm remove <service>` for each service that
-# declares glitchtip in x-pcm.depends_on, after that service is down and while
+# declares glitchtip in container.yml's depends_on, after that service is down and while
 # glitchtip is running:
 #
 #   unbind project=<slug> [org=<slug>] [platform=<name>]

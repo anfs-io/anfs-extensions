@@ -1,3 +1,6 @@
 version: 0.2.0
 description: netboot.xyz for cim, TFTP for the PXE boot loaders and HTTP for the installers
 upstream: docker.io/netbootxyz/netbootxyz
+privileges:
+  network_mode: "TFTP answers from ephemeral ports, which port mapping breaks"
+  cap_add: "NET_BIND_SERVICE for TFTP's port 69"

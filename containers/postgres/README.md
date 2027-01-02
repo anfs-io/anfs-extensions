@@ -14,11 +14,11 @@ podman exec -it postgres_postgres_1 psql -U postgres
 ## Dependents
 
 ```yaml
-x-pcm:
-  depends_on:
-    postgres:
-      database: myapp                  # its own database
-      # extensions: amcheck            # any it cannot create as the database's owner
+# container.yml
+depends_on:
+  postgres:
+    database: myapp                  # its own database
+    # extensions: amcheck            # any it cannot create as the database's owner
 ```
 
 `bind` (at every `up` of a dependent):

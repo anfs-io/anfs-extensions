@@ -6,3 +6,6 @@ url: https://openbao.org
 # The server idles at ~60 MB on a small store (the smoke run, 2026-12-18); the sidecar is the bao
 # CLI asleep. pcm makes it each compose service's limit too
 memory: 256m
+allow_mounts:
+  # Where the snapshots go: an NFS mount on a site host, pcm's volume by default
+  - ${OPENBAO_SNAPSHOT_DIR}

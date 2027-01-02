@@ -2,7 +2,7 @@
 # bind — pcm dependency hook for authentik
 #
 # Run by pcm (from this directory) once authentik is healthy, for each service that
-# declares it in x-pcm.depends_on:
+# declares it in container.yml's depends_on:
 #
 #   bind slug=<name> redirect=<uri>[,<uri>...] [redirect=<uri>...]
 #             [redirect_regex=<pattern>...] [name=<display name>] [client_type=public]
@@ -13,7 +13,7 @@
 #   slug            required; the application slug and OIDC client_id (a DNS label:
 #                   lower-case letters, digits, '-')
 #   redirect        a strict redirect URI. Repeat it, or give a comma-separated list
-#                   (the only way to give several from an x-pcm.depends_on map)
+#                   (the only way to give several from a container.yml depends_on map)
 #   redirect_regex  a regex redirect URI (matching_mode: regex), e.g.
 #                   http://[a-z0-9-]+\.localhost:3000/auth/callback for every tenant
 #                   subdomain. Repeat it for several; never split on commas (a regex may

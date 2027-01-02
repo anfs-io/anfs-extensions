@@ -2,7 +2,7 @@ version: 0.2.2
 description: Reverse proxy for pcm ingress
 upstream: docker.io/library/traefik
 url: https://traefik.io
-# Its bind hook's settings, which pcm gives it from a service's x-pcm.ingress (as labels'), and
+# Its bind hook's settings, which pcm gives it from a service's ingress (as labels'), and
 # what it prints (pcm show --json's bind)
 bind:
   settings:
@@ -14,3 +14,16 @@ bind:
     network: {type: string, description: The shared network}
   outputs:
     URL: {description: "http://<first host>[:<port>]: pcm gives it as ANFS_PCM_INGRESS_URL"}
+provides: proxy
+allow_mounts:
+  # Podman API, read by Traefik's docker provider to discover routed containers
+  - ${ANFS_PCM_PODMAN_SOCKET}
+privileges:
+  security_opt: >-
+    label=disable: SELinux (enforcing in the podman machine and on Fedora) denies
+    containers the podman API socket; Traefik's docker provider must read it to
+    discover routed containers
+# Its own dashboard, at traefik.localhost (local only: never expose it without auth)
+ingress:
+  port: 8080
+  healthcheck: /ping

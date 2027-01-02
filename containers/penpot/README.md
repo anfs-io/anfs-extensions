@@ -12,7 +12,7 @@ Not taken from it:
 
 - **Their postgres and valkey**: the shared pcm `postgres` (17; theirs pins 15, and 2.20's
   migrations run clean on 17) and `valkey` (9; theirs 8.1; Penpot uses it for pub/sub and short-lived
-  keys, nothing version-bound) through `x-pcm.depends_on`. bind makes the `penpot` database and a
+  keys, nothing version-bound) through container.yml's `depends_on`. bind makes the `penpot` database and a
   Valkey db of its own.
 - **mailpit and SMTP**: no mail. Registration is off and email verification is not needed, so
   nothing waits on an email (below).

@@ -4,11 +4,6 @@
 # ${ANFS_PCM_VOLUMES_DIR}/dockge/stacks; those are not pcm services.
 # Every variable, with its default, lives in .env.schema.
 
-x-pcm:
-  allow_mounts:
-    # Podman API, so Dockge can run compose against the host's podman
-    - ${ANFS_PCM_PODMAN_SOCKET}
-
 services:
   dockge:
     image: ${DOCKGE_IMAGE}:${DOCKGE_TAG}

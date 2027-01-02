@@ -5,11 +5,6 @@
 # ANFS_PCM_POSTGRES_*. Every variable, with its default, lives in .env.schema.
 # Secrets come from the host (a site's cim) or are generated on a dev host (./secret, README).
 
-x-pcm:
-  depends_on:
-    postgres:
-      database: authentik
-
 # Shared env for the server + worker (they run the same image, same config).
 # authentik >= 2025.10 needs no Redis: cache, tasks and websockets use postgres.
 x-authentik-env: &authentik-env

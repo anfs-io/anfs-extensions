@@ -2,3 +2,6 @@ version: 0.1.2
 description: Web UI for managing compose stacks
 upstream: docker.io/louislam/dockge
 url: https://dockge.kuma.pet
+allow_mounts:
+  # Podman API, so Dockge can run compose against the host's podman
+  - ${ANFS_PCM_PODMAN_SOCKET}

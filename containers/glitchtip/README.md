@@ -4,7 +4,7 @@ Self-hosted, Sentry-compatible error tracking. Point your app's Sentry SDK at a
 GlitchTip DSN and exceptions land here instead of (or alongside) hosted Sentry.
 
 In a dev environment this gives you a local error inbox. The stack is GlitchTip,
-using the shared pcm postgres and valkey (declared in `x-pcm.depends_on`). Image,
+using the shared pcm postgres and valkey (declared in container.yml's `depends_on`). Image,
 port, data and env names: `pcm show glitchtip`.
 
 ## Shared services
@@ -45,12 +45,12 @@ the Django ORM in the web container. pcm runs it once `web` is healthy.
 A pcm resource declares it:
 
 ```yaml
-x-pcm:
-  depends_on:
-    glitchtip:
-      project: shop          # required
-      # org: dev             # default dev
-      # platform: ruby-rails # default ruby-rails (GlitchTip's platform name)
+# container.yml
+depends_on:
+  glitchtip:
+    project: shop          # required
+    # org: dev             # default dev
+    # platform: ruby-rails # default ruby-rails (GlitchTip's platform name)
 ```
 
 and gets `ANFS_PCM_GLITCHTIP_DSN` and the other keys below. A host-run app, such as a

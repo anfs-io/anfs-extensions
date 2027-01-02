@@ -1,6 +1,6 @@
 # Traefik
 
-The pcm proxy (`x-pcm.provides: proxy`): it routes hostnames to pcm services.
+The pcm proxy (container.yml's `provides: proxy`): it routes hostnames to pcm services.
 See <https://doc.traefik.io/traefik/>. Image, ports, env names and the privilege it
 takes: `pcm show traefik`.
 
@@ -9,12 +9,12 @@ takes: `pcm show traefik`.
 A service declares what it serves; it never names Traefik:
 
 ```yaml
-x-pcm:
-  ingress:
-    service: server        # compose service (default: the only one)
-    port: 3000             # its container port
-    healthcheck: /healthz  # default /up
-    hosts: ${APP_HOSTS}    # default <name>.localhost
+# container.yml
+ingress:
+  service: server        # compose service (default: the only one)
+  port: 3000             # its container port
+  healthcheck: /healthz  # default /up
+  hosts: ${APP_HOSTS}    # default <name>.localhost
 ```
 
 `pcm up <service>` starts Traefik first (an implicit dependency) and joins the
@@ -60,7 +60,7 @@ in `~/.config/anfs/tools/pcm/containers/traefik/local.env`.
 
 ## SELinux
 
-The `security_opt: label=disable` privilege (`x-pcm.privileges`, reason in
+The `security_opt: label=disable` privilege (container.yml's `privileges`, reason in
 `pcm show traefik`) is what lets the docker provider read the podman socket
 (`user_tmp_t`). Without it the provider logs `permission denied` and nothing is
 routed.

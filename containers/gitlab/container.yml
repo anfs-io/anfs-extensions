@@ -13,3 +13,18 @@ url: https://about.gitlab.com
 # run measures it (anfs-tt0e). GitLab's requirements page says 8 GB minimum and 16 GB the
 # single-node baseline: those are for real users, not this profile.
 memory: 3g
+depends_on:
+  postgres:
+    database: gitlab
+    # GitLab's required extensions (docs.gitlab.com/install/requirements, PostgreSQL); plpgsql
+    # is in every database. Its schema creates the first two itself, amcheck it does not.
+    extensions: pg_trgm,btree_gist,amcheck
+  valkey: {}
+ingress:
+  service: gitlab
+  port: 80
+  # Not /-/health or /-/readiness: GitLab answers those only to its monitoring_whitelist
+  # (localhost), and the proxy's checks come from the shared network. The sign-in page is
+  # public and answers once Puma and Workhorse do.
+  healthcheck: /users/sign_in
+  hosts: ${GITLAB_HOSTS}

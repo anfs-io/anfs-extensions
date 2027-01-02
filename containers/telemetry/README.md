@@ -195,7 +195,7 @@ _ANFS_UI_OPERATORS=you@example.com
 with the serve entry `/grafana: unix:<ANFS_PCM_VOLUMES_DIR>/telemetry/grafana-run/grafana.sock`
 (tailscale 1.94.1 or later has `unix:` targets, 1.104.4 their security fixes; the research for
 anfs-cbis5). What `GRAFANA_SOCKET=true` changes (`grafana-socket.true.yml`, which compose.yml's
-`x-pcm.overrides` merges in place of `grafana-socket.false.yml`, the port; pcm 0.18 or later):
+container.yml's `overrides` merges in place of `grafana-socket.false.yml`, the port; pcm 0.18 or later):
 
 - `[server] protocol = socket`, the socket mode 0600; `grafana-start` makes its dir 0700 before
   Grafana starts (the mount is `:U`: Grafana's uid owns it). No TCP listener, no `ports:`.
@@ -225,7 +225,7 @@ Grafana still reaches its datasources by name on the compose network: only its l
 With `GRAFANA_SOCKET=true` (checked on Linux, rootless podman, for anfs-cbis5 and again for
 anfs-v7yph), the mount is the gate: root and a container of telemetry's account that mounts
 `grafana-run` can open the socket; only telemetry mounts it, and a foreign resource would need
-it in its `x-pcm.allow_mounts`.
+it in its container.yml's `allow_mounts`.
 
 | Request (socket on) | Result |
 |---|---|
@@ -272,7 +272,7 @@ VL_RETENTION=30d
 pcm bind telemetry --as myapp host=localhost    # an app on this host
 ```
 
-A pcm resource depends on it (`x-pcm.depends_on: {telemetry: {}}`) and gets
+A pcm resource depends on it (container.yml's `depends_on: {telemetry: {}}`) and gets
 `ANFS_PCM_TELEMETRY_<KEY>`:
 
 | Key | Value (default: the containers' names; `host=`: that host and the published ports) |
@@ -380,7 +380,7 @@ Two Grafana file providers (`grafana-dashboards.yaml`):
   to that project's store as an absolute path in `local.env`, e.g.
   `GRAFANA_DASHBOARDS_DIR=/Users/you/telemetry/dashboards`. The directory
   must exist before `pcm up` (pcm only creates dirs under its own volumes); it is in
-  `x-pcm.allow_mounts`. One project's slot: a consumer's go through bind (bound, next).
+  container.yml's `allow_mounts`. One project's slot: a consumer's go through bind (bound, next).
 - **bound**: each dependent's, a folder each: `pcm bind telemetry --as <app> dashboards=<dir>`
   copies the directory's `*.json` into `$ANFS_PCM_VOLUMES_DIR/telemetry/bound-dashboards/<app>/`
   (replaced whole on each bind, read within 30 s); `pcm unbind` removes it. The only way a
@@ -485,7 +485,7 @@ and the syslog listener.
 | `grafana-start`, `tests/grafana-start.bats` | Grafana's entrypoint: with `GRAFANA_AUTH_PROXY=true`, password login off, CSRF, the whitelist's `self`, the operators ("On the tailnet"); with the socket, its dir 0700 and the sync over it. |
 | `grafana-alerting-rules.yaml`, `grafana-alerting-contact.yaml`, `grafana-alerts.{true,false}.yml`, `alert-webhook` | The alert rules, their webhook and policy, on or off (`TELEMETRY_ALERTS`, "Alerts"). |
 | `grafana-token`, `mcp-grafana` | bind's `token=read` inside Grafana; Grafana's MCP server for an agent. |
-| `grafana-socket.{false,true}.yml`, `tests/grafana-socket.bats` | Grafana's listener, picked by `GRAFANA_SOCKET` (`x-pcm.overrides`): its published port and TCP healthcheck, or the unix socket ("On a unix socket"). |
+| `grafana-socket.{false,true}.yml`, `tests/grafana-socket.bats` | Grafana's listener, picked by `GRAFANA_SOCKET` (container.yml's `overrides`): its published port and TCP healthcheck, or the unix socket ("On a unix socket"). |
 
 Config is mounted file by file: ppm stows files as relative symlinks, and a directory mount
 would pass those into the container unresolved.

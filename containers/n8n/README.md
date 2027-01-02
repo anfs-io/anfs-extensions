@@ -5,7 +5,7 @@ webhooks and schedules. Locally it's handy for prototyping integrations and for
 receiving webhooks from apps under development.
 
 The stack is n8n plus an external task runner (which runs Code nodes), using the
-shared pcm postgres (declared in `x-pcm.depends_on`). It is adapted from
+shared pcm postgres (declared in container.yml's `depends_on`). It is adapted from
 [n8n-hosting `withPostgres`](https://github.com/n8n-io/n8n-hosting/tree/main/docker-compose/withPostgres);
 the bundled postgres and its `init-data.sh` are replaced by pcm's. Images, ports,
 data and env names: `pcm show n8n`.

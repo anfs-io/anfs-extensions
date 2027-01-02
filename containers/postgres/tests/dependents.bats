@@ -35,12 +35,13 @@ STUB
 @test "the check catches a dependent on another name" {
   mkdir -p "$T/c/postgres" "$T/c/app"
   cp "$BATS_TEST_DIRNAME/../bind" "$T/c/postgres/bind"
-  printf 'x-pcm:\n  depends_on:\n    postgres: {database: app}\nservices:\n  app:\n    environment:\n      DATABASE_URL: ${_PCM_POSTGRES_URL}\n' > "$T/c/app/compose.yml"
+  printf 'version: 0.1.0\ndepends_on:\n  postgres: {database: app}\n' > "$T/c/app/container.yml"
+  printf 'services:\n  app:\n    environment:\n      DATABASE_URL: ${_PCM_POSTGRES_URL}\n' > "$T/c/app/compose.yml"
   CONTAINERS="$T/c"
   run check_dependents postgres
   [ "$status" -eq 1 ]
   [[ "$output" == *"app: reads a postgres value under a name pcm does not export"* ]]
-  printf 'x-pcm:\n  depends_on:\n    postgres: {database: app}\nservices:\n  app:\n    environment:\n      DATABASE_URL: ${ANFS_PCM_POSTGRES_DSN}\n' > "$T/c/app/compose.yml"
+  printf 'services:\n  app:\n    environment:\n      DATABASE_URL: ${ANFS_PCM_POSTGRES_DSN}\n' > "$T/c/app/compose.yml"
   run check_dependents postgres
   [ "$status" -eq 1 ]
   [[ "$output" == *"reads ANFS_PCM_POSTGRES_DSN, which postgres's bind does not print"* ]]

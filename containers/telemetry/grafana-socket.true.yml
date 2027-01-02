@@ -1,10 +1,10 @@
 # GRAFANA_SOCKET=true: Grafana on a unix socket, no TCP listener and no published port, for
 # `tailscale serve` (tailscaled, root, dials the socket) on a site host (README.md, "On a unix
-# socket"; the spike anfs-cbis5). compose.yml's x-pcm.overrides merges it after compose.yml.
+# socket"; the spike anfs-cbis5). container.yml's overrides merges it after compose.yml.
 #
 # The socket is mode 0600 in grafana-run/, which grafana-start makes 0700 before Grafana starts:
 # root and a container of this account that mounts the dir can open it, nobody else. Only this
-# file mounts it; a foreign resource would need it in its x-pcm.allow_mounts.
+# file mounts it; a foreign resource would need it in its container.yml's allow_mounts.
 services:
   grafana:
     environment:

@@ -11,8 +11,8 @@ setup() {
   unset TELEMETRY_ALERT_WEBHOOK
 }
 
-@test "compose.yml picks grafana-alerts.<TELEMETRY_ALERTS>.yml; both exist; the true one mounts the rules" {
-  [ "$(yq -r '.["x-pcm"].overrides[1]' "$DEF/compose.yml")" = 'grafana-alerts.${TELEMETRY_ALERTS}.yml' ]
+@test "container.yml's overrides pick grafana-alerts.<TELEMETRY_ALERTS>.yml; both exist; the true one mounts the rules" {
+  [ "$(yq -r '.overrides[1]' "$DEF/container.yml")" = 'grafana-alerts.${TELEMETRY_ALERTS}.yml' ]
   [ -f "$DEF/grafana-alerts.false.yml" ]
   yq -r '.services.grafana.volumes[]' "$DEF/grafana-alerts.true.yml" | grep -q 'grafana-alerting-rules.yaml:/etc/grafana/provisioning/alerting/'
   [ "$(yq -r '.groups[0].rules | map(.uid) | join(",")' "$DEF/grafana-alerting-rules.yaml")" = "anfs-slow-route,anfs-server-error" ]

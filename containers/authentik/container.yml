@@ -26,3 +26,6 @@ bind:
     CLIENT_ID: {description: The slug}
     CLIENT_TYPE: {description: public or confidential}
     CLIENT_SECRET: {description: "The client's secret (confidential only)", sensitive: true}
+depends_on:
+  postgres:
+    database: authentik

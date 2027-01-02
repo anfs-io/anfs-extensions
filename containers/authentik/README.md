@@ -7,7 +7,7 @@ OIDC/SAML flows locally. On a site it is the tenant IdP (anfs-g0fl): the same re
 the host's secrets, a Base URL and the site's sign-in policy (MFA required).
 
 The stack is the authentik `server` + `worker`, using the shared pcm postgres
-(declared in `x-pcm.depends_on`). authentik 2025.10+ needs no Redis. Images, ports,
+(declared in container.yml's `depends_on`). authentik 2025.10+ needs no Redis. Images, ports,
 data and env names: `pcm show authentik`.
 
 ## Shared services
@@ -58,15 +58,15 @@ A resource that depends on authentik gets an OAuth2/OpenID client registered on
 `pcm up`, and it is removed again on `pcm remove`:
 
 ```yaml
-x-pcm:
-  depends_on:
-    authentik:
-      slug: shop                        # required: app slug and client_id
-      redirect: http://localhost:3000/auth/callback   # strict; this or redirect_regex
-      # redirect_regex: http://[a-z0-9-]+\.localhost:3000/auth/callback
-      name: Shop                        # optional, default: slug
-      # client_type: confidential       # default public; confidential: a client secret
-      # host: 172.31.16.185             # default localhost: the host in ISSUER
+# container.yml
+depends_on:
+  authentik:
+    slug: shop                        # required: app slug and client_id
+    redirect: http://localhost:3000/auth/callback   # strict; this or redirect_regex
+    # redirect_regex: http://[a-z0-9-]+\.localhost:3000/auth/callback
+    name: Shop                        # optional, default: slug
+    # client_type: confidential       # default public; confidential: a client secret
+    # host: 172.31.16.185             # default localhost: the host in ISSUER
 ```
 
 | Setting | |
@@ -294,7 +294,7 @@ The **embedded outpost** (proxy and LDAP providers, e.g. traefik forward-auth) r
 `server` container on ports 9000/9443: it needs no container socket and no root, and works as
 this resource is. What is off here is authentik deploying **managed outposts** as separate
 containers, which needs the container socket in the worker (and root). To enable that, add
-`${ANFS_PCM_PODMAN_SOCKET}` to `x-pcm.allow_mounts`, mount it at `/var/run/docker.sock` on the worker,
+`${ANFS_PCM_PODMAN_SOCKET}` to container.yml's `allow_mounts`, mount it at `/var/run/docker.sock` on the worker,
 set `user: root` there, and declare `ANFS_PCM_PODMAN_SOCKET` (`@required`) in the schema, as `dockge`
 does. Outposts must run the same version as authentik.
 

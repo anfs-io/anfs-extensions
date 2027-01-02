@@ -12,11 +12,6 @@
 # on the NAS are that account's. restart: always, not unless-stopped: podman-restart.service (the
 # account's, with lingering) starts `always` containers at boot, so a reboot comes back unsealed.
 
-x-pcm:
-  allow_mounts:
-    # Where the snapshots go: an NFS mount on a site host, pcm's volume by default
-    - ${OPENBAO_SNAPSHOT_DIR}
-
 services:
   server:
     image: ${OPENBAO_IMAGE}:${OPENBAO_TAG}

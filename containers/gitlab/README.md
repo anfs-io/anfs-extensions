@@ -3,7 +3,7 @@
 GitLab CE on GitLab's official omnibus image: a self-hosted git host with merge requests, issues
 and CI, beside GitHub. One container holds GitLab itself (Rails/Puma, Sidekiq, Gitaly,
 Workhorse, nginx and sshd); its database and Redis are pcm's shared `postgres` and `valkey`
-(`x-pcm.depends_on`), with the omnibus' own PostgreSQL and Redis off (`postgresql['enable'] =
+(container.yml's `depends_on`), with the omnibus' own PostgreSQL and Redis off (`postgresql['enable'] =
 false`, `redis['enable'] = false`). Image, ports, data, env names: `pcm show gitlab`.
 
 ## Shared services
@@ -37,7 +37,7 @@ Checked against GitLab's docs for 19.x (2026-12-17; the pinned tag is 19.6.4):
   shared valkey's `noeviction` is what Sidekiq needs.
 - **Monitoring**: GitLab's bundled Prometheus, Alertmanager and exporters are off (the memory
   profile); nothing is sent to `telemetry`.
-- **Ingress**: the web goes through the pcm proxy (`x-pcm.ingress`, stack's traefik), which
+- **Ingress**: the web goes through the pcm proxy (container.yml's `ingress`, stack's traefik), which
   `pcm up gitlab` starts first; no host port for HTTP. The bundled nginx stays as GitLab's own
   front for Workhorse and Puma, plain HTTP on 80 in the container, its Let's Encrypt off. Git
   over SSH is not HTTP: it stays a host port, 2222 (the person, 2026-12-17: option B of

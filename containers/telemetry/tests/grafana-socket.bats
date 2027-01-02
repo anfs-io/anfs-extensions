@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Grafana on a unix socket (GRAFANA_SOCKET): the two files compose.yml's x-pcm.overrides picks
+# Grafana on a unix socket (GRAFANA_SOCKET): the two files container.yml's overrides pick
 # between. False (the default) is Grafana's published port and TCP healthcheck, as before; true
 # a 0600 socket in grafana-run/, no port. Files only (yq; podman-compose's merge where it is
 # installed): no engine, no Grafana.
@@ -13,10 +13,10 @@ S="$DEF/grafana-socket.true.yml"
 
 default() { sed -n "s/^$1=//p" "$DEF/.env.schema"; }
 
-@test "off by default; true and false are the only values, each with its file, picked by compose.yml" {
+@test "off by default; true and false are the only values, each with its file, picked by container.yml's overrides" {
   [ "$(default GRAFANA_SOCKET)" = false ]
   grep -B1 '^GRAFANA_SOCKET=' "$DEF/.env.schema" | grep -qF '@type=enum(true, false)'
-  [ "$(yq -r '.["x-pcm"].overrides[0]' "$DEF/compose.yml")" = 'grafana-socket.${GRAFANA_SOCKET}.yml' ]
+  [ "$(yq -r '.overrides[0]' "$DEF/container.yml")" = 'grafana-socket.${GRAFANA_SOCKET}.yml' ]
   [ -f "$F" ] && [ -f "$S" ]
 }
 

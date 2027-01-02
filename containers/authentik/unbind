@@ -2,7 +2,7 @@
 # unbind — pcm dependency hook for authentik
 #
 # Run by pcm (from this directory) during `pcm remove <service>` for each service that
-# declares authentik in x-pcm.depends_on, after that service is down and while authentik
+# declares authentik in container.yml's depends_on, after that service is down and while authentik
 # is running:
 #
 #   unbind slug=<name> [redirect=...] [redirect_regex=...] [name=...] [client_type=...] [host=...]

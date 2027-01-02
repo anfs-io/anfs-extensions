@@ -14,13 +14,16 @@ podman exec -it valkey_valkey_1 valkey-cli
 
 ## Dependents
 
-Declare it in `compose.yml` and use the injected URL:
+Declare it in `container.yml` and use the injected URL in `compose.yml`:
 
 ```yaml
-x-pcm:
-  depends_on:
-    valkey: {}
+# container.yml
+depends_on:
+  valkey: {}
+```
 
+```yaml
+# compose.yml
 services:
   app:
     environment:

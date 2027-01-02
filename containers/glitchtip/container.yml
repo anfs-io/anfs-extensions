@@ -22,3 +22,7 @@ bind:
     PROJECT: {description: The project's slug}
     URL: {description: The project's issues page}
     API_TOKEN: {description: "With token=read: the read-only API token", sensitive: true}
+depends_on:
+  postgres:
+    database: glitchtip
+  valkey: {}

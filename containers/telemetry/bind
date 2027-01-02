@@ -2,7 +2,7 @@
 # bind — pcm dependency hook for telemetry
 #
 # Run by pcm (from this directory) once telemetry is healthy, for each service that declares
-# it in x-pcm.depends_on, and by `pcm bind telemetry --as <app>` for an app outside pcm:
+# it in container.yml's depends_on, and by `pcm bind telemetry --as <app>` for an app outside pcm:
 #
 #   bind [host=<host>] [scrape=<host:port>[,<host:port>...]] [metrics_path=<path>]
 #        [interval=<duration>] [token=read] [dashboards=<dir>]

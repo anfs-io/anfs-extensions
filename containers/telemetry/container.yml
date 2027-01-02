@@ -31,3 +31,14 @@ bind:
     JOURNALD: {description: "systemd-journal-upload's URL="}
     GRAFANA_URL: {description: "With token=read: Grafana on this host's published port"}
     GRAFANA_TOKEN: {description: "With token=read: the Viewer's token", sensitive: true}
+allow_mounts:
+  # Dashboard JSON, possibly from a project dir outside pcm's volumes
+  - ${GRAFANA_DASHBOARDS_DIR}
+# Grafana's listener: its published port (false, the default), or a unix socket and no port
+# (true: README.md, "On a unix socket"). Compose cannot take a port away by a variable, so
+# the port lives in grafana-socket.false.yml, not in compose.yml (pcm 0.18: overrides)
+overrides:
+  - grafana-socket.${GRAFANA_SOCKET}.yml
+  # The alert rules and their webhook (README.md, "Alerts"): grafana-alerts.true.yml, or
+  # nothing (.false.yml). On by itself once anfsd's webhook receiver is (TELEMETRY_ALERTS)
+  - grafana-alerts.${TELEMETRY_ALERTS}.yml

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # bind — pcm proxy hook for traefik
 #
-# Run by pcm once traefik is healthy, for each service with x-pcm.ingress, with
+# Run by pcm once traefik is healthy, for each service with container.yml's ingress, with
 # the same key=value args as `labels`. Prints the URL of the service's first
 # host; pcm exports it to the service as ANFS_PCM_INGRESS_URL.
 #

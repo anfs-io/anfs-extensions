@@ -1,7 +1,7 @@
 # GitLab — self-hosted git, merge requests and CI (https://about.gitlab.com).
 #
 # pcm service: `pcm up gitlab`. GitLab's official omnibus image, on pcm's shared postgres and
-# valkey (x-pcm.depends_on): bind makes the `gitlab` database (with the extensions GitLab
+# valkey (container.yml's depends_on): bind makes the `gitlab` database (with the extensions GitLab
 # requires) and a Valkey db of its own, and the omnibus' own PostgreSQL and Redis are off.
 # Every variable, with its default, lives in .env.schema.
 #
@@ -12,27 +12,10 @@
 # (GITLAB_OMNIBUS_CONFIG is evaluated after /etc/gitlab/gitlab.rb), so a change here or in
 # .env.schema takes `pcm up`.
 #
-# The web is routed by the pcm proxy (x-pcm.ingress, stack's traefik) at
+# The web is routed by the pcm proxy (container.yml's ingress, stack's traefik) at
 # http://gitlab.localhost:8088 by default: no host port for HTTP. The proxy injects that URL as
 # ANFS_PCM_INGRESS_URL, which GITLAB_EXTERNAL_URL defaults to. Git over SSH is not HTTP: it stays a
 # host port (GITLAB_SSH_PORT, 2222).
-
-x-pcm:
-  depends_on:
-    postgres:
-      database: gitlab
-      # GitLab's required extensions (docs.gitlab.com/install/requirements, PostgreSQL); plpgsql
-      # is in every database. Its schema creates the first two itself, amcheck it does not.
-      extensions: pg_trgm,btree_gist,amcheck
-    valkey: {}
-  ingress:
-    service: gitlab
-    port: 80
-    # Not /-/health or /-/readiness: GitLab answers those only to its monitoring_whitelist
-    # (localhost), and the proxy's checks come from the shared network. The sign-in page is
-    # public and answers once Puma and Workhorse do.
-    healthcheck: /users/sign_in
-    hosts: ${GITLAB_HOSTS}
 
 services:
   gitlab:
@@ -40,7 +23,7 @@ services:
     restart: unless-stopped
     hostname: ${GITLAB_HOSTNAME}
     ports:
-      # Git over SSH only; the web goes through the proxy (x-pcm.ingress).
+      # Git over SSH only; the web goes through the proxy (container.yml's ingress).
       - "${GITLAB_SSH_PORT}:22"
     # Shared memory for Puma's metrics files; the image's docs ask for 256m.
     shm_size: 256m

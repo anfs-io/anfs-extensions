@@ -5,3 +5,6 @@ url: https://n8n.io
 # The shared services' versions it supports (pcm upgrade refuses a target outside them); the
 # evidence is README.md, "Shared services"
 requires: {postgres: "17-18"}
+depends_on:
+  postgres:
+    database: n8n

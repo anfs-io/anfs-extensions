@@ -2,7 +2,7 @@
 # bind — pcm dependency hook for postgres
 #
 # Run by pcm (from this directory) once postgres is healthy, for each service
-# that declares it in x-pcm.depends_on:
+# that declares it in container.yml's depends_on:
 #
 #   bind [database=<name>] [extensions=<ext>,<ext>...]
 #

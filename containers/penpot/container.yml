@@ -7,3 +7,7 @@ memory: 6g
 # The shared services' versions it supports (pcm upgrade refuses a target outside them); the
 # evidence is README.md, "Shared services"
 requires: {postgres: "15-"}
+depends_on:
+  postgres:
+    database: penpot
+  valkey: {}

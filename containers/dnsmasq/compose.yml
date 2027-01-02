@@ -12,11 +12,6 @@
 # a port below 1024 needs net.ipv4.ip_unprivileged_port_start at or below it (53 for DNS,
 # 67 for DHCP). Every variable, with its default, lives in .env.schema.
 
-x-pcm:
-  privileges:
-    network_mode: "DHCP broadcasts and DNS on the site's LAN address need the host's network"
-    cap_add: "NET_ADMIN and NET_RAW for proxy DHCP, NET_BIND_SERVICE for ports 53 and 67"
-
 services:
   dnsmasq:
     image: ${DNSMASQ_IMAGE}:${DNSMASQ_TAG}

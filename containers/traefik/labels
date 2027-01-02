@@ -2,7 +2,7 @@
 # labels — pcm proxy hook for traefik
 #
 # Run by pcm (from this directory) while it writes the compose override of a
-# service with x-pcm.ingress:
+# service with container.yml's ingress:
 #
 #   labels name=<service> service=<compose service> port=<port>
 #          healthcheck=<path> hosts=<host,...> network=<network>

@@ -1,5 +1,5 @@
 # GRAFANA_SOCKET=false (the default): Grafana on its published port, as before 0.8.0.
-# compose.yml's x-pcm.overrides merges this file or grafana-socket.true.yml after it.
+# container.yml's overrides merges this file or grafana-socket.true.yml after it.
 services:
   grafana:
     ports:

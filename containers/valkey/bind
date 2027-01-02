@@ -2,7 +2,7 @@
 # bind — pcm dependency hook for valkey
 #
 # Run by pcm (from this directory) once valkey is healthy, for each service
-# that declares it in x-pcm.depends_on:
+# that declares it in container.yml's depends_on:
 #
 #   bind
 #

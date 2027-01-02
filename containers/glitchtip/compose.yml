@@ -9,12 +9,6 @@
 # Dependents get a DSN with no sign-up: `bind` (run by pcm once `web` is healthy)
 # creates the admin, an org and a project, and prints the DSN. See README.md.
 
-x-pcm:
-  depends_on:
-    postgres:
-      database: glitchtip
-    valkey: {}
-
 services:
   web:
     image: ${GLITCHTIP_IMAGE}:${GLITCHTIP_TAG}
